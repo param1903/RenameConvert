@@ -17,7 +17,7 @@ struct ToolsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Conversion Tools").font(.headline)
-                Text("RenameConvert does the real work with four free command-line tools. They are not bundled with the app, so this list is checked every time you open it. Anything marked Missing can be downloaded here — no Terminal needed.")
+                Text("Four free command-line tools handle the heavy formats; macOS supplies the PDF and OCR engines. This list is checked every time you open it — anything Missing can be downloaded here.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -29,6 +29,9 @@ struct ToolsView: View {
 
                 installStatus
                 if !ToolInstaller.hasHomebrew { homebrewNotice }
+
+                Divider()
+                builtInSection
 
                 Divider()
 
@@ -51,7 +54,7 @@ struct ToolsView: View {
                     Text(message).font(.caption2).foregroundStyle(.green)
                 }
 
-                Text("Homebrew and these tools are free and open source. RenameConvert only runs them on files you rename yourself.")
+                Text("Homebrew and these tools are free and open source. RenameConvert only runs them on files you rename yourself; the built-in pieces never leave your Mac.")
                     .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(20)
@@ -91,6 +94,28 @@ struct ToolsView: View {
         .padding(.vertical, 4)
     }
 
+    private var builtInSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Built into macOS").font(.headline)
+            Text("Part of the system — nothing to download or update.")
+                .font(.caption).foregroundStyle(.secondary)
+            builtInRow("PDFKit", "Reads text from PDFs; joins multi-page PDFs")
+            builtInRow("macOS text engine", "Prints Word, ODT, RTF and HTML with their own fonts")
+            builtInRow("Apple Vision", "Reads the text in a picture with +ocr")
+        }
+    }
+
+    private func builtInRow(_ name: String, _ purpose: String) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(Color.green).frame(width: 7, height: 7)
+            Text(name).font(.callout.weight(.medium))
+            Text(purpose).font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Text("Built in").font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
     private var optionalBadge: some View {
         Text("optional").font(.caption2).foregroundStyle(.secondary)
             .padding(.horizontal, 5).padding(.vertical, 1)
@@ -100,7 +125,7 @@ struct ToolsView: View {
     private func missingNote(for info: ToolInfo) -> String {
         info.tool.isRequired
             ? "Missing on this Mac — conversions that need it will not work yet."
-            : "Missing — everything works except saving documents as PDF."
+            : "Missing — Markdown, plain text and documents with pictures cannot become PDF yet. Simple Word/ODT/RTF/HTML PDFs still work."
     }
 
     @ViewBuilder

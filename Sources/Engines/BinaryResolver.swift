@@ -31,7 +31,7 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .magick: return "Turns photos into JPEG, PNG, WebP, TIFF, HEIC, GIF, BMP or AVIF"
         case .ffmpeg: return "Turns video and audio into MP4, MOV, MP3 or M4A"
         case .pandoc: return "Turns Word, Markdown, RTF, HTML and EPUB files into each other"
-        case .tectonic: return "Only needed to save a document as PDF"
+        case .tectonic: return "PDF for Markdown, plain text, and documents with pictures or footnotes"
         }
     }
 

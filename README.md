@@ -162,7 +162,8 @@ the error log. **Settings** has three tabs:
 
 - **Folders** — Desktop, Documents, Downloads, Movies, Music, Pictures, or any
   folder you add, plus **Open RenameConvert when I log in**.
-- **Tools** — engine health, versions, and one-click install.
+- **Tools** — engine health, versions, and one-click install, plus the macOS
+  pieces (PDFKit, the text engine, Vision) that need no download.
 - **About** — version, and a diagnostics report to copy if something goes wrong.
 
 ## Command line

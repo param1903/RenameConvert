@@ -190,6 +190,10 @@ Rules of thumb:
   and the popover shows a spinner plus a live elapsed timer (`workingFile` / `workingStartedAt`)
   for every conversion. Conversions run one at a time on a serial queue, so a long OCR or video
   also delays the next file — that is expected.
+- Settings → Tools lists the four external tools **and** a "Built into macOS" section
+  (PDFKit, macOS text engine, Apple Vision). Keep that separation: built-ins have no path,
+  version or Download button, and Tectonic is described by its real remaining job
+  (Markdown/plain text/picture-heavy PDF), not as "the PDF tool".
 - Version shown in About, the popover footer and the diagnostic report is just
   `AppInfo.version` (from `CFBundleShortVersionString`); the old "Milestones 1–3" label was
   removed 2026-12-01 at the user's request (it looked stale beside the version number).
