@@ -211,7 +211,7 @@ Rules of thumb:
 
 ## Roadmap — scheduled for 2026-12-02
 
-Six small improvements, agreed with the user on 2026-12-01 and scheduled for the next day.
+Ten items, agreed with the user on 2026-12-01 and scheduled for the next day.
 Do them **one at a time, in this order**, only after the user says go; each ends with
 `./build_app.sh --install`, a green smoke test, and a README line when user-visible.
 
@@ -221,17 +221,59 @@ Do them **one at a time, in this order**, only after the user says go; each ends
 4. "Check my folders": list files whose bytes disagree with the extension, convert on demand.
 5. Picture resize modifiers: `+1200px` (longest side) and `+50%`.
 6. Retry button on a failed conversion.
+7. SVG to PNG / JPG / PDF: `brew install librsvg` is **approved** by the user (2026-12-01);
+   without it ImageMagick falls back to a weak internal renderer. Detect `<svg` before text.
+8. MP4 and GIF both ways: FFmpeg with a palette pass for GIF output, not plain `-f gif`.
+9. ICO and PNG both ways: ImageMagick verified both directions; write a single 256 px icon.
+10. AIFF to MP3 / M4A / WAV (and back): FFmpeg AIFF muxer verified; canonicalise `aif`.
+
+Items 7-10 are "Batch 1", each verified on this Mac on 2026-12-01. Batch 2 (DOC,
+WMV/FLV/TS, OPUS, RST/Org/IPYNB and the ones marked unverified) stays **deferred until
+1-10 are done**.
+
+**Open question, PSD:** the user has a real Photoshop file on disk and wants PSD to PNG/JPG.
+A magick-written PSD failed to read back on 2026-12-01, so PSD is **not verified**. Ask for
+the file, test `magick <file>.psd out.png`, and only then schedule it. This is the first
+thing to do on 2026-12-02 after the greeting. A reminder notification is scheduled for
+09:00 IST. Candidate files found with `mdfind` on 2026-12-01 (all under
+`~/Library/CloudStorage/CloudMounter-OneDrive-Parambika/D/...`):
+`.../My Web Sites/Joomla/header6.psd` (smallest, best first test),
+`.../Tattvamasi Devi Bhagawad Small Invitation/Links/Temple from sunil Photographer-my changes merged layers.psd`
+(multi-layer), and scanned page exports under `.../Scriptures/stotrANi/Devi/`. Cloud-only
+files may need downloading from OneDrive first (`brctl download` will not work for
+CloudMounter mounts; open the file in Finder instead).
 
 Full specs, acceptance tests and file hints: `~/Documents/opencode/RenameConvert-roadmap.md`.
-Do not start these unattended; the user will ask. Keep the standing rules: no new dependencies or
-engines, files under 200 lines, one smoke check per behaviour.
+Do not start these unattended; the user will ask. Keep the standing rules: no new dependencies
+(except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
+
+## Progress log (newest first)
+
+Append one short entry at the end of every working session that changes the project: date,
+version, what changed, what is next. This is what lets a fresh session pick up without
+re-reading the whole history. Details belong in `CHANGELOG.md`; this is the index.
+
+- **2026-12-01 — v0.1.6** released. A file that merely *arrives* in a watched folder with an
+  extension the app cannot produce (`.json`, `.dmg`) no longer becomes a red failure; the router
+  returns `.ignored` before choosing an engine. Smoke 63 checks. Found by the user's stray
+  `FontCraft-...zip.mdm.json` on the Desktop.
+- **2026-12-01 — v0.1.5** released. QA pass: unidentifiable bytes are no longer called "already
+  matching" (they run and fail loudly), files shorter than 12 bytes are still text, 0-byte files
+  get their own message, and the dead "video → picture" smoke check runs again. Added
+  `CHANGELOG.md`, updated README. Smoke 61 checks.
+- **2026-12-01 — v0.1.4** released. Settings → Tools shows the built-in macOS engines separately
+  from the four downloadable tools.
+- **2026-12-01 — roadmap** for 2026-12-02 agreed: six UI/UX items plus "Batch 1" (SVG, MP4↔GIF,
+  ICO↔PNG, AIFF). `librsvg` approved. PSD is the open question for tomorrow.
+- **Next session:** greet, then test the user's real `.psd` with `magick <file>.psd out.png`
+  before promising PSD. Then item 1 from the roadmap, one at a time.
 
 ## Publishing
 
 - Source lives in `~/code/RenameConvert` and is pushed to the **private** GitHub repo
   `param1903/RenameConvert` (`origin` = `https://github.com/param1903/RenameConvert.git`).
   `gh` is logged in as `param1903`, so releases and repo work happen from the terminal.
-- Released versions so far: **v0.1.0 … v0.1.4**; the current `VERSION` in `build_app.sh`
+- Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
 - **Every repo gets a README, always**, and every release gets a **CHANGELOG.md** entry
   (Keep a Changelog format) before tagging. Keep both accurate when features change:
