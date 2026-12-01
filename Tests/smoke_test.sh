@@ -135,8 +135,7 @@ if command -v pandoc >/dev/null 2>&1; then
     OUT="$("$BIN" --dry-run "$TMP/note.md" --keep 2>&1)"
     contains "document: docx data → .md" "$OUT" "engine: Pandoc"
     PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
-    if grep -q "Hello" "$PROBE" 2>/dev/null; then ok "document: text preserved"; else bad "document: text missing"; fi
-    rm -f "$PROBE"
+    if grep -q "Hello" "$PROBE" 2>/dev/null; then ok "document: text preserved"; else bad "document: text missing"; fi; rm -f "$PROBE"
 else
     echo "  … pandoc missing, skipping"
 fi
@@ -149,8 +148,7 @@ if [[ -n "$FONT" ]]; then
     OUT="$("$BIN" --dry-run "$TMP/scan+ocr.txt" --keep 2>&1)"
     contains "OCR: Vision engine ran" "$OUT" "engine: Apple Vision"
     PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
-    if grep -q "INVOICE" "$PROBE" 2>/dev/null; then ok "OCR: text extracted"; else bad "OCR: expected text not found"; fi
-    rm -f "$PROBE"
+    if grep -q "INVOICE" "$PROBE" 2>/dev/null; then ok "OCR: text extracted"; else bad "OCR: expected text not found"; fi; rm -f "$PROBE"
 else
     echo "  … no usable font, skipping OCR test"
 fi
@@ -188,6 +186,8 @@ else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; 
 [[ -x "build/RenameConvert.app/Contents/MacOS/RenameConvert" ]] && ok "app bundle contains the executable" || bad "app bundle executable missing"
 [[ "$(plutil -extract LSUIElement raw build/RenameConvert.app/Contents/Info.plist 2>/dev/null)" == "true" ]] && ok "LSUIElement is true (menu bar only)" || bad "LSUIElement missing from Info.plist"
 [[ -f "build/RenameConvert.app/Contents/Resources/AppIcon.icns" ]] && ok "app icon bundled" || bad "app icon missing"
+[[ -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon.png" && -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon@2x.png" ]] && ok "menu bar icon bundled (1x + 2x)" || bad "menu bar icon missing"
+contains "tectonic is listed by --tools" "$("$BIN" --tools 2>&1)" "tectonic"
 
 echo ""
 echo "──────────────────────────────"

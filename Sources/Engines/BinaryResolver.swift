@@ -1,9 +1,7 @@
 import Foundation
 
 enum ExternalTool: String, CaseIterable, Identifiable {
-    case magick
-    case ffmpeg
-    case pandoc
+    case magick, ffmpeg, pandoc, tectonic
 
     var id: String { rawValue }
 
@@ -12,6 +10,7 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .magick: return "ImageMagick"
         case .ffmpeg: return "FFmpeg"
         case .pandoc: return "Pandoc"
+        case .tectonic: return "Tectonic"
         }
     }
 
@@ -20,12 +19,24 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .magick: return "imagemagick"
         case .ffmpeg: return "ffmpeg"
         case .pandoc: return "pandoc"
+        case .tectonic: return "tectonic"
         }
     }
 
-    var versionArguments: [String] {
-        self == .pandoc ? ["--version"] : ["-version"]
+    var versionArguments: [String] { self == .magick || self == .ffmpeg ? ["-version"] : ["--version"] }
+
+    /// One plain-language line for the Settings window.
+    var purpose: String {
+        switch self {
+        case .magick: return "Turns photos into JPEG, PNG, WebP, TIFF, HEIC, GIF, BMP or AVIF"
+        case .ffmpeg: return "Turns video and audio into MP4, MOV, MP3 or M4A"
+        case .pandoc: return "Turns Word, Markdown, RTF, HTML and EPUB files into each other"
+        case .tectonic: return "Only needed to save a document as PDF"
+        }
     }
+
+    /// Tectonic is optional: without it everything works except PDF.
+    var isRequired: Bool { self != .tectonic }
 }
 
 struct ToolInfo: Identifiable {
@@ -138,61 +149,5 @@ final class BinaryResolver: @unchecked Sendable {
         guard let line = text.split(separator: "\n").first else { return nil }
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? nil : trimmed
-    }
-}
-
-/// Runs a CLI tool, capturing exit code plus stdout/stderr without pipe deadlocks.
-enum CommandRunner {
-    static func run(_ invocation: CommandInvocation, timeout: TimeInterval = 1800) throws -> CommandResult {
-        let fm = FileManager.default
-        let outputURL = fm.temporaryDirectory.appendingPathComponent("rc-out-\(UUID().uuidString)")
-        let errorURL = fm.temporaryDirectory.appendingPathComponent("rc-err-\(UUID().uuidString)")
-        fm.createFile(atPath: outputURL.path, contents: nil)
-        fm.createFile(atPath: errorURL.path, contents: nil)
-        defer {
-            try? fm.removeItem(at: outputURL)
-            try? fm.removeItem(at: errorURL)
-        }
-
-        let outputHandle = try FileHandle(forWritingTo: outputURL)
-        let errorHandle = try FileHandle(forWritingTo: errorURL)
-
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: invocation.executable)
-        process.arguments = invocation.arguments
-        process.standardOutput = outputHandle
-        process.standardError = errorHandle
-        process.currentDirectoryURL = fm.temporaryDirectory
-
-        var environment = ProcessInfo.processInfo.environment
-        let toolPath = BinaryResolver.searchPaths.joined(separator: ":")
-        environment["PATH"] = toolPath + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
-        process.environment = environment
-
-        let finished = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in finished.signal() }
-        try process.run()
-
-        var timedOut = false
-        if finished.wait(timeout: .now() + timeout) == .timedOut {
-            timedOut = true
-            process.terminate()
-            if finished.wait(timeout: .now() + 5) == .timedOut {
-                process.interrupt()
-                _ = finished.wait(timeout: .now() + 5)
-            }
-        }
-
-        try? outputHandle.close()
-        try? errorHandle.close()
-
-        let stdout = (try? String(contentsOf: outputURL, encoding: .utf8)) ?? ""
-        let stderr = (try? String(contentsOf: errorURL, encoding: .utf8)) ?? ""
-        return CommandResult(
-            exitCode: timedOut ? -1 : process.terminationStatus,
-            stdout: String(stdout.prefix(200_000)),
-            stderr: String(stderr.prefix(200_000)),
-            timedOut: timedOut
-        )
     }
 }

@@ -3,7 +3,6 @@ import SwiftUI
 
 struct MenuBarPopoverView: View {
     @EnvironmentObject private var state: AppState
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -23,9 +22,11 @@ struct MenuBarPopoverView: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "wand.and.rays.inverse")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.tint)
+            if let icon = NSImage(named: NSImage.applicationIconName) {
+                Image(nsImage: icon).resizable().frame(width: 22, height: 22)
+            } else {
+                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 18, weight: .semibold))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text("RenameConvert").font(.headline)
                 Text(statusLine)
@@ -109,8 +110,7 @@ struct MenuBarPopoverView: View {
             if state.records.isEmpty {
                 Text(emptyHint)
                     .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 6)
+                    .fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -130,7 +130,7 @@ struct MenuBarPopoverView: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            Button("Settings…") { openSettings() }
+            Button("Settings…") { SettingsWindow.shared.show() }
                 .buttonStyle(.link)
             Spacer()
             Text("v\(AppInfo.version) · \(AppInfo.milestone)")

@@ -3,35 +3,19 @@ import SwiftUI
 
 @main
 enum RenameConvertLauncher {
+    /// Kept alive for the whole run: NSApplication does not retain its delegate.
+    @MainActor private static var delegate: AppDelegate?
+
+    @MainActor
     static func main() {
         if let exitCode = CLI.handle(Array(CommandLine.arguments.dropFirst())) {
             exit(exitCode)
         }
-        RenameConvertApp.main()
-    }
-}
-
-@MainActor
-struct RenameConvertApp: App {
-    @StateObject private var state = AppState.shared
-
-    init() {
-        AppState.shared.start()
-    }
-
-    var body: some Scene {
-        MenuBarExtra {
-            MenuBarPopoverView()
-                .environmentObject(state)
-        } label: {
-            Image(systemName: "arrow.triangle.2.circlepath")
-        }
-        .menuBarExtraStyle(.window)
-
-        Settings {
-            SettingsView()
-                .environmentObject(state)
-        }
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        Self.delegate = delegate
+        app.delegate = delegate
+        app.run()
     }
 }
 

@@ -26,14 +26,16 @@ QA tester. Keep explanations plain, give copy-paste commands, and never require 
 AGENTS.md
 Package.swift
 build_app.sh
-Sources/App/      RenameConvertApp.swift (@main launcher + MenuBarExtra + CLI), AppState.swift
+Sources/App/      RenameConvertApp.swift (@main launcher + CLI), AppState.swift,
+                  StatusItemController.swift (NSStatusItem + tooltip + AppDelegate + SettingsWindow)
 Sources/Core/     FolderWatcher.swift (+ OutputGuard), FilenameParser.swift (+ FileSignature),
                   ConversionRouter.swift, ConversionRecord.swift (+ AppInfo, ConversionOutcome,
                   diagnostic report), BackupManager.swift, FolderCatalog.swift
-Sources/Engines/  BinaryResolver.swift (+ CommandRunner), ImageEngine.swift, MediaEngine.swift,
-                  DocumentEngine.swift, VisionEngine.swift
-Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift
-Assets/           AppIcon.icns (bundled), make_icon.swift (regenerates it)
+Sources/Engines/  BinaryResolver.swift, CommandRunner.swift, ToolInstaller.swift, ImageEngine.swift,
+                  MediaEngine.swift, DocumentEngine.swift, VisionEngine.swift
+Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift (tabs), ToolsView.swift, AboutView.swift
+Assets/           AppIcon.icns, MenuBarIcon.png + MenuBarIcon@2x.png (template, bundled),
+                  MenuBarIcon.svg, AppGlyph.png, make_icon.swift (regenerates the icon)
 Tests/            smoke_test.sh, make_dummy_files.sh
 ```
 
@@ -44,6 +46,13 @@ Rules of thumb:
 - No third-party Swift dependencies. External work happens via CLI tools.
 - Engine split: `ImageEngine` (ImageMagick), `MediaEngine` (FFmpeg), `DocumentEngine` (Pandoc),
   `VisionEngine` (Apple Vision OCR, in-process, no binary).
+- **No SwiftUI `MenuBarExtra`.** It cannot show a hover tooltip, so the menu bar item is a plain
+  `NSStatusItem` in `StatusItemController` (template PNG `MenuBarIcon`, hover text
+  "RenameConvert — watching <folders>"). The app shell is an `NSApplication` + `AppDelegate`
+  (`RenameConvertApp.swift`), and the Settings window is owned by `SettingsWindow.shared` — never
+  use SwiftUI `Settings`/`openSettings()` again.
+- `Info.plist` keeps `LSUIElement = true` **and** `NSPrincipalClass = NSApplication`
+  (the latter matches other menu bar apps; without it AppKit never exposes the status item).
 
 ## Safety rules (never weaken these)
 
@@ -121,6 +130,20 @@ Rules of thumb:
 - **UI/UX (2026-12-01):** menu bar symbol `arrow.triangle.2.circlepath`, app icon in
   `Assets/AppIcon.icns` (blue squircle, white arrows; `CFBundleIconFile=AppIcon`). Settings has
   the folder checkboxes and the "Keep original files" checkbox (`keepOriginals` default false).
+- **Menu bar + Settings window (2026-12-01, round 4):** custom template glyph
+  (`lucide:repeat`, `Assets/MenuBarIcon.png/@2x`) with the app icon derived from the same glyph;
+  status item built on `NSStatusItem` so hovering shows "RenameConvert — watching …"; popover
+  header shows the app icon. Settings is a three-tab window (Folders / Tools / About):
+  *Tools* shows each engine's health (magick, ffmpeg, pandoc, tectonic) with a one-click
+  **Download** that runs `brew install <tool>` in the background (`ToolInstaller`) and explains
+  the Homebrew requirement when `brew` is missing; *About* holds version, icon and the safety
+  note. Ticking folders, `keepOriginals` and tool state all live in `AppState`.
+- **Menu bar debugging note:** on macOS 26 the hosting process (`MenuBarAgent`) parks app status
+  items in the trailing area; `NSStatusItem.button.window.frame` can report a bogus x (e.g. 390)
+  even when the item draws correctly, so never conclude "invisible" from that frame. Verify by
+  screenshotting the menu bar with the app running and not running and diffing:
+  `magick off.png on.png -compose difference -composite -threshold 8% -format "%@" info:`.
+  A text title and a template image both render; keep the template image (18 pt).
 - **Trash naming (2026-12-01):** originals land in the Trash as `<stem>-original.<real format>`,
   so restoring is unambiguous. `DocumentEngine.contentExtension` supplies the extension
   (ZIP containers resolve to docx/odt/epub; text formats are sniffed).

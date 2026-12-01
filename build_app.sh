@@ -42,6 +42,15 @@ else
     echo "... Assets/AppIcon.icns missing; run: swift Assets/make_icon.swift"
 fi
 
+# Menu bar template image (1x + 2x). See Assets/make_icon.swift for how it is produced.
+for icon in MenuBarIcon.png MenuBarIcon@2x.png; do
+    if [[ -f "Assets/${icon}" ]]; then
+        cp "Assets/${icon}" "${APP_BUNDLE}/Contents/Resources/${icon}"
+    else
+        echo "... Assets/${icon} missing; see Assets/make_icon.swift"
+    fi
+done
+
 cat > "${APP_BUNDLE}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -71,6 +80,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<PLIST
     <string>${MIN_MACOS}</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key>

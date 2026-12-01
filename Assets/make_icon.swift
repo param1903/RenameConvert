@@ -1,6 +1,14 @@
 // Renders the RenameConvert app icon and packs it into Assets/AppIcon.icns.
 // Run from the project root:  swift Assets/make_icon.swift
 // Requires only the Command Line Tools (AppKit + sips + iconutil).
+//
+// The glyph comes from Assets/AppGlyph.png, which is rasterised from the same SVG that the
+// menu bar uses (Assets/MenuBarIcon.svg, lucide "repeat"). To change the artwork, replace the
+// SVG and run, from the project root:
+//   magick -background none -density 1200 Assets/MenuBarIcon.svg -resize 18x18 Assets/MenuBarIcon.png
+//   magick -background none -density 2400 Assets/MenuBarIcon.svg -resize 36x36 Assets/MenuBarIcon@2x.png
+//   magick -background none -density 2400 Assets/MenuBarIcon.svg -resize 560x560 -fill white -colorize 100% Assets/AppGlyph.png
+//   swift Assets/make_icon.swift
 
 import AppKit
 
@@ -24,10 +32,9 @@ NSGradient(
     ending: NSColor(white: 1, alpha: 0)
 )?.draw(in: body, angle: -90)
 
-let config = NSImage.SymbolConfiguration(pointSize: 430, weight: .semibold)
-    .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
-if let glyph = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)?
-    .withSymbolConfiguration(config) {
+let glyphURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("Assets/AppGlyph.png")
+if let glyph = NSImage(contentsOf: glyphURL) {
     let source = glyph.size
     let scale = min(520 / source.width, 520 / source.height)
     let drawn = NSSize(width: source.width * scale, height: source.height * scale)
@@ -37,6 +44,8 @@ if let glyph = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessib
         width: drawn.width,
         height: drawn.height
     ))
+} else {
+    FileHandle.standardError.write(Data("AppGlyph.png is missing — see the header comment.\n".utf8))
 }
 canvas.unlockFocus()
 

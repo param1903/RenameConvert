@@ -1,0 +1,116 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// Owns the menu bar item.
+///
+/// SwiftUI's `MenuBarExtra` cannot give the item a tooltip, so this uses `NSStatusItem` directly:
+/// the hover text says what the app is watching, and the icon is a template image that macOS
+/// tints correctly for light and dark menu bars.
+@MainActor
+final class StatusItemController: NSObject {
+    private let state = AppState.shared
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let popover = NSPopover()
+    private var observer: AnyCancellable?
+
+    func start() {
+        guard let button = statusItem.button else { return }
+        statusItem.autosaveName = "RenameConvertStatusItem"
+        button.image = Self.menuBarIcon()
+        button.imagePosition = .imageOnly
+        button.target = self
+        button.action = #selector(togglePopover)
+        button.setAccessibilityLabel("RenameConvert")
+
+        popover.behavior = .transient
+        popover.animates = false
+        popover.contentViewController = NSHostingController(
+            rootView: MenuBarPopoverView().environmentObject(state)
+        )
+
+        observer = state.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updateTooltip() }
+        }
+        updateTooltip()
+    }
+
+    /// Hover text: the name plus what is being watched, so the icon is never anonymous.
+    private func updateTooltip() {
+        guard let button = statusItem.button else { return }
+        let names = state.watchedFolders.map(\.lastPathComponent)
+        let watching: String
+        if names.isEmpty {
+            watching = "No folder selected — open Settings"
+        } else if names.count <= 2 {
+            watching = "watching " + names.joined(separator: " and ")
+        } else {
+            watching = "watching \(names[0]) and \(names.count - 1) more"
+        }
+        let paused = state.isPaused ? " · paused" : ""
+        button.toolTip = "RenameConvert — \(watching)\(paused)"
+    }
+
+    @objc private func togglePopover() {
+        guard let button = statusItem.button else { return }
+        if popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    /// 18 pt template image from the bundled PNGs (1x + 2x), so macOS tints it for light
+    /// and dark menu bars. Falls back to an SF Symbol if the artwork is missing.
+    static func menuBarIcon() -> NSImage? {
+        guard let image = NSImage(named: NSImage.Name("MenuBarIcon")) else {
+            return NSImage(systemSymbolName: "arrow.triangle.2.circlepath",
+                           accessibilityDescription: "RenameConvert")
+        }
+        image.size = NSSize(width: 18, height: 18)
+        image.isTemplate = true
+        return image
+    }
+}
+
+/// The app shell: no SwiftUI `App` scene, so the status item and the Settings window are
+/// both plain AppKit objects we control completely (tooltip, window lifetime, focus).
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var status: StatusItemController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        AppState.shared.start()
+        let controller = StatusItemController()
+        status = controller
+        controller.start()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        SettingsWindow.shared.show()
+        return true
+    }
+}
+
+/// A single Settings window, created on first use and reused afterwards.
+@MainActor
+final class SettingsWindow: NSObject {
+    static let shared = SettingsWindow()
+    private var window: NSWindow?
+
+    func show() {
+        if window == nil {
+            let hosting = NSHostingController(rootView: SettingsView().environmentObject(AppState.shared))
+            let created = NSWindow(contentViewController: hosting)
+            created.title = "RenameConvert Settings"
+            created.styleMask = [.titled, .closable]
+            created.isReleasedWhenClosed = false
+            created.center()
+            window = created
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
