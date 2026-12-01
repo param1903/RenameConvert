@@ -45,7 +45,7 @@ struct AboutView: View {
 
                 Divider().padding(.vertical, 4)
 
-                Text("Idea, requirements and testing: Param.\nBuilt with OpenCode, SwiftUI and three open-source tools.")
+                Text("Idea, requirements and testing: Param.\nBuilt with OpenCode, SwiftUI and free open-source tools.")
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.tertiary)
