@@ -9,6 +9,9 @@ final class ConversionRouter: @unchecked Sendable {
         let reason: String?
     }
 
+    /// Every extension this app can write, from all three engines.
+    static let allFormats = ImageEngine.supported.union(MediaEngine.supported).union(DocumentEngine.supported)
+
     private let resolver: BinaryResolver
     private let backup: BackupManager
     private let outputs: OutputGuard
@@ -69,16 +72,14 @@ final class ConversionRouter: @unchecked Sendable {
             }, reason: nil)
         }
 
-        let supported = (Array(ImageEngine.supported).sorted()
-            + Array(MediaEngine.supported).sorted()
-            + Array(DocumentEngine.supported).sorted()).joined(separator: ", ")
+        let supported = Self.allFormats.sorted().joined(separator: ", ")
         return Plan(engine: "None", run: nil,
                     reason: "RenameConvert cannot produce .\(target) files yet. Supported: \(supported).")
     }
 
     // MARK: - Running
 
-    func process(_ source: URL) -> ConversionOutcome {
+    func process(_ source: URL, keepOriginals: Bool = false) -> ConversionOutcome {
         guard let parsed = ParsedFilename.parse(source.lastPathComponent) else { return .ignored }
         let folder = source.deletingLastPathComponent()
         let destination = folder.appendingPathComponent(parsed.destinationName)
@@ -94,6 +95,12 @@ final class ConversionRouter: @unchecked Sendable {
         // An ordinary rename: the file already is what the name claims.
         if detected == target && !parsed.hasModifiers { return .ignored }
 
+        // `note+pdf.docx` is a common mistake: the format belongs after the dot, not after a +.
+        if let spelled = parsed.modifiers.first(where: { Self.allFormats.contains($0) && $0 != target }) {
+            return failure(source: source, destination: destination, engine: "None",
+                message: "“+\(spelled)” is a file format, not a modifier. Rename it to \(parsed.stem).\(spelled) — or \(parsed.stem)+keep.\(spelled) to keep the original too.")
+        }
+
         let temp = folder.appendingPathComponent(".renameconvert-\(UUID().uuidString).\(parsed.typedExtension)")
         defer { try? FileManager.default.removeItem(at: temp) }
 
@@ -104,9 +111,7 @@ final class ConversionRouter: @unchecked Sendable {
         }
 
         let report: EngineRun
-        do {
-            report = try run()
-        } catch {
+        do { report = try run() } catch {
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: "Could not start \(plan.engine): \(error.localizedDescription)")
         }
@@ -130,26 +135,34 @@ final class ConversionRouter: @unchecked Sendable {
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
         }
 
-        // Original goes to the Trash only after a verified, non-empty output exists.
-        // It is renamed to `<stem>-original.<real format>` first, so the Trash shows what the
-        // file actually was instead of the name the user typed for the conversion.
-        let trashName = BackupManager.originalName(
-            stem: parsed.stem,
-            extension: DocumentEngine.contentExtension(source, detected: detected)
-        )
-        let trashURL: URL
+        // The original is renamed to `<stem>-original.<real format>` so it never looks like the
+        // converted file. It is then moved to the Trash — unless the user asked to keep it.
+        let keep = keepOriginals || parsed.has("keep")
+        let archiveName = BackupManager.originalName(
+            stem: parsed.stem, extension: DocumentEngine.contentExtension(source, detected: detected))
+        var trashURL: URL?
+        var keptURL = source
         do {
-            trashURL = try backup.trash(source, preferredName: trashName)
+            if keep {
+                keptURL = try backup.rename(source, to: archiveName)
+            } else {
+                trashURL = try backup.trash(source, preferredName: archiveName)
+            }
         } catch {
+            let action = keep ? "renamed" : "moved to the Trash"
             return failure(source: source, destination: destination, engine: plan.engine,
-                           message: "The conversion worked but the original could not be moved to the Trash, so nothing was changed: \(error.localizedDescription)",
+                           message: "The conversion worked but the original could not be \(action), so nothing was changed: \(error.localizedDescription)",
                            command: commands, exitCode: report.exitCode)
         }
 
         do {
             try FileManager.default.moveItem(at: temp, to: destination)
         } catch {
-            try? FileManager.default.moveItem(at: trashURL, to: source)
+            if let trashURL {
+                try? FileManager.default.moveItem(at: trashURL, to: source)
+            } else {
+                try? FileManager.default.moveItem(at: keptURL, to: source)
+            }
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: "The converted file could not be put in place. The original was restored from the Trash: \(error.localizedDescription)",
                            command: commands, exitCode: report.exitCode)
@@ -160,30 +173,25 @@ final class ConversionRouter: @unchecked Sendable {
         let fromLabel = (detected ?? source.pathExtension).uppercased()
         var message = "\(fromLabel) → \(parsed.typedExtension.uppercased()) · \(BackupManager.humanSize(bytes))"
         if parsed.hasModifiers { message += " · \(parsed.modifierSummary)" }
-        message += " · original in Trash as \(trashName)"
+        if let trashURL { message += " · original in Trash as \(trashURL.lastPathComponent)" }
+        else { message += " · original kept as \(keptURL.lastPathComponent)" }
 
         let record = ConversionRecord.make(
             source: source, destination: destination, engine: plan.engine, status: .success,
             message: message, command: commands, exitCode: report.exitCode,
             stderr: report.stderr.isEmpty ? nil : report.stderr, bytes: bytes
         )
-        let undo = BackupManager.TrashEntry(originalURL: source, trashURL: trashURL, outputURL: destination)
+        let undo = BackupManager.TrashEntry(
+            originalURL: trashURL == nil ? keptURL : source, trashURL: trashURL, outputURL: destination)
         return ConversionOutcome(record: record, undo: undo)
     }
 
     private func failure(
-        source: URL,
-        destination: URL?,
-        engine: String,
-        message: String,
-        command: String? = nil,
-        exitCode: Int32? = nil,
-        stderr: String? = nil
+        source: URL, destination: URL?, engine: String, message: String,
+        command: String? = nil, exitCode: Int32? = nil, stderr: String? = nil
     ) -> ConversionOutcome {
-        let record = ConversionRecord.make(
+        ConversionOutcome(record: .make(
             source: source, destination: destination, engine: engine, status: .failed,
-            message: message, command: command, exitCode: exitCode, stderr: stderr
-        )
-        return ConversionOutcome(record: record, undo: nil)
+            message: message, command: command, exitCode: exitCode, stderr: stderr), undo: nil)
     }
 }

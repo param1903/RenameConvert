@@ -4,8 +4,10 @@ import Foundation
 /// Nothing here ever deletes a user file permanently.
 final class BackupManager: @unchecked Sendable {
     struct TrashEntry {
+        /// Where the original now lives (renamed to `<stem>-original.<format>`).
         let originalURL: URL
-        let trashURL: URL
+        /// Where it went in the Trash, or nil when the user asked to keep originals.
+        let trashURL: URL?
         let outputURL: URL
     }
 
@@ -51,9 +53,8 @@ final class BackupManager: @unchecked Sendable {
     @discardableResult
     func trash(_ url: URL, preferredName: String? = nil) throws -> URL {
         var toTrash = url
-        if let preferredName, !preferredName.isEmpty, preferredName != url.lastPathComponent {
-            toTrash = uniqueURL(in: url.deletingLastPathComponent(), preferredName: preferredName)
-            try fm.moveItem(at: url, to: toTrash)
+        if let preferredName, !preferredName.isEmpty {
+            toTrash = try rename(url, to: preferredName)
         }
         var resultingURL: NSURL?
         try fm.trashItem(at: toTrash, resultingItemURL: &resultingURL)
@@ -65,6 +66,15 @@ final class BackupManager: @unchecked Sendable {
             .appendingPathComponent(".Trash", isDirectory: true)
             .appendingPathComponent(toTrash.lastPathComponent)
         return fallback
+    }
+
+    /// Renames a file inside its own folder, adding a number if the name is taken.
+    @discardableResult
+    func rename(_ url: URL, to name: String) throws -> URL {
+        guard name != url.lastPathComponent else { return url }
+        let target = uniqueURL(in: url.deletingLastPathComponent(), preferredName: name)
+        try fm.moveItem(at: url, to: target)
+        return target
     }
 
     /// Trash name for an original: `photo-original.heic`, so it never looks like the
@@ -88,17 +98,21 @@ final class BackupManager: @unchecked Sendable {
     }
 
     /// Undo: move the converted copy to the Trash, bring the original back in place.
+    /// When the original was kept, only the converted copy is removed.
     func restore(_ entry: TrashEntry) throws -> String {
-        guard fm.fileExists(atPath: entry.trashURL.path) else {
-            throw BackupError.missingFromTrash(entry.trashURL.lastPathComponent)
+        if let trashURL = entry.trashURL, !fm.fileExists(atPath: trashURL.path) {
+            throw BackupError.missingFromTrash(trashURL.lastPathComponent)
         }
         if fm.fileExists(atPath: entry.outputURL.path) {
             try fm.trashItem(at: entry.outputURL, resultingItemURL: nil)
         }
+        guard let trashURL = entry.trashURL else {
+            return "Removed \(entry.outputURL.lastPathComponent). The original was kept as \(entry.originalURL.lastPathComponent)."
+        }
         if fm.fileExists(atPath: entry.originalURL.path) {
             throw BackupError.destinationBusy(entry.originalURL.lastPathComponent)
         }
-        try fm.moveItem(at: entry.trashURL, to: entry.originalURL)
+        try fm.moveItem(at: trashURL, to: entry.originalURL)
         return "Restored \(entry.originalURL.lastPathComponent). The converted copy is in the Trash."
     }
 }

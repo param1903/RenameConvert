@@ -145,15 +145,19 @@ struct MenuBarPopoverView: View {
 
     private var statusLine: String {
         if let error = state.watcherError { return "⚠︎ \(error)" }
-        if state.isPaused { return "Paused — not watching \(state.watchedFolder.lastPathComponent)" }
-        return "Watching \(state.watchedFolder.path)"
+        let names = state.watchedFolders.map(\.lastPathComponent)
+        if names.isEmpty { return "No folder selected — open Settings to pick one" }
+        let summary = names.count <= 2
+            ? names.joined(separator: ", ")
+            : "\(names.prefix(2).joined(separator: ", ")) (+\(names.count - 2))"
+        return state.isPaused ? "Paused — not watching \(summary)" : "Watching \(summary)"
     }
 
     private var emptyHint: String {
         """
         No conversions yet.
 
-        Rename a file inside \(state.watchedFolder.lastPathComponent):
+        Rename a file in a watched folder:
         • photo.heic → photo.jpg
         • photo.jpg → photo+min.jpg
         """

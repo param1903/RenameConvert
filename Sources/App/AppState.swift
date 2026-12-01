@@ -5,88 +5,111 @@ import Foundation
 final class AppState: ObservableObject {
     static let shared = AppState()
     static let maxRecords = 10
-    private static let folderKey = "watchedFolderPath"
+    private static let keepKey = "keepOriginals"
 
     @Published private(set) var records: [ConversionRecord] = []
     @Published private(set) var tools: [ToolInfo] = []
-    @Published private(set) var watchedFolder: URL
+    @Published private(set) var watchedFolders: [URL]
+    @Published private(set) var folderErrors: [String: String] = [:]
     @Published private(set) var canUndo = false
-    @Published private(set) var watcherError: String?
     /// Shown while a file is being converted, so long jobs never look like a freeze.
     @Published private(set) var workingFile: String?
     @Published private(set) var workingNote: String?
     @Published private(set) var workingStartedAt: Date?
 
-    @Published var isPaused = false {
-        didSet { watcher.setPaused(isPaused) }
+    /// Keep originals instead of moving them to the Trash (Settings checkbox).
+    @Published var keepOriginals: Bool {
+        didSet { UserDefaults.standard.set(keepOriginals, forKey: Self.keepKey) }
     }
+
+    @Published var isPaused = false {
+        didSet { watchers.values.forEach { $0.setPaused(isPaused) } }
+    }
+
+    var watcherError: String? {
+        guard !folderErrors.isEmpty else { return nil }
+        return folderErrors.sorted { $0.key < $1.key }
+            .map { "\(URL(fileURLWithPath: $0.key).lastPathComponent): \($0.value)" }
+            .joined(separator: " · ")
+    }
+
+    var folderEntries: [FolderCatalog.Entry] { FolderCatalog.entries(watched: watchedFolders) }
 
     private let resolver: BinaryResolver
     private let backup: BackupManager
-    private let watcher: FolderWatcher
     private let router: ConversionRouter
+    private let outputs = OutputGuard()
+    private var watchers: [String: FolderWatcher] = [:]
     private let workQueue = DispatchQueue(label: "com.param.renameconvert.convert", qos: .userInitiated)
     private var lastUndo: BackupManager.TrashEntry?
     private var started = false
     private var workingDepth = 0
 
     init() {
-        let folder = AppState.storedFolder()
         let resolver = BinaryResolver()
         let backup = BackupManager()
-        let outputs = OutputGuard()
-
-        self.watchedFolder = folder
+        self.watchedFolders = FolderCatalog.load()
+        self.keepOriginals = UserDefaults.standard.bool(forKey: Self.keepKey)
         self.resolver = resolver
         self.backup = backup
-        self.watcher = FolderWatcher(outputs: outputs)
         self.router = ConversionRouter(resolver: resolver, backup: backup, outputs: outputs)
         self.tools = resolver.allTools()
-
-        watcher.onNewFile = { [weak self] url in
-            Task { @MainActor in self?.enqueue(url) }
-        }
-        watcher.onError = { [weak self] message in
-            Task { @MainActor in self?.watcherError = message }
-        }
     }
 
     // MARK: - Watching
 
     func start() {
         guard !started else { return }
-        started = true
-        restartWatcher()
-        tools = resolver.allTools()
+        started = true; syncWatchers(); tools = resolver.allTools()
     }
 
-    func changeFolder(to url: URL) {
+    /// Ticks or unticks one folder; everything else keeps running.
+    func setWatched(_ url: URL, _ watched: Bool) {
         let target = url.standardizedFileURL
-        guard target.path != watchedFolder.path else { return }
-        watchedFolder = target
-        UserDefaults.standard.set(target.path, forKey: Self.folderKey)
-        restartWatcher()
+        if watched, !watchedFolders.contains(target) { watchedFolders.append(target) }
+        if !watched { watchedFolders.removeAll { $0.path == target.path } }
+        FolderCatalog.save(watchedFolders)
+        syncWatchers()
     }
 
-    private func restartWatcher() {
-        watcherError = nil
-        do {
-            try watcher.start(folder: watchedFolder)
-        } catch {
-            watcherError = error.localizedDescription
-            insert(ConversionRecord.make(
-                source: watchedFolder, destination: nil, engine: "Watcher", status: .failed,
-                message: "Cannot watch this folder: \(error.localizedDescription)"
-            ))
+    func isWatched(_ url: URL) -> Bool { watchedFolders.contains { $0.path == url.standardizedFileURL.path } }
+
+    /// Starts/stops watchers so exactly the selected folders are covered.
+    private func syncWatchers() {
+        let wanted = Dictionary(uniqueKeysWithValues: watchedFolders.map { ($0.path, $0) })
+        for (path, watcher) in watchers where wanted[path] == nil {
+            watcher.stop()
+            watchers[path] = nil
+            folderErrors[path] = nil
+        }
+        for (path, url) in wanted where watchers[path] == nil {
+            let watcher = FolderWatcher(outputs: outputs)
+            watcher.onNewFile = { [weak self] file in
+                Task { @MainActor in self?.enqueue(file) }
+            }
+            watcher.onError = { [weak self] message in
+                Task { @MainActor in self?.folderErrors[path] = message }
+            }
+            do {
+                try watcher.start(folder: url)
+                watchers[path] = watcher
+            } catch {
+                folderErrors[path] = error.localizedDescription
+                insert(ConversionRecord.make(
+                    source: url, destination: nil, engine: "Watcher", status: .failed,
+                    message: "Cannot watch this folder: \(error.localizedDescription)"
+                ))
+            }
         }
     }
 
     private func enqueue(_ url: URL) {
         guard !isPaused else { return }
         let router = self.router
+        let keep = keepOriginals
         beginWorking(url)
         workQueue.async { [weak self] in
-            let outcome = router.process(url)
+            let outcome = router.process(url, keepOriginals: keep)
             Task { @MainActor in
                 guard let self else { return }
                 self.endWorking()
@@ -157,39 +180,19 @@ final class AppState: ObservableObject {
 
     // MARK: - Tools & clipboard
 
-    func refreshTools() {
-        tools = resolver.refresh()
-    }
+    func refreshTools() { tools = resolver.refresh() }
 
     func copy(_ text: String) {
         let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        pasteboard.clearContents(); pasteboard.setString(text, forType: .string)
     }
 
-    func copyErrorLog() {
-        copy(diagnosticText())
-    }
+    func copyErrorLog() { copy(diagnosticText()) }
 
     func diagnosticText() -> String {
         ConversionRecord.diagnosticReport(
-            watchedFolder: watchedFolder.path,
+            watchedFolder: watchedFolders.isEmpty ? "none selected" : watchedFolders.map(\.path).joined(separator: ", "),
             watcherState: watcherError.map { "error — \($0)" } ?? (isPaused ? "paused" : "active"),
-            tools: tools,
-            records: records
-        )
-    }
-
-    // MARK: - Storage
-
-    private static func storedFolder() -> URL {
-        let fm = FileManager.default
-        if let path = UserDefaults.standard.string(forKey: folderKey), !path.isEmpty {
-            let url = URL(fileURLWithPath: path, isDirectory: true)
-            if fm.fileExists(atPath: url.path) { return url }
-        }
-        let desktop = fm.homeDirectoryForCurrentUser.appendingPathComponent("Desktop", isDirectory: true)
-        if fm.fileExists(atPath: desktop.path) { return desktop }
-        return fm.homeDirectoryForCurrentUser
+            tools: tools, records: records)
     }
 }

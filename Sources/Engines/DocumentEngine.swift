@@ -7,13 +7,39 @@ import Foundation
 struct DocumentEngine {
     static let displayName = "Pandoc"
     static let supported: Set<String> = [
-        "md", "markdown", "docx", "odt", "rtf", "html", "epub", "tex", "txt"
+        "md", "markdown", "docx", "odt", "rtf", "html", "epub", "tex", "txt", "pdf"
     ]
+
+    /// Pandoc writes PDF through a LaTeX engine; any one of these will do.
+    static let pdfEngines = ["tectonic", "xelatex", "lualatex", "pdflatex", "wkhtmltopdf"]
+
+    static func pdfEngine() -> String? {
+        for name in pdfEngines {
+            for folder in BinaryResolver.searchPaths {
+                let path = folder + "/" + name
+                if FileManager.default.isExecutableFile(atPath: path) { return path }
+            }
+        }
+        return nil
+    }
 
     static func convert(source: URL, target: String, modifiers: [String], output: URL, pandoc: String) throws -> EngineRun {
         var arguments: [String] = []
         if let reader = readerFormat(source) { arguments += ["-f", reader] }
-        if let writer = writerFormat(target) { arguments += ["-t", writer] }
+        if target == "pdf" {
+            guard let engine = pdfEngine() else {
+                var run = EngineRun()
+                run.exitCode = 1
+                run.stderr = """
+                PDF output needs a LaTeX engine, and none is installed.
+                Install one with: brew install tectonic
+                """
+                return run
+            }
+            arguments += ["--pdf-engine", engine]
+        } else if let writer = writerFormat(target) {
+            arguments += ["-t", writer]
+        }
         if ["html", "tex", "rtf", "epub"].contains(target) { arguments.append("--standalone") }
         arguments += [source.path, "-o", output.path]
 

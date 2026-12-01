@@ -29,11 +29,12 @@ build_app.sh
 Sources/App/      RenameConvertApp.swift (@main launcher + MenuBarExtra + CLI), AppState.swift
 Sources/Core/     FolderWatcher.swift (+ OutputGuard), FilenameParser.swift (+ FileSignature),
                   ConversionRouter.swift, ConversionRecord.swift (+ AppInfo, ConversionOutcome,
-                  diagnostic report), BackupManager.swift
+                  diagnostic report), BackupManager.swift, FolderCatalog.swift
 Sources/Engines/  BinaryResolver.swift (+ CommandRunner), ImageEngine.swift, MediaEngine.swift,
                   DocumentEngine.swift, VisionEngine.swift
 Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift
-Tests/            smoke_test.sh
+Assets/           AppIcon.icns (bundled), make_icon.swift (regenerates it)
+Tests/            smoke_test.sh, make_dummy_files.sh
 ```
 
 Rules of thumb:
@@ -61,10 +62,13 @@ Rules of thumb:
    (`rc-1.jpg` renamed to `rc-1+min.jpg` → Trash gets `rc-1-original.jpg`, extension taken from
    the file's actual bytes, not from the typed name). This keeps the Trash understandable and
    never looks like the converted file. Name clashes get a number (`rc-1-original 2.jpg`).
-5. **Loop protection:** `FolderWatcher` debounces 0.3 s, ignores hidden files, `OutputGuard`
+5. **Keeping originals** (Settings checkbox or `+keep`) never deletes anything: the original is
+   renamed to `<stem>-original.<real format>` and left in place; only the converted copy is new.
+   Undo then removes the converted copy and leaves the original alone.
+6. **Loop protection:** `FolderWatcher` debounces 0.3 s, ignores hidden files, `OutputGuard`
    marks produced URLs (10 s TTL), and ordinary renames (target extension already matches the
    detected file signature and no `+modifier`) are ignored entirely.
-6. Ignore browser/OS temp extensions: `.crdownload`, `.download`, `.part`, `.tmp`, `.DS_Store`,
+7. Ignore browser/OS temp extensions: `.crdownload`, `.download`, `.part`, `.tmp`, `.DS_Store`,
    `.filepart`, `.partial`.
 
 ## Filename conventions
@@ -76,14 +80,32 @@ Rules of thumb:
 - Milestone 1 image modifiers: `min` (strip metadata + aggressive compression) and a bare
   number `1–100` (quality, e.g. `photo+80.jpg`). Multi-page inputs use `[0]` (first frame).
 - `-auto-orient` is always applied so EXIF-rotated photos come out upright.
+- A **format is never a modifier**. `note+pdf.docx` is rejected with a hint ("+pdf is a file
+  format, not a modifier"); the target belongs in the extension (`note.pdf`, `note+keep.pdf`).
+  This is a deliberate guard for the most common novice mistake — keep it.
+- `+keep` leaves the original next to the converted file instead of trashing it (same effect as
+  the Settings checkbox, for one file). It is still renamed to `<stem>-original.<format>`.
 - Media modifiers (M2): `mute` (drop the audio track), `5mb` / `500kb` / `1.5gb` (keep the file
   under that size — two-pass libx264, retried with a lower bitrate up to 3 times), `720p`
   (scale to that height, width follows). Audio targets always drop the video stream.
 - OCR (M3): an image renamed to `name+ocr.txt` (or `.md`) is read with Apple Vision and the text
   is written out. Requires the `ocr` modifier; without it the app explains how to add it.
 - Documents (M3): any doc target (`.md`, `.docx`, `.odt`, `.rtf`, `.html`, `.epub`, `.tex`,
-  `.txt`) goes through pandoc. Because the file already carries the *new* extension, the reader
-  format is sniffed from the bytes and passed with `-f`; never trust the extension.
+  `.txt`, `.pdf`) goes through pandoc. Because the file already carries the *new* extension, the
+  reader format is sniffed from the bytes and passed with `-f`; never trust the extension.
+- **PDF output needs a LaTeX engine** (pandoc cannot write PDF by itself). `DocumentEngine.pdfEngine()`
+  probes `tectonic`, `xelatex`, `lualatex`, `pdflatex`, `wkhtmltopdf` and passes the first one found
+  as `--pdf-engine`. If none exists the conversion fails with a clear message plus
+  `brew install tectonic` — the original is untouched. Do not silently fall back to another format.
+
+## Folders (multi-folder watching)
+
+- `FolderCatalog` lists Desktop, Documents, Downloads, Movies, Music, Pictures and stores the
+  ticked paths in `UserDefaults` key `watchedFolderPaths` (migrates the old single
+  `watchedFolderPath`). Settings shows them as checkboxes; `Other Folder...` adds anything else.
+- `AppState` keeps one `FolderWatcher` per ticked folder (`watchers` dictionary, keyed by path),
+  all sharing one `OutputGuard`. `syncWatchers()` diffs wanted vs running.
+- Per-folder failures land in `folderErrors`; `watcherError` joins them for the UI/report.
 
 ## Milestones
 
@@ -92,6 +114,9 @@ Rules of thumb:
 - **M2 (built):** MediaEngine — FFmpeg video/audio, `+mute`, `+5mb`, `+720p`.
   FFmpeg runs with `-loglevel error -nostdin` so stderr stays readable in the error log.
 - **M3 (built):** DocumentEngine (Pandoc) + VisionEngine (`scan+ocr.txt`, in-process).
+- **UI/UX (2026-12-01):** menu bar symbol `arrow.triangle.2.circlepath`, app icon in
+  `Assets/AppIcon.icns` (blue squircle, white arrows; `CFBundleIconFile=AppIcon`). Settings has
+  the folder checkboxes and the "Keep original files" checkbox (`keepOriginals` default false).
 - **Trash naming (2026-12-01):** originals land in the Trash as `<stem>-original.<real format>`,
   so restoring is unambiguous. `DocumentEngine.contentExtension` supplies the extension
   (ZIP containers resolve to docx/odt/epub; text formats are sniffed).

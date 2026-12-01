@@ -24,7 +24,7 @@ struct RenameConvertApp: App {
             MenuBarPopoverView()
                 .environmentObject(state)
         } label: {
-            Image(systemName: "wand.and.rays.inverse")
+            Image(systemName: "arrow.triangle.2.circlepath")
         }
         .menuBarExtraStyle(.window)
 
@@ -173,6 +173,7 @@ enum CLI {
           --dry-run <file>        Convert to a hidden probe file; original is never touched
                                   (add --keep to inspect the probe file)
           --convert <file>        Full pipeline: convert, then move the original to the Trash
+                                  (name it ...+keep.ext to leave the original in place)
 
         Supported now:
           images:    jpg png webp heic tiff gif bmp avif  (+min, +NN quality)
@@ -180,6 +181,7 @@ enum CLI {
           audio:     mp3 m4a aac wav flac ogg
           documents: md docx odt rtf html epub tex txt
           OCR:       image renamed to name+ocr.txt
+          originals: +keep leaves the original next to the converted file
         """)
     }
 }
