@@ -1,0 +1,219 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" alt="RenameConvert icon">
+
+# RenameConvert
+
+**Change the extension. Get the file.**
+
+A menu bar utility for macOS that converts files the moment you rename them,
+using the tools already on your Mac.
+
+![The RenameConvert popover](docs/popover.png)
+
+macOS 14+ · Apple Silicon · Swift & SwiftUI · no third-party dependencies
+
+</div>
+
+---
+
+## Why
+
+Every day, files arrive in the wrong format. A photo that should be a JPEG.
+A video that should be smaller. A scan that should be searchable text. The
+usual cure is a website, an upload, a download, an email to yourself — or a
+trip through a converter app that wants an account.
+
+RenameConvert removes the trip. It watches the folders you choose. When you
+change a file's extension, it does the conversion for you and puts the
+original in the Trash, untouched and recoverable.
+
+## How it works
+
+Rename a file in a watched folder:
+
+```
+photo.heic        →  photo.jpg        convert, and trash the HEIC
+photo.jpg         →  photo+min.jpg    shrink it hard, clean the name
+clip.mov          →  clip.mp4         re-encode for sharing
+song.wav          →  song.mp3         compress the audio
+notes.txt         →  notes.pdf        typeset it
+invoice.pdf       →  invoice.md       pull the text out
+scan.png          →  scan+ocr.txt     read the text in the picture
+```
+
+The extension is the instruction. You never pick an engine, and no menu has to
+be opened. The app reads the file's **actual bytes**, not the name it currently
+carries, so a `.png` that is really a scan, a video frame, or a page of text is
+handled correctly each time.
+
+## Install
+
+### Download
+
+1. Get the latest `RenameConvert-<version>-macos-arm64.zip` from
+   [Releases](https://github.com/param1903/RenameConvert/releases/latest).
+2. Unzip it and drag **RenameConvert.app** into **Applications**.
+3. The app is signed locally, not notarised by Apple. On first launch, if macOS
+   objects, open **System Settings → Privacy & Security** and choose
+   **Open Anyway**, or run:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/RenameConvert.app
+   ```
+
+4. The icon appears in the menu bar — there is no Dock icon, by design.
+
+On first launch, macOS may ask for permission to read the folders you watch.
+Allow it; clicking **Settings → Folders** shows exactly which folders are being
+watched.
+
+### Engines
+
+RenameConvert is the brain; the actual work is done by four well-known tools.
+**Settings → Tools** shows which are present and can install any missing one
+with a single click (Homebrew required).
+
+| Tool | Used for | Install |
+|------|----------|---------|
+| ImageMagick | pictures, PDF pages | `brew install imagemagick` |
+| FFmpeg | video, audio | `brew install ffmpeg` |
+| Pandoc | documents | `brew install pandoc` |
+| Tectonic | PDF output | `brew install tectonic` |
+
+OCR uses Apple's built-in Vision framework, so reading text out of a picture
+needs no download at all. Converted output is never produced by a web service;
+nothing leaves the Mac.
+
+### From source
+
+Xcode is not required — only the Command Line Tools.
+
+```bash
+git clone git@github.com:param1903/RenameConvert.git
+cd RenameConvert
+./build_app.sh --install
+```
+
+`swift build` alone produces a CLI binary; `build_app.sh` assembles and signs the
+`.app` bundle.
+
+## What it can convert
+
+| From | To | Engine |
+|------|----|--------|
+| jpg, png, webp, heic, tiff, gif, bmp, avif | any picture format, or PDF | ImageMagick |
+| txt, md, docx, odt, rtf, html, epub, tex | any document format, any picture format, PDF | Pandoc, Tectonic |
+| PDF with a text layer | txt, md, docx, odt, rtf, html, epub, tex, pictures | PDFKit, Pandoc |
+| a photo | docx, odt, rtf, html, epub, tex, PDF | Pandoc / ImageMagick |
+| mp4, mov, m4v, mkv, webm, avi | other video formats, audio, a still frame | FFmpeg |
+| mp3, m4a, aac, wav, flac, ogg | other audio formats | FFmpeg |
+
+**350+ source → target pairs**, every one exercised on a real Mac. The complete
+grid, including the one-page rule for text → picture and the formats that are
+refused, is in [`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
+
+### Modifiers
+
+Add them after a `+` in the filename, before the extension. The converted file
+gets the clean name.
+
+| Modifier | Effect | Works on |
+|----------|--------|----------|
+| `+min` | strip metadata, compress hard | pictures |
+| `+80` (1–100) | JPEG/WebP quality | pictures |
+| `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
+| `+mute` | drop the sound track | video |
+| `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
+| `+720p`, `+1080p` | scale to that height | video |
+| `+keep` | leave the original in place | everything |
+
+Modifiers combine: `holiday+min+720p.mp4`.
+
+## Safety
+
+Converting should never cost you a file.
+
+- **The original is never deleted.** It is moved to the Trash, renamed
+  `<name>-original.<real format>` so it is obvious what it is.
+- **Nothing is overwritten.** If the target name already exists, the app stops
+  and changes nothing.
+- **The output is written to a hidden temporary file first**, checked to be
+  non-empty, and only then swapped in. A failed conversion leaves the original
+  exactly where it was.
+- **Undo** is one click: the converted copy goes to the Trash and the original
+  comes back.
+- **Ordinary renames are left alone.** Renaming `song.mp3` to `song2.mp3` does
+  not re-encode it; same extension and no modifier means nothing to do.
+
+## The app
+
+Click the menu bar icon for the last few conversions, a pause switch, undo and
+the error log. **Settings** has three tabs:
+
+- **Folders** — Desktop, Documents, Downloads, Movies, Music, Pictures, or any
+  folder you add.
+- **Tools** — engine health, versions, and one-click install.
+- **About** — version, and a diagnostics report to copy if something goes wrong.
+
+## Command line
+
+The same binary doubles as a QA tool, which is handy for scripts:
+
+```bash
+RenameConvert --tools                 # where each engine was found
+RenameConvert --parse "photo+80.jpg"  # how a name is interpreted
+RenameConvert --dry-run photo.png     # convert to a temp file, touch nothing
+RenameConvert --convert photo.png     # full pipeline, original goes to Trash
+RenameConvert --help
+```
+
+## Project layout
+
+```
+Sources/App/       launcher, app state, status item + Settings window
+Sources/Core/      watcher, parser, planner, router, records, backup, folders
+Sources/Engines/   ImageMagick, FFmpeg, Pandoc, PDFKit, Vision, tool install
+Sources/UI/        popover and the three Settings tabs
+Tests/             smoke test and sample-file generator
+Assets/            app icon and menu bar glyph
+build_app.sh       builds, signs and optionally installs the .app
+```
+
+No Xcode project exists on purpose: the whole build is `Package.swift` plus
+`build_app.sh`, so it stays readable and reproducible.
+
+## Testing
+
+```bash
+swift build -c release
+bash Tests/smoke_test.sh
+```
+
+The smoke test covers the filename parser, engine discovery, image, video,
+audio, document, PDF and OCR paths, the safety rules, and the refusal
+messages — 50 checks, no network, no files left behind.
+
+## Troubleshooting
+
+**The icon is missing.** The menu bar may simply be full; macOS moves extra
+items into the `«` overflow area. Quit a menu bar app or two, or check
+[Stats](https://github.com/exelban/stats)-style tools that occupy the same bar.
+
+**"ImageMagick is not installed".** Open **Settings → Tools** and press
+**Download**, or run the `brew install` line from the table above.
+
+**A folder is not being watched.** macOS remembers folder permissions per app
+location. Keep the app in `/Applications`, then re-tick the folder in
+**Settings → Folders** and allow the prompt.
+
+**The first PDF or OCR takes a while.** Tectonic downloads its TeX bundle on
+first use (a few minutes, once). macOS builds its OCR model on first use
+(~30 seconds, once). Both are cached system-wide afterwards.
+
+**A conversion failed.** The popover shows the engine's message; **Copy Error
+Log** puts the full command and output on the clipboard.
+
+## License
+
+Private project. Not licensed for redistribution.

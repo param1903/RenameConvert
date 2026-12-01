@@ -179,8 +179,18 @@ Rules of thumb:
   build passes their QA, push everything to a **new private** GitHub repo.
 - `git` is available; SSH to `git@github.com` works for account `param1903`. `gh` may or may not
   be authenticated — check `gh auth status` before relying on it to create the repo.
-- Commit the source, `Tests/`, `build_app.sh`, `Package.swift` and `AGENTS.md`. Never commit
-  `.build/`, `build/`, or anything that looks like a key/token (see `.gitignore`).
+- **Every repo gets a README, always.** Create or update `README.md` before pushing, and keep it
+  accurate when features change: what the app does, install, supported conversions, safety rules,
+  build and test commands, troubleshooting. Screenshots live in `docs/` and are referenced by
+  relative path. The full conversion matrix belongs in `docs/CONVERSIONS.md`, linked from the
+  README. (User instruction 2026-12-01.)
+- Commit the source, `Tests/`, `build_app.sh`, `Package.swift`, `README.md`, `docs/` and
+  `AGENTS.md`. Never commit `.build/`, `build/`, or anything that looks like a key/token
+  (see `.gitignore`).
+- Ship the app in GitHub **Releases**, not only as source: `./build_app.sh`, zip the `.app` with
+  `ditto -c -k --keepParent`, tag `v<version>` (version comes from `VERSION` in `build_app.sh`),
+  then `gh release create`. Release notes list what is new and the macOS / Apple Silicon
+  requirement; say plainly that the build is ad-hoc signed and not notarised.
 - Suggested one-shot publish (only after the user says the build is good):
 
   ```bash
