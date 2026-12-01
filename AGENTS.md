@@ -179,6 +179,23 @@ Rules of thumb:
 - Version string reported by the app: "Milestones 1–3" (`AppInfo.milestone`, in
   `ConversionRecord.swift` next to the diagnostic report).
 
+## Roadmap — scheduled for 2026-12-02
+
+Six small improvements, agreed with the user on 2026-12-01 and scheduled for the next day.
+Do them **one at a time, in this order**, only after the user says go; each ends with
+`./build_app.sh --install`, a green smoke test, and a README line when user-visible.
+
+1. "Convert a File…" picker in the popover (fixes files already mislabelled) — reuse the router.
+2. Click a history row → Reveal in Finder.
+3. Scanned PDF → text: render pages, OCR with Vision, the only missing pair.
+4. "Check my folders": list files whose bytes disagree with the extension, convert on demand.
+5. Picture resize modifiers: `+1200px` (longest side) and `+50%`.
+6. Retry button on a failed conversion.
+
+Full specs, acceptance tests and file hints: `~/Documents/opencode/RenameConvert-roadmap.md`.
+Do not start these unattended; the user will ask. Keep the standing rules: no new dependencies or
+engines, files under 200 lines, one smoke check per behaviour.
+
 ## Publishing
 
 - Source lives in this folder only (no remote yet). Standing instruction from the user: once the
