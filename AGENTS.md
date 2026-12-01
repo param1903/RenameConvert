@@ -29,6 +29,7 @@ build_app.sh
 Sources/App/      RenameConvertApp.swift (@main launcher + CLI), AppState.swift,
                   StatusItemController.swift (NSStatusItem + tooltip + AppDelegate + SettingsWindow)
 Sources/Core/     FolderWatcher.swift (+ OutputGuard), FilenameParser.swift (+ FileSignature),
+                  LaunchAtLogin.swift (SMAppService login item + its Settings view model),
                   ConversionPlanner.swift (which engine for which pair), ConversionRouter.swift
                   (runs it, then trashes the original), ConversionRecord.swift (+ AppInfo,
                   ConversionOutcome, diagnostic report), BackupManager.swift, FolderCatalog.swift
@@ -228,6 +229,9 @@ Rules of thumb:
   3. Inspect the **bytes** that came out (`file -b`, `qpdf --show-npages`), never only the exit code.
   4. Add or extend a smoke check for the exact bug, then re-run the full suite.
   5. Confirm the installed build at `/Applications` is the new one (relaunch it).
+- Start at login uses `SMAppService.mainApp` (`LaunchAtLogin.swift`), not a LaunchAgent: macOS
+  owns the item and the user can disable it in System Settings → General → Login Items. It
+  needs the app in `/Applications`; errors are shown under the toggle. QA: `--login status|on|off`.
 - The user pastes error output back. Fix compiler errors yourself, never ask the user to debug.
 - TCC note: watching Desktop/Documents/Downloads can trigger a macOS folder-access prompt.
   Tell the user to allow it (System Settings → Privacy & Security → Files and Folders), and that

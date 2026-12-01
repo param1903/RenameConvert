@@ -62,7 +62,8 @@ handled correctly each time.
    xattr -dr com.apple.quarantine /Applications/RenameConvert.app
    ```
 
-4. The icon appears in the menu bar — there is no Dock icon, by design.
+4. The icon appears in the menu bar — there is no Dock icon, by design. To keep it
+   there after a restart, tick **Open RenameConvert when I log in** in Settings.
 
 On first launch, macOS may ask for permission to read the folders you watch.
 Allow it; clicking **Settings → Folders** shows exactly which folders are being
@@ -153,7 +154,7 @@ Click the menu bar icon for the last few conversions, a pause switch, undo and
 the error log. **Settings** has three tabs:
 
 - **Folders** — Desktop, Documents, Downloads, Movies, Music, Pictures, or any
-  folder you add.
+  folder you add, plus **Open RenameConvert when I log in**.
 - **Tools** — engine health, versions, and one-click install.
 - **About** — version, and a diagnostics report to copy if something goes wrong.
 
@@ -166,6 +167,7 @@ RenameConvert --tools                 # where each engine was found
 RenameConvert --parse "photo+80.jpg"  # how a name is interpreted
 RenameConvert --dry-run photo.png     # convert to a temp file, touch nothing
 RenameConvert --convert photo.png     # full pipeline, original goes to Trash
+RenameConvert --login status          # is it set to open at login?
 RenameConvert --help
 ```
 

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var state: AppState
+    @StateObject private var login = LaunchAtLoginModel()
 
     var body: some View {
         TabView {
@@ -13,6 +14,7 @@ struct SettingsView: View {
         .frame(width: 620, height: 600)
         .onAppear {
             state.refreshTools()
+            login.refresh()
             NSApp.activate(ignoringOtherApps: true)
         }
     }
@@ -23,6 +25,8 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 folderSection
+                Divider()
+                startupSection
                 Divider()
                 behaviourSection
             }
@@ -65,6 +69,24 @@ struct SettingsView: View {
             }
             if let error = state.watcherError {
                 Text(error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var startupSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("At Login").font(.headline)
+            Toggle(isOn: Binding(get: { login.isOn }, set: { login.apply($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Open RenameConvert when I log in").font(.callout)
+                    Text("The menu bar icon is ready as soon as you log in, so nothing has to be launched by hand. macOS may list it under Login Items, where it can always be switched off.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.checkbox)
+
+            if let note = login.note {
+                Text(note).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

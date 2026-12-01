@@ -107,6 +107,8 @@ final class SettingsWindow: NSObject {
             created.title = "RenameConvert Settings"
             created.styleMask = [.titled, .closable]
             created.isReleasedWhenClosed = false
+            created.isOpaque = true
+            created.backgroundColor = .windowBackgroundColor
             created.center()
             window = created
         }

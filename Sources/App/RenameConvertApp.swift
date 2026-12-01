@@ -38,6 +38,8 @@ enum CLI {
             return dryRun(rest.first, keepOutput: rest.contains("--keep"))
         case "--convert":
             return convert(rest.first)
+        case "--login":
+            return login(rest.first)
         default:
             return nil
         }
@@ -146,6 +148,27 @@ enum CLI {
         return record.isSuccess ? 0 : 1
     }
 
+    /// QA and troubleshooting helper for the login item.
+    private static func login(_ action: String?) -> Int32 {
+        switch action {
+        case nil, "status":
+            print("login item: \(LaunchAtLogin.statusText)")
+            return LaunchAtLogin.isEnabled ? 0 : 1
+        case "on", "off":
+            do {
+                try LaunchAtLogin.set(action == "on")
+                print("login item: \(LaunchAtLogin.statusText)")
+                return LaunchAtLogin.isEnabled ? 0 : 1
+            } catch {
+                print("✗ \(error.localizedDescription)")
+                return 1
+            }
+        default:
+            print("✗ Usage: RenameConvert --login status|on|off")
+            return 2
+        }
+    }
+
     private static func printUsage() {
         print("""
         RenameConvert \(AppInfo.version) — \(AppInfo.milestone)
@@ -159,6 +182,7 @@ enum CLI {
                                   (add --keep to inspect the probe file)
           --convert <file>        Full pipeline: convert, then move the original to the Trash
                                   (name it ...+keep.ext to leave the original in place)
+          --login status|on|off   Show or set "open at login"
 
         Supported now:
           images:    jpg png webp heic tiff gif bmp avif, plus pdf (a one-page PDF)
