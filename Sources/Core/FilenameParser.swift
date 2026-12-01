@@ -87,6 +87,38 @@ enum FileSignature {
         return nil
     }
 
+    /// Whether a freshly written file really is the format its name promises.
+    /// Families are accepted as a group (ZIP documents, ISO-BMFF media, plain text); an
+    /// unrecognised signature is never treated as a mismatch.
+    static func accepts(actual: String, target: String) -> Bool {
+        if actual == target { return true }
+        switch target {
+        case "docx", "odt", "epub": return actual == "zip"
+        case "txt", "md", "markdown", "html", "tex": return actual == "text" || actual == "rtf"
+        case "mp4", "mov", "m4v", "m4a": return ["mp4", "mov", "m4v", "m4a"].contains(actual)
+        case "aac": return actual == "aac" || actual == "m4a"
+        case "heic", "avif": return actual == "heic" || actual == "avif"
+        default: return false
+        }
+    }
+
+    /// True when the file already is the format its (new) name asks for.
+    ///
+    /// The name alone is not evidence: `scan.tiff` renamed `scan.pdf` carries `.pdf` but holds TIFF
+    /// bytes, and must still be converted. So the bytes decide, except for the families the sniffer
+    /// reports generically (ZIP containers, plain text, ISO-BMFF video), where the extension is.
+    static func alreadyMatches(detected: String?, target: String, extensionMatches: Bool) -> Bool {
+        guard let detected else { return extensionMatches }
+        if detected == target { return true }
+        guard extensionMatches else { return false }
+        switch detected {
+        case "text": return ["txt", "md", "markdown", "rtf", "html", "tex"].contains(target)
+        case "zip": return ["docx", "odt", "epub"].contains(target)
+        case "mp4", "mov", "m4v": return ["mp4", "mov", "m4v"].contains(target)
+        default: return false
+        }
+    }
+
     static func detect(_ url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
@@ -129,6 +161,8 @@ enum FileSignature {
                 return "mov"
             case "M4A ", "M4B ":
                 return "m4a"
+            case "M4V ", "M4VH", "M4VP":
+                return "m4v"
             default:
                 return "mp4"
             }

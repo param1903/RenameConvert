@@ -4,6 +4,7 @@ import Foundation
 ///
 /// Safety details baked in:
 /// - `source[0]` converts the first frame only (HEIC bursts, animated GIF, multi-page TIFF).
+///   Image → PDF goes through `PDFEngine.pagesToPDF`, which keeps every page.
 /// - `-auto-orient` bakes EXIF rotation into the pixels, so photos never arrive sideways.
 /// - a colour profile is preserved unless the user asks for `min`.
 struct ImageEngine {

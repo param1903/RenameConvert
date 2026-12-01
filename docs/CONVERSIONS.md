@@ -27,7 +27,9 @@ Targets: **jpg, png, webp, heic, tiff, gif, bmp, avif, pdf**.
 | pdf       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 Notes: `photo.jpg` → `photo.pdf` is a real one-page PDF (not a picture pasted into a page).
-Multi-page TIFF, animated GIF and PDF use the **first frame/page**. Rotation is applied first.
+A **multi-page TIFF** renamed `.pdf` keeps **every page** (ImageMagick renders each frame, PDFKit
+assembles them); for picture targets other than PDF, and for animated GIF, the first frame is used.
+Rotation is applied first.
 72 pairs.
 
 ## 2. Text and documents → documents **and** pictures (Pandoc + Tectonic → ImageMagick)

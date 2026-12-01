@@ -105,11 +105,12 @@ cd RenameConvert
 | jpg, png, webp, heic, tiff, gif, bmp, avif | any picture format, or PDF | ImageMagick |
 | txt, md, docx, odt, rtf, html, epub, tex | any document format, any picture format, PDF | Pandoc, Tectonic |
 | PDF with a text layer | txt, md, docx, odt, rtf, html, epub, tex, pictures | PDFKit, Pandoc |
-| a photo | docx, odt, rtf, html, epub, tex, PDF | Pandoc / ImageMagick |
+| a photo | docx, odt, rtf, html, epub, tex, PDF | Pandoc / ImageMagick + PDFKit |
 | mp4, mov, m4v, mkv, webm, avi | other video formats, audio, a still frame | FFmpeg |
 | mp3, m4a, aac, wav, flac, ogg | other audio formats | FFmpeg |
 
-**350+ source → target pairs**, every one exercised on a real Mac. The complete
+A **multi-page TIFF** becomes a **multi-page PDF** (every page kept); for other picture
+targets the first frame is used. **350+ source → target pairs**, every one exercised on a real Mac. The complete
 grid, including the one-page rule for text → picture and the formats that are
 refused, is in [`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
 
@@ -192,7 +193,9 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 50 checks, no network, no files left behind.
+messages — 53 checks, no network, no files left behind. The last group renames a file and
+checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
+engine would accept the job.
 
 ## Troubleshooting
 

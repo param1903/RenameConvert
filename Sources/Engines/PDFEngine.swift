@@ -74,4 +74,47 @@ struct PDFEngine {
         run.absorb(try CommandRunner.run(render))
         return run
     }
+
+    /// A picture (or a multi-page TIFF, or an animated GIF) as one PDF, keeping every page.
+    ///
+    /// ImageMagick writes a separate one-page PDF per frame; PDFKit then assembles them in order.
+    /// This is deliberate: ImageMagick's PDF writer on macOS only ever emits the first frame.
+    static func pagesToPDF(source: URL, target: String, output: URL, magick: String) throws -> EngineRun {
+        var run = EngineRun()
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rc-pages-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let pattern = folder.appendingPathComponent("page-%04d.pdf").path
+        let render = CommandInvocation(executable: magick, arguments: [source.path, "-auto-orient", pattern])
+        run.commands.append(render.shellCommand)
+        run.absorb(try CommandRunner.run(render))
+        guard run.exitCode == 0 else { return run }
+
+        let parts = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension.lowercased() == "pdf" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        guard !parts.isEmpty else {
+            run.exitCode = 1
+            run.stderr = "No pages could be read from \(source.lastPathComponent)."
+            return run
+        }
+
+        let document = PDFDocument()
+        for part in parts {
+            guard let partDocument = PDFDocument(url: part) else { continue }
+            for index in 0 ..< partDocument.pageCount {
+                if let page = partDocument.page(at: index)?.copy() as? PDFPage {
+                    document.insert(page, at: document.pageCount)
+                }
+            }
+        }
+        guard document.pageCount > 0, document.write(to: output) else {
+            run.exitCode = 1
+            run.stderr = "The pages could not be assembled into a PDF."
+            return run
+        }
+        return run
+    }
 }

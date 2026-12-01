@@ -31,7 +31,7 @@ final class BackupManager: @unchecked Sendable {
     }
 
     /// Verifies an output file exists and is a non-empty regular file.
-    static func validate(url: URL) -> Validation {
+    static func validate(url: URL, expecting target: String? = nil) -> Validation {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             return Validation(ok: false, reason: "the output file is missing")
@@ -42,6 +42,11 @@ final class BackupManager: @unchecked Sendable {
         let size = fileSize(url)
         guard size > 0 else {
             return Validation(ok: false, reason: "the output file is empty (0 bytes)")
+        }
+        // A writer can claim success and still emit the wrong container: check the bytes too.
+        if let target, let actual = FileSignature.detect(url),
+           !FileSignature.accepts(actual: actual, target: target) {
+            return Validation(ok: false, reason: "the output is a \\(actual.uppercased()) file, not .\\(target)")
         }
         return Validation(ok: true, reason: humanSize(size))
     }

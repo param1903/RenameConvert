@@ -45,6 +45,11 @@ struct ConversionPlanner {
                 }, reason: nil)
             }
             guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
+            if target == "pdf" {
+                return Plan(engine: "\(ImageEngine.displayName) + \(PDFEngine.displayName)", run: {
+                    try PDFEngine.pagesToPDF(source: source, target: target, output: output, magick: magick)
+                }, reason: nil)
+            }
             return Plan(engine: ImageEngine.displayName, run: {
                 try ImageEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
                                         output: output, magick: magick)

@@ -29,21 +29,16 @@ OUT="$("$BIN" --parse "clip+mute+5mb.mp4")"
 contains "modifiers before extension" "$OUT" "stem: clip"
 contains "modifier list" "$OUT" "modifiers: mute, 5mb"
 contains "cleaned output name" "$OUT" "output name: clip.mp4"
-
 OUT="$("$BIN" --parse "my.photo+min.jpg")"
 contains "dots kept in stem" "$OUT" "stem: my.photo"
 contains "output name without modifier" "$OUT" "output name: my.photo.jpg"
-
 OUT="$("$BIN" --parse "photo.heic")"
 contains "plain rename keeps name" "$OUT" "output name: photo.heic"
-
 OUT="$("$BIN" --parse "scan+ocr.txt")"
 contains "OCR modifier parsed" "$OUT" "modifiers: ocr"
-
 OUT="$("$BIN" --parse "note+keep.pdf")"
 contains "keep modifier parsed" "$OUT" "modifiers: keep"
 contains "keep modifier cleaned from name" "$OUT" "output name: note.pdf"
-
 OUT="$("$BIN" --parse ".DS_Store" 2>&1)"
 contains "hidden files rejected" "$OUT" "is not a convertible filename"
 echo "▸ 3/9 Tool resolution (no shell PATH)…"
@@ -57,7 +52,6 @@ if ! magick -size 320x240 gradient:red-blue "$TMP/base.png" 2>"$TMP/magick.log";
     exit 1
 fi
 magick "$TMP/base.png" "$TMP/real.heic"
-
 probe() {
     local label="$1" file="$2" expected="$3"
     local output probe_file actual
@@ -77,12 +71,9 @@ probe() {
     fi
     rm -f "$probe_file"
 }
-
 cp "$TMP/base.png" "$TMP/photo.jpg"
 probe "PNG data → .jpg" "$TMP/photo.jpg" "JPEG"
-
 cp "$TMP/base.png" "$TMP/photo.webp"; probe "PNG → .webp" "$TMP/photo.webp" "WEBP"
-
 cp "$TMP/base.png" "$TMP/photo.tiff"; probe "PNG → .tiff" "$TMP/photo.tiff" "TIFF"
 
 cp "$TMP/real.heic" "$TMP/scan.jpg"; probe "HEIC data → .jpg" "$TMP/scan.jpg" "JPEG"
@@ -163,11 +154,11 @@ contains "keep: conversion ran" "$OUT" "original kept as keeptest-original.png"
 [[ -e "$HOME/.Trash/keeptest-original.png" ]] && bad "keep: original went to the Trash" || ok "keep: nothing sent to the Trash"
 rm -f "$TMP/keeptest.png" "$TMP/keeptest-original.png"
 cp "$TMP/scan.png" "$TMP/photo.pdf"
-contains "image → PDF goes through ImageMagick" "$("$BIN" --dry-run "$TMP/photo.pdf" 2>&1)" "engine: ImageMagick"
+contains "image → PDF goes through ImageMagick + PDFKit" "$("$BIN" --dry-run "$TMP/photo.pdf" 2>&1)" "engine: ImageMagick + PDFKit"
 cp "$TMP/scan.png" "$TMP/photo.docx"
 contains "photo → Word embeds the picture" "$("$BIN" --dry-run "$TMP/photo.docx" 2>&1)" "exit code: 0"
-printf "x" > "$TMP/tone.wav"; mv "$TMP/tone.wav" "$TMP/tone2.wav" 2>/dev/null || true
-contains "same-extension rename never re-encodes" "$("$BIN" --convert "$TMP/tone2.wav" 2>&1)" "No conversion needed"
+cp "$TMP/base.png" "$TMP/same2.png"
+contains "same-extension rename never re-encodes" "$("$BIN" --convert "$TMP/same2.png" 2>&1)" "No conversion needed"
 cp "$TMP/source.docx" "$TMP/report+keep.pdf"
 OUT="$("$BIN" --dry-run "$TMP/report+keep.pdf" 2>&1)"
 contains "pdf: routed to Pandoc" "$OUT" "engine: Pandoc"
@@ -189,6 +180,15 @@ cp "$TMP/note.md" "$TMP/note.png"
 contains "text → picture fits on one page" "$("$BIN" --dry-run "$TMP/note.png" 2>&1)" "exit code: 0"
 cp "$TMP/clip.mov" "$TMP/frame.jpg" 2>/dev/null && contains "video → picture grabs a frame" "$("$BIN" --dry-run "$TMP/frame.jpg" 2>&1)" "exit code: 0"
 cp "$TMP/report.pdf" "$TMP/read.pdf" 2>/dev/null; cp "$TMP/source.docx" "$TMP/read2.md"; contains "document wrapper still works" "$("$BIN" --dry-run "$TMP/read2.md" 2>&1)" "exit code: 0"
+echo "▸ 11/11 A rename goes through the real router, not just --dry-run..."
+cp "$TMP/base.png" "$TMP/renamed.jpg"
+OUT="$("$BIN" --convert "$TMP/renamed.jpg" 2>&1)"
+contains "png bytes renamed .jpg really become a JPEG" "$(file -b "$TMP/renamed.jpg")" "JPEG image data"
+contains "the conversion is reported, not skipped" "$OUT" "PNG → JPG"
+magick "$TMP/base.png" "$TMP/base.png" -compress lzw "$TMP/pages.tif" 2>/dev/null
+cp "$TMP/pages.tif" "$TMP/pages.pdf"
+"$BIN" --convert "$TMP/pages.pdf" >/dev/null 2>&1
+contains "multi-page TIFF → PDF keeps every page" "$(file -b "$TMP/pages.pdf")" "2 pages"
 echo ""
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"

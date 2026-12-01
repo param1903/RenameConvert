@@ -77,8 +77,11 @@ Rules of thumb:
    renamed to `<stem>-original.<real format>` and left in place; only the converted copy is new.
    Undo then removes the converted copy and leaves the original alone.
 6. **Loop protection:** `FolderWatcher` debounces 0.3 s, ignores hidden files, `OutputGuard`
-   marks produced URLs (10 s TTL), and ordinary renames (target extension already matches the
-   detected file signature and no `+modifier`) are ignored entirely.
+   marks produced URLs (10 s TTL), and ordinary renames are ignored entirely — but only when the
+   **bytes** already match the new extension (`FileSignature.alreadyMatches`). The extension
+   alone is never evidence: the watcher only ever sees the *new* name, so `scan.tiff` renamed
+   `scan.pdf` must still be converted. ZIP containers, plain text and ISO-BMFF video are the
+   families where the extension is accepted.
 7. Ignore browser/OS temp extensions: `.crdownload`, `.download`, `.part`, `.tmp`, `.DS_Store`,
    `.filepart`, `.partial`.
 
@@ -110,9 +113,11 @@ Rules of thumb:
   `PDFEngine` refuses if the text needs more than one page, then ImageMagick renders it);
   video → `.jpg/.png` (first frame via ffmpeg); PDF → `.txt/.md/...` (PDFKit text extraction,
   zero extra tools). `.ogg` is encoded with **libopus** — this ffmpeg has no libvorbis.
-- **A photo renamed to `.pdf` goes through ImageMagick**, not pandoc (`photo.jpg` → `photo.pdf`
-  is a one-page PDF; first frame only, `-auto-orient` applied). The router picks the engine from
-  the *source* bytes: an image can never reach pandoc. An image renamed to a Word/RTF/HTML name is
+- **A photo renamed to `.pdf` goes through ImageMagick + PDFKit**, not pandoc (`photo.jpg` →
+  `photo.pdf` is a one-page PDF; `-auto-orient` applied). `PDFEngine.pagesToPDF` renders one PDF
+  per frame and merges them with PDFKit, because ImageMagick's PDF writer on macOS only emits the
+  first frame — so a multi-page TIFF keeps every page. The router picks the engine from the
+  *source* bytes: an image can never reach pandoc. An image renamed to a Word/RTF/HTML name is
   refused with "A photo cannot become a .docx file — use .pdf…", and an image → `.txt` without
   `+ocr` keeps the `+ocr` hint. Fixed 2026-12-01 after the user hit it (jpg → pdf failed with an
   XeTeX "invalid character" error from pandoc trying to read JPEG bytes as text).
@@ -201,11 +206,28 @@ Rules of thumb:
 ## Testing / QA workflow
 
 - `swift build` and `./build_app.sh` must finish with **zero warnings and zero errors**.
+- **Never trust `--dry-run` alone.** It builds a plan, so it skips the router's ignore rule,
+  destination checks, Trash naming and output verification. Every routing change needs a
+  `--convert` test that inspects the produced bytes (`file -b`), because a rename the app
+  ignores still looks successful from the outside — the name changed, the content did not.
+  `Tests/smoke_test.sh` section 11 does exactly this; keep it green.
+- Outputs are checked against the requested format (`BackupManager.validate(url:expecting:)`):
+  a writer that reports success but emits the wrong container is treated as a failure.
 - `Tests/smoke_test.sh` must stay green: parser cases, tool resolution, ImageMagick dry runs,
   FFmpeg (`+mute`, 5 MB and 200 kB caps, audio track really gone), Pandoc, and Vision OCR.
 - CLI helpers built into the app binary (needed by QA and by us):
   `--tools`, `--parse "<filename>"`, `--dry-run <file>` (converts to a temp file, never touches
   the original), `--convert <file>` (full pipeline, moves original to Trash), `--help`.
+- **Before calling a fix done, walk the user's exact path** (learned 2026-12-01 the hard way: a
+  same-extension guard made the app ignore *every* conversion, and `--dry-run` still reported
+  success because it skips the router):
+  1. Reproduce the user's steps end to end — create the file, rename it in a watched folder, watch
+     the installed app do it. Not just the CLI, and not just `--dry-run`.
+  2. Try the awkward variants of that format: multi-page, CMYK, 16-bit, big-endian, tiled,
+     JPEG-compressed, `+keep`, a name with spaces.
+  3. Inspect the **bytes** that came out (`file -b`, `qpdf --show-npages`), never only the exit code.
+  4. Add or extend a smoke check for the exact bug, then re-run the full suite.
+  5. Confirm the installed build at `/Applications` is the new one (relaunch it).
 - The user pastes error output back. Fix compiler errors yourself, never ask the user to debug.
 - TCC note: watching Desktop/Documents/Downloads can trigger a macOS folder-access prompt.
   Tell the user to allow it (System Settings → Privacy & Security → Files and Folders), and that

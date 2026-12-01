@@ -34,10 +34,14 @@ final class ConversionRouter: @unchecked Sendable {
                 message: "\(destination.lastPathComponent) already exists. Nothing was changed — rename or remove the existing file first."
             )
         }
-        // An ordinary rename: the file already is what the name claims — by its bytes, or by its
-        // extension for formats the sniffer cannot read (mp3, wav, mkv, bmp…). Never re-encode those.
+        // An ordinary rename: the bytes already match what the new name claims, so never re-encode.
+        // The bytes decide — `scan.tiff` renamed `scan.pdf` carries the target extension but still
+        // holds TIFF data, and must be converted.
         let sameExtension = source.pathExtension.lowercased() == target
-        if !parsed.hasModifiers, detected == target || sameExtension { return .ignored }
+        if !parsed.hasModifiers,
+           FileSignature.alreadyMatches(detected: detected, target: target, extensionMatches: sameExtension) {
+            return .ignored
+        }
 
         // `note+pdf.docx` is a common mistake: the format belongs after the dot, not after a +.
         if let spelled = parsed.modifiers.first(where: { Self.allFormats.contains($0) && $0 != target }) {
@@ -72,7 +76,7 @@ final class ConversionRouter: @unchecked Sendable {
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
         }
 
-        let validation = BackupManager.validate(url: temp)
+        let validation = BackupManager.validate(url: temp, expecting: target)
         guard validation.ok else {
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: "\(plan.engine) reported success but \(validation.reason). The original is untouched.",

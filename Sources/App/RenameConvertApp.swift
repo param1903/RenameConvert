@@ -106,7 +106,7 @@ enum CLI {
             if !report.stderr.isEmpty {
                 print("stderr: \(report.stderr.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
-            let validation = BackupManager.validate(url: output)
+            let validation = BackupManager.validate(url: output, expecting: parsed.targetExtension)
             print("output: \(validation.ok ? "OK (\(validation.reason))" : "FAILED — \(validation.reason)")")
             print("probe file: \(output.path)")
             if !keepOutput { try? FileManager.default.removeItem(at: output) }
@@ -123,6 +123,10 @@ enum CLI {
             return 2
         }
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            print("✗ File not found: \(url.path)")
+            return 2
+        }
         let router = ConversionRouter(
             resolver: BinaryResolver(), backup: BackupManager(), outputs: OutputGuard()
         )
