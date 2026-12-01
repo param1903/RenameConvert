@@ -41,22 +41,31 @@ struct PDFEngine {
 
     /// A text or document file as a single picture: typeset to PDF, insist it fits one page,
     /// then let ImageMagick render that page.
-    static func pageImage(source: URL, target: String, output: URL, pandoc: String, magick: String) throws -> EngineRun {
+    static func pageImage(source: URL, target: String, output: URL, pandoc: String, magick: String,
+                          useRich: Bool) throws -> EngineRun {
         var run = EngineRun()
         let pdf = FileManager.default.temporaryDirectory.appendingPathComponent("rc-page-\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: pdf) }
 
-        guard let engine = DocumentEngine.pdfEngine() else {
-            run.exitCode = 1
-            run.stderr = "Turning text into a picture needs a typesetting engine. Install one with: brew install tectonic"
-            return run
+        if useRich {
+            // Same fonts and layout as the document, then just render the page.
+            let rich = try RichTextPDFEngine.convert(source: source, output: pdf)
+            run.commands += rich.commands
+            if !rich.stderr.isEmpty { run.stderr += rich.stderr }
+            if !rich.succeeded { run.exitCode = rich.exitCode; run.timedOut = rich.timedOut }
+        } else {
+            guard let engine = DocumentEngine.pdfEngine() else {
+                run.exitCode = 1
+                run.stderr = "Turning text into a picture needs a typesetting engine. Install one with: brew install tectonic"
+                return run
+            }
+            var arguments: [String] = []
+            if let reader = DocumentEngine.readerFormat(source) { arguments += ["-f", reader] }
+            arguments += ["--pdf-engine", engine, source.path, "-o", pdf.path]
+            let layout = CommandInvocation(executable: pandoc, arguments: arguments)
+            run.commands.append(layout.shellCommand)
+            run.absorb(try CommandRunner.run(layout))
         }
-        var arguments: [String] = []
-        if let reader = DocumentEngine.readerFormat(source) { arguments += ["-f", reader] }
-        arguments += ["--pdf-engine", engine, source.path, "-o", pdf.path]
-        let layout = CommandInvocation(executable: pandoc, arguments: arguments)
-        run.commands.append(layout.shellCommand)
-        run.absorb(try CommandRunner.run(layout))
         guard run.exitCode == 0 else { return run }
 
         let pages = PDFDocument(url: pdf)?.pageCount ?? 1

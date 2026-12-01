@@ -88,6 +88,22 @@ final class BackupManager: @unchecked Sendable {
         ext.isEmpty ? "\(stem)-original" : "\(stem)-original.\(ext)"
     }
 
+    /// Name for an original that stays next to the converted file.
+    ///
+    /// The `-original` tag exists only to keep the two names apart. When the format really
+    /// changes (`report.docx` → `report.pdf`) the names already differ, so the original keeps
+    /// its clean name — `report.docx`, not `report-original.docx`. Same-format conversions
+    /// (`photo.png` → `photo+min.png`) and a clean name already taken still get the tag.
+    func keptOriginalName(for source: URL, stem: String, target: String, realFormat: String) -> String {
+        let clean = realFormat.isEmpty ? stem : "\(stem).\(realFormat)"
+        guard realFormat.lowercased() != target.lowercased() else {
+            return Self.originalName(stem: stem, extension: realFormat)
+        }
+        let cleanURL = source.deletingLastPathComponent().appendingPathComponent(clean)
+        if cleanURL.path == source.path || !fm.fileExists(atPath: cleanURL.path) { return clean }
+        return Self.originalName(stem: stem, extension: realFormat)
+    }
+
     /// `.Trash` itself is handled by the system; we only need a free name in the source folder.
     private func uniqueURL(in folder: URL, preferredName: String) -> URL {
         let first = folder.appendingPathComponent(preferredName)

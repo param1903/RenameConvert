@@ -21,7 +21,7 @@ struct AboutView: View {
                 }
 
                 Text("RenameConvert").font(.title2.weight(.semibold))
-                Text("\(AppInfo.version) · \(AppInfo.milestone)")
+                Text(AppInfo.version)
                     .font(.caption).foregroundStyle(.secondary)
 
                 Text("Rename a file and it converts itself.\nRename a camera photo to holiday.jpg and it becomes a real JPEG; the original goes to the Trash, never away.")

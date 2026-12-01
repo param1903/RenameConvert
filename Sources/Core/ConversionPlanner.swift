@@ -31,8 +31,12 @@ struct ConversionPlanner {
         if ImageEngine.supported.contains(target), isDocument {
             guard let pandoc = resolver.path(for: .pandoc) else { return missing(.pandoc)! }
             guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
-            return Plan(engine: "Pandoc + ImageMagick", run: {
-                try PDFEngine.pageImage(source: source, target: target, output: output, pandoc: pandoc, magick: magick)
+            let rich = RichTextPDFEngine.canRender(source: source, detected: detected)
+            let label = rich ? "\(RichTextPDFEngine.displayName) + \(ImageEngine.displayName)"
+                             : "Pandoc + ImageMagick"
+            return Plan(engine: label, run: {
+                try PDFEngine.pageImage(source: source, target: target, output: output,
+                                        pandoc: pandoc, magick: magick, useRich: rich)
             }, reason: nil)
         }
 
@@ -73,6 +77,13 @@ struct ConversionPlanner {
 
         if DocumentEngine.supported.contains(target) {
             guard let pandoc = resolver.path(for: .pandoc) else { return missing(.pandoc)! }
+            // Simple Word/ODT/RTF/HTML documents are printed by macOS itself, which keeps their
+            // fonts, sizes and alignment; LaTeX would replace them with its own.
+            if target == "pdf", !isPhoto, RichTextPDFEngine.canRender(source: source, detected: detected) {
+                return Plan(engine: RichTextPDFEngine.displayName, run: {
+                    try RichTextPDFEngine.convert(source: source, output: output)
+                }, reason: nil)
+            }
             let photo = isPhoto
             let pdfSource = detected == "pdf" && target != "pdf"
             let photoFormat = detected ?? "jpg"

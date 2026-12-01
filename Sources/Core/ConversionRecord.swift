@@ -5,7 +5,6 @@ enum AppInfo {
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0-dev"
     }
-    static let milestone = "Milestones 1–3"
     static var architecture: String {
         #if arch(arm64)
         return "arm64"
@@ -105,7 +104,7 @@ extension ConversionRecord {
         var lines = [
             "RenameConvert diagnostic report",
             "Generated: \(Date().formatted(date: .abbreviated, time: .standard))",
-            "Version: \(AppInfo.version) · \(AppInfo.milestone) · \(AppInfo.architecture)",
+            "Version: \(AppInfo.version) · \(AppInfo.architecture)",
             "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)",
             "Watched folder: \(watchedFolder)",
             "Watcher: \(watcherState)",

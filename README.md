@@ -104,13 +104,17 @@ cd RenameConvert
 | From | To | Engine |
 |------|----|--------|
 | jpg, png, webp, heic, tiff, gif, bmp, avif | any picture format, or PDF | ImageMagick |
-| txt, md, docx, odt, rtf, html, epub, tex | any document format, any picture format, PDF | Pandoc, Tectonic |
+| txt, md, epub, tex | any document format, any picture format, PDF | Pandoc, Tectonic |
+| docx, odt, rtf, html | any document format, any picture format, PDF | macOS text engine, Pandoc |
 | PDF with a text layer | txt, md, docx, odt, rtf, html, epub, tex, pictures | PDFKit, Pandoc |
 | a photo | docx, odt, rtf, html, epub, tex, PDF | Pandoc / ImageMagick + PDFKit |
 | mp4, mov, m4v, mkv, webm, avi | other video formats, audio, a still frame | FFmpeg |
 | mp3, m4a, aac, wav, flac, ogg | other audio formats | FFmpeg |
 
-A **multi-page TIFF** becomes a **multi-page PDF** (every page kept); for other picture
+A simple Word, OpenDocument, RTF or HTML document renamed `.pdf` is printed by **macOS itself**,
+so its fonts, sizes, alignment and margins survive. (Documents that contain pictures, footnotes,
+equations or headers go through Pandoc instead, which keeps that content but uses a plain body
+font.) A **multi-page TIFF** becomes a **multi-page PDF** (every page kept); for other picture
 targets the first frame is used. **350+ source → target pairs**, every one exercised on a real Mac. The complete
 grid, including the one-page rule for text → picture and the formats that are
 refused, is in [`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
@@ -128,7 +132,7 @@ gets the clean name.
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+720p`, `+1080p` | scale to that height | video |
-| `+keep` | leave the original in place | everything |
+| `+keep` | leave the original in place (clean name when the format changes) | everything |
 
 Modifiers combine: `holiday+min+720p.mp4`.
 
@@ -138,6 +142,9 @@ Converting should never cost you a file.
 
 - **The original is never deleted.** It is moved to the Trash, renamed
   `<name>-original.<real format>` so it is obvious what it is.
+- **A kept original keeps its clean name.** `report.docx` renamed `report+keep.pdf`
+  leaves `report.docx` beside the new `report.pdf`; `-original` is only added when
+  the two names would collide.
 - **Nothing is overwritten.** If the target name already exists, the app stops
   and changes nothing.
 - **The output is written to a hidden temporary file first**, checked to be
@@ -176,7 +183,7 @@ RenameConvert --help
 ```
 Sources/App/       launcher, app state, status item + Settings window
 Sources/Core/      watcher, parser, planner, router, records, backup, folders
-Sources/Engines/   ImageMagick, FFmpeg, Pandoc, PDFKit, Vision, tool install
+Sources/Engines/   ImageMagick, FFmpeg, Pandoc, PDFKit, macOS text engine, Vision, tool install
 Sources/UI/        popover and the three Settings tabs
 Tests/             smoke test and sample-file generator
 Assets/            app icon and menu bar glyph
@@ -195,9 +202,10 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 53 checks, no network, no files left behind. The last group renames a file and
+messages — 56 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
-engine would accept the job.
+engine would accept the job. It also verifies that a converted document's PDF no longer contains
+LaTeX's substitute font, and that a kept original keeps its clean name.
 
 ## Troubleshooting
 
@@ -212,9 +220,10 @@ items into the `«` overflow area. Quit a menu bar app or two, or check
 location. Keep the app in `/Applications`, then re-tick the folder in
 **Settings → Folders** and allow the prompt.
 
-**The first PDF or OCR takes a while.** Tectonic downloads its TeX bundle on
-first use (a few minutes, once). macOS builds its OCR model on first use
-(~30 seconds, once). Both are cached system-wide afterwards.
+**The first PDF or OCR takes a while.** A LaTeX-based PDF (Markdown, plain text, or a document
+with pictures) needs Tectonic, which downloads its TeX bundle on first use (a few minutes, once).
+macOS builds its OCR model on first use (~30 seconds, once). Both are cached system-wide
+afterwards; simple Word/ODT/RTF/HTML → PDF does not need Tectonic at all.
 
 **A conversion failed.** The popover shows the engine's message; **Copy Error
 Log** puts the full command and output on the clipboard.

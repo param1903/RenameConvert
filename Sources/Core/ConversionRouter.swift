@@ -83,10 +83,13 @@ final class ConversionRouter: @unchecked Sendable {
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
         }
 
-        // The original is renamed to `<stem>-original.<real format>` so it never looks like the
-        // converted file. It is then moved to the Trash — unless the user asked to keep it.
+        // The original keeps its real format. When that format differs from the converted one,
+        // it also keeps its clean name (`report.docx` next to `report.pdf`); the `-original`
+        // tag is only added when the two names would collide.
         let keep = keepOriginals || parsed.has("keep")
-        let archiveName = BackupManager.originalName(stem: parsed.stem, extension: realFormat)
+        let archiveName = keep
+            ? backup.keptOriginalName(for: source, stem: parsed.stem, target: target, realFormat: realFormat)
+            : BackupManager.originalName(stem: parsed.stem, extension: realFormat)
         var trashURL: URL?
         var keptURL = source
         do {

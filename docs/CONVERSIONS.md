@@ -32,7 +32,7 @@ assembles them); for picture targets other than PDF, and for animated GIF, the f
 Rotation is applied first.
 72 pairs.
 
-## 2. Text and documents → documents **and** pictures (Pandoc + Tectonic → ImageMagick)
+## 2. Text and documents → documents **and** pictures (macOS text engine / Pandoc → ImageMagick)
 
 Sources: **txt, md, docx, odt, rtf, html, epub, tex**.
 Targets: **md, markdown, docx, odt, rtf, html, epub, tex, txt, pdf** — and every picture format
@@ -48,6 +48,11 @@ Targets: **md, markdown, docx, odt, rtf, html, epub, tex, txt, pdf** — and eve
 | html | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | epub | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | tex  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+**Fonts survive.** A simple `docx`, `odt`, `rtf` or `html` renamed `.pdf` is printed by macOS with
+its own fonts, sizes, alignment and margins. Documents containing pictures, footnotes, equations,
+text boxes or headers use Pandoc instead, which keeps that content but substitutes the body font.
+The same choice applies to document → picture.
 
 **The one-page rule:** a picture holds one page, so `notes.txt` → `notes.png` only works when the
 text fits on one page. If it needs more, the app says exactly how many pages it would take and
@@ -90,7 +95,7 @@ Sources: **mp3, m4a, aac, wav, flac, ogg** → **mp3, m4a, aac, wav, flac, ogg**
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+720p`, `+1080p` | scale to that height | video |
-| `+keep` | leave the original next to the new file | everything |
+| `+keep` | leave the original next to the new file (clean name when the format changes) | everything |
 
 ## Still not possible (and why)
 

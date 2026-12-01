@@ -40,6 +40,8 @@ enum CLI {
             return convert(rest.first)
         case "--login":
             return login(rest.first)
+        case "--render-pdf":
+            return RenderPDFCommand.run(rest)
         default:
             return nil
         }
@@ -171,7 +173,7 @@ enum CLI {
 
     private static func printUsage() {
         print("""
-        RenameConvert \(AppInfo.version) — \(AppInfo.milestone)
+        RenameConvert \(AppInfo.version)
 
         Running with no arguments starts the menu bar app.
 

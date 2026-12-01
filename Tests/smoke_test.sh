@@ -56,11 +56,7 @@ probe() {
     local label="$1" file="$2" expected="$3"
     local output probe_file actual
     output="$("$BIN" --dry-run "$file" --keep 2>&1)"
-    if ! grep -q "exit code: 0" <<< "$output"; then
-        bad "$label — conversion command failed"
-        printf '%s\n' "$output" | sed 's/^/      /'
-        return
-    fi
+    if ! grep -q "exit code: 0" <<< "$output"; then bad "$label — conversion command failed"; printf '%s\n' "$output" | sed 's/^/      /'; return; fi
     probe_file="$(sed -n 's/^probe file: //p' <<< "$output")"
     actual="$(magick identify -format "%m" "$probe_file" 2>/dev/null)"
     if [[ "$actual" == "$expected" ]]; then
@@ -75,12 +71,9 @@ cp "$TMP/base.png" "$TMP/photo.jpg"
 probe "PNG data → .jpg" "$TMP/photo.jpg" "JPEG"
 cp "$TMP/base.png" "$TMP/photo.webp"; probe "PNG → .webp" "$TMP/photo.webp" "WEBP"
 cp "$TMP/base.png" "$TMP/photo.tiff"; probe "PNG → .tiff" "$TMP/photo.tiff" "TIFF"
-
 cp "$TMP/real.heic" "$TMP/scan.jpg"; probe "HEIC data → .jpg" "$TMP/scan.jpg" "JPEG"
-
 cp "$TMP/base.png" "$TMP/photo+min.jpg"
 probe "modifier +min accepted" "$TMP/photo+min.jpg" "JPEG"
-
 cp "$TMP/base.png" "$TMP/photo+80.jpg"
 OUT="$("$BIN" --dry-run "$TMP/photo+80.jpg" --keep 2>&1)"
 contains "quality modifier becomes -quality 80" "$OUT" "-quality 80"
@@ -101,7 +94,6 @@ if command -v ffmpeg >/dev/null 2>&1; then
     else
         bad "video: audio track still present"
     fi
-
     cp "$TMP/clip.mov" "$TMP/clip+200kb.mp4"
     OUT="$("$BIN" --dry-run "$TMP/clip+200kb.mp4" --keep 2>&1)"
     contains "video: size-capped conversion ran" "$OUT" "exit code: 0"
@@ -153,6 +145,15 @@ contains "keep: conversion ran" "$OUT" "original kept as keeptest-original.png"
 [[ -f "$TMP/keeptest.png" && -f "$TMP/keeptest-original.png" ]] && ok "keep: both files present" || bad "keep: converted or original missing"
 [[ -e "$HOME/.Trash/keeptest-original.png" ]] && bad "keep: original went to the Trash" || ok "keep: nothing sent to the Trash"
 rm -f "$TMP/keeptest.png" "$TMP/keeptest-original.png"
+cp "$TMP/source.docx" "$TMP/keepdoc+keep.pdf"
+OUT="$("$BIN" --convert "$TMP/keepdoc+keep.pdf" 2>&1)"
+contains "keep: a format change keeps the clean original name" "$OUT" "original kept as keepdoc.docx"
+[[ -f "$TMP/keepdoc.docx" && ! -e "$TMP/keepdoc-original.docx" ]] && ok "keep: no -original tag when the names differ" || bad "keep: wrong original name"
+if command -v pdffonts >/dev/null 2>&1; then
+    FONTS="$(pdffonts "$TMP/keepdoc.pdf" 2>/dev/null)"
+    [[ "$FONTS" != *"LMRoman"* ]] && ok "pdf: LaTeX no longer replaces the document's fonts" || bad "pdf: LaTeX fonts still used"
+fi
+rm -f "$TMP/keepdoc.docx" "$TMP/keepdoc.pdf"
 cp "$TMP/scan.png" "$TMP/photo.pdf"
 contains "image → PDF goes through ImageMagick + PDFKit" "$("$BIN" --dry-run "$TMP/photo.pdf" 2>&1)" "engine: ImageMagick + PDFKit"
 cp "$TMP/scan.png" "$TMP/photo.docx"
@@ -161,8 +162,8 @@ cp "$TMP/base.png" "$TMP/same2.png"
 contains "same-extension rename never re-encodes" "$("$BIN" --convert "$TMP/same2.png" 2>&1)" "No conversion needed"
 cp "$TMP/source.docx" "$TMP/report+keep.pdf"
 OUT="$("$BIN" --dry-run "$TMP/report+keep.pdf" 2>&1)"
-contains "pdf: routed to Pandoc" "$OUT" "engine: Pandoc"
-contains "pdf: engine used, or its absence explained" "$OUT" "$([[ -n "$(command -v tectonic pdflatex 2>/dev/null)" ]] && echo --pdf-engine || echo 'PDF output needs a LaTeX engine')"
+contains "pdf: simple documents print with the macOS text engine" "$OUT" "engine: macOS text engine"
+contains "pdf: the print step ran" "$OUT" "exit code: 0"
 cp "$TMP/source.docx" "$TMP/typo+pdf.docx"
 contains "format used as a modifier is explained" "$("$BIN" --convert "$TMP/typo+pdf.docx" 2>&1)" "is a file format, not a modifier"
 [[ -f "$TMP/typo+pdf.docx" ]] && ok "that mistake changes nothing" || bad "typo input was touched"
@@ -189,7 +190,6 @@ magick "$TMP/base.png" "$TMP/base.png" -compress lzw "$TMP/pages.tif" 2>/dev/nul
 cp "$TMP/pages.tif" "$TMP/pages.pdf"
 "$BIN" --convert "$TMP/pages.pdf" >/dev/null 2>&1
 contains "multi-page TIFF → PDF keeps every page" "$(file -b "$TMP/pages.pdf")" "2 pages"
-echo ""
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"
 if [[ $FAIL -gt 0 ]]; then

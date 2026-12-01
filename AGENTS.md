@@ -27,7 +27,8 @@ AGENTS.md
 Package.swift
 build_app.sh
 Sources/App/      RenameConvertApp.swift (@main launcher + CLI), AppState.swift,
-                  StatusItemController.swift (NSStatusItem + tooltip + AppDelegate + SettingsWindow)
+                  StatusItemController.swift (NSStatusItem + tooltip + AppDelegate + SettingsWindow),
+                  RenderPDFCommand.swift (hidden `--render-pdf` helper used by the rich-text engine)
 Sources/Core/     FolderWatcher.swift (+ OutputGuard), FilenameParser.swift (+ FileSignature),
                   LaunchAtLogin.swift (SMAppService login item + its Settings view model),
                   ConversionPlanner.swift (which engine for which pair), ConversionRouter.swift
@@ -35,7 +36,8 @@ Sources/Core/     FolderWatcher.swift (+ OutputGuard), FilenameParser.swift (+ F
                   ConversionOutcome, diagnostic report), BackupManager.swift, FolderCatalog.swift
 Sources/Engines/  BinaryResolver.swift, CommandRunner.swift, ToolInstaller.swift, ImageEngine.swift,
                   MediaEngine.swift, DocumentEngine.swift (pandoc), PDFEngine.swift (PDFKit: read a
-                  PDF, or typeset a one-page PDF and render it), VisionEngine.swift
+                  PDF, or typeset a one-page PDF and render it), RichTextPDFEngine.swift (macOS
+                  text engine: prints a simple docx/odt/rtf/html with its own fonts), VisionEngine.swift
 Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift (tabs), ToolsView.swift, AboutView.swift
 Assets/           AppIcon.icns, MenuBarIcon.png + MenuBarIcon@2x.png (template, bundled),
                   MenuBarIcon.svg, AppGlyph.png, make_icon.swift (regenerates the icon)
@@ -75,7 +77,10 @@ Rules of thumb:
    the file's actual bytes, not from the typed name). This keeps the Trash understandable and
    never looks like the converted file. Name clashes get a number (`rc-1-original 2.jpg`).
 5. **Keeping originals** (Settings checkbox or `+keep`) never deletes anything: the original is
-   renamed to `<stem>-original.<real format>` and left in place; only the converted copy is new.
+   left in place with its real format. When the format really changes (`report.docx` →
+   `report.pdf`) it also keeps its clean name — `report.docx`, not `report-original.docx`. The
+   `-original` tag is only used when the converted file would take the same name (same-format
+   conversions such as `photo.png` → `photo+min.png`) or when the clean name is already taken.
    Undo then removes the converted copy and leaves the original alone.
 6. **Loop protection:** `FolderWatcher` debounces 0.3 s, ignores hidden files, `OutputGuard`
    marks produced URLs (10 s TTL), and ordinary renames are ignored entirely — but only when the
@@ -99,7 +104,8 @@ Rules of thumb:
   format, not a modifier"); the target belongs in the extension (`note.pdf`, `note+keep.pdf`).
   This is a deliberate guard for the most common novice mistake — keep it.
 - `+keep` leaves the original next to the converted file instead of trashing it (same effect as
-  the Settings checkbox, for one file). It is still renamed to `<stem>-original.<format>`.
+  the Settings checkbox, for one file). It keeps its clean name when the format changes
+  (`report.docx` next to `report.pdf`); `-original` is only added when the names would collide.
 - Media modifiers (M2): `mute` (drop the audio track), `5mb` / `500kb` / `1.5gb` (keep the file
   under that size — two-pass libx264, retried with a lower bitrate up to 3 times), `720p`
   (scale to that height, width follows). Audio targets always drop the video stream.
@@ -125,6 +131,14 @@ Rules of thumb:
 - Documents (M3): any doc target (`.md`, `.docx`, `.odt`, `.rtf`, `.html`, `.epub`, `.tex`,
   `.txt`, `.pdf`) goes through pandoc. Because the file already carries the *new* extension, the
   reader format is sniffed from the bytes and passed with `-f`; never trust the extension.
+- **Simple office documents → `.pdf` are printed by macOS, not LaTeX** (`RichTextPDFEngine`,
+  fixed 2026-12-01 after the user found a 60 pt Times title turned into 10 pt Latin Modern).
+  `NSAttributedString` reads the document, `NSPrintOperation` writes a paginated PDF in a child
+  process (`--render-pdf`), so the document's fonts, sizes, alignment, paper size and margins
+  survive. AppKit drops pictures, footnotes, endnotes, equations, text boxes, tracked changes and
+  headers/footers, so `canRender` inspects `word/document.xml` / `content.xml` (or the RTF/HTML
+  text) and those documents still go through pandoc: content matters more than styling. The same
+  choice is used for document → picture (`PDFEngine.pageImage`), which still enforces one page.
 - **PDF output needs a LaTeX engine** (pandoc cannot write PDF by itself). `DocumentEngine.pdfEngine()`
   probes `tectonic`, `xelatex`, `lualatex`, `pdflatex`, `wkhtmltopdf` and passes the first one found
   as `--pdf-engine`. If none exists the conversion fails with a clear message plus
@@ -176,8 +190,9 @@ Rules of thumb:
   and the popover shows a spinner plus a live elapsed timer (`workingFile` / `workingStartedAt`)
   for every conversion. Conversions run one at a time on a serial queue, so a long OCR or video
   also delays the next file — that is expected.
-- Version string reported by the app: "Milestones 1–3" (`AppInfo.milestone`, in
-  `ConversionRecord.swift` next to the diagnostic report).
+- Version shown in About, the popover footer and the diagnostic report is just
+  `AppInfo.version` (from `CFBundleShortVersionString`); the old "Milestones 1–3" label was
+  removed 2026-12-01 at the user's request (it looked stale beside the version number).
 
 ## Roadmap — scheduled for 2026-12-02
 
@@ -232,10 +247,13 @@ engines, files under 200 lines, one smoke check per behaviour.
 - Outputs are checked against the requested format (`BackupManager.validate(url:expecting:)`):
   a writer that reports success but emits the wrong container is treated as a failure.
 - `Tests/smoke_test.sh` must stay green: parser cases, tool resolution, ImageMagick dry runs,
-  FFmpeg (`+mute`, 5 MB and 200 kB caps, audio track really gone), Pandoc, and Vision OCR.
+  FFmpeg (`+mute`, 5 MB and 200 kB caps, audio track really gone), Pandoc, Vision OCR, and a
+  rich-document PDF whose fonts are checked with `pdffonts` (no `LMRoman`) when available.
 - CLI helpers built into the app binary (needed by QA and by us):
   `--tools`, `--parse "<filename>"`, `--dry-run <file>` (converts to a temp file, never touches
   the original), `--convert <file>` (full pipeline, moves original to Trash), `--help`.
+  `--render-pdf <document> <out.pdf>` is internal: the helper process that
+  `RichTextPDFEngine.convert` starts, so printing never blocks the menu bar app.
 - **Before calling a fix done, walk the user's exact path** (learned 2026-12-01 the hard way: a
   same-extension guard made the app ignore *every* conversion, and `--dry-run` still reported
   success because it skips the router):

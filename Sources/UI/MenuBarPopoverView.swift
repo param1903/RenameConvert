@@ -133,7 +133,7 @@ struct MenuBarPopoverView: View {
             Button("Settings…") { SettingsWindow.shared.show() }
                 .buttonStyle(.link)
             Spacer()
-            Text("v\(AppInfo.version) · \(AppInfo.milestone)")
+            Text("v\(AppInfo.version)")
                 .font(.caption2).foregroundStyle(.tertiary)
             Button("Quit") { NSApp.terminate(nil) }
                 .buttonStyle(.link)
