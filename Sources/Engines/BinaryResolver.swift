@@ -120,6 +120,13 @@ final class BinaryResolver: @unchecked Sendable {
         return resolved
     }
 
+    /// A ready-made "not installed" plan, or nil when the engine is available.
+    func missingPlan(_ tool: ExternalTool) -> ConversionRouter.Plan? {
+        path(for: tool) != nil ? nil : ConversionRouter.Plan(
+            engine: tool.displayName, run: nil,
+            reason: "\(tool.displayName) is not installed. Run: brew install \(tool.brewFormula)")
+    }
+
     func allTools() -> [ToolInfo] {
         ExternalTool.allCases.map { info(for: $0) }
     }

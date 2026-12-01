@@ -99,6 +99,12 @@ Rules of thumb:
   (scale to that height, width follows). Audio targets always drop the video stream.
 - OCR (M3): an image renamed to `name+ocr.txt` (or `.md`) is read with Apple Vision and the text
   is written out. Requires the `ocr` modifier; without it the app explains how to add it.
+- **A photo renamed to `.pdf` goes through ImageMagick**, not pandoc (`photo.jpg` → `photo.pdf`
+  is a one-page PDF; first frame only, `-auto-orient` applied). The router picks the engine from
+  the *source* bytes: an image can never reach pandoc. An image renamed to a Word/RTF/HTML name is
+  refused with "A photo cannot become a .docx file — use .pdf…", and an image → `.txt` without
+  `+ocr` keeps the `+ocr` hint. Fixed 2026-12-01 after the user hit it (jpg → pdf failed with an
+  XeTeX "invalid character" error from pandoc trying to read JPEG bytes as text).
 - Documents (M3): any doc target (`.md`, `.docx`, `.odt`, `.rtf`, `.html`, `.epub`, `.tex`,
   `.txt`, `.pdf`) goes through pandoc. Because the file already carries the *new* extension, the
   reader format is sniffed from the bytes and passed with `-f`; never trust the extension.

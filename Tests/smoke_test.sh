@@ -139,11 +139,9 @@ if command -v pandoc >/dev/null 2>&1; then
 else
     echo "  … pandoc missing, skipping"
 fi
-
 FONT="$(ls /System/Library/Fonts/Supplemental/Arial.ttf 2>/dev/null || true)"
 if [[ -n "$FONT" ]]; then
-    magick -size 900x300 xc:white -font "$FONT" -pointsize 64 -fill black \
-        -gravity center -annotate +0+0 'INVOICE 12345' "$TMP/scan.png"
+    magick -size 900x300 xc:white -font "$FONT" -pointsize 64 -fill black -gravity center -annotate +0+0 'INVOICE 12345' "$TMP/scan.png"
     cp "$TMP/scan.png" "$TMP/scan+ocr.txt"
     OUT="$("$BIN" --dry-run "$TMP/scan+ocr.txt" --keep 2>&1)"
     contains "OCR: Vision engine ran" "$OUT" "engine: Apple Vision"
@@ -172,6 +170,8 @@ contains "keep: conversion ran" "$OUT" "original kept as keeptest-original.png"
 [[ -f "$TMP/keeptest.png" && -f "$TMP/keeptest-original.png" ]] && ok "keep: both files present" || bad "keep: converted or original missing"
 [[ -e "$HOME/.Trash/keeptest-original.png" ]] && bad "keep: original went to the Trash" || ok "keep: nothing sent to the Trash"
 rm -f "$TMP/keeptest.png" "$TMP/keeptest-original.png"
+cp "$TMP/scan.png" "$TMP/photo.pdf"
+contains "image → PDF goes through ImageMagick" "$("$BIN" --dry-run "$TMP/photo.pdf" 2>&1)" "engine: ImageMagick"
 cp "$TMP/source.docx" "$TMP/report+keep.pdf"
 OUT="$("$BIN" --dry-run "$TMP/report+keep.pdf" 2>&1)"
 contains "pdf: routed to Pandoc" "$OUT" "engine: Pandoc"

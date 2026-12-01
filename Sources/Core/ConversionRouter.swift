@@ -27,11 +27,13 @@ final class ConversionRouter: @unchecked Sendable {
     func makePlan(source: URL, parsed: ParsedFilename, output: URL, detected: String?) -> Plan {
         let target = parsed.targetExtension
 
-        if ImageEngine.supported.contains(target) {
-            guard let magick = resolver.path(for: .magick) else {
-                return Plan(engine: ImageEngine.displayName, run: nil,
-                            reason: "ImageMagick (magick) is not installed. Run: brew install imagemagick")
-            }
+        // Image targets — plus photo → PDF, which is a one-page PDF from ImageMagick.
+        // Pandoc only understands documents, so an image never reaches it.
+        let isImageJob = ImageEngine.supported.contains(target)
+            || (target == "pdf" && detected.map(ImageEngine.supported.contains) == true)
+        if isImageJob {
+            if let missing = resolver.missingPlan(.magick) { return missing }
+            let magick = resolver.path(for: .magick)!
             return Plan(engine: ImageEngine.displayName, run: {
                 try ImageEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
                                         output: output, magick: magick)
@@ -46,15 +48,17 @@ final class ConversionRouter: @unchecked Sendable {
         }
 
         if target == "txt", let detected, ImageEngine.supported.contains(detected), !parsed.has("ocr") {
-            return Plan(engine: "None", run: nil,
-                        reason: "To read text out of an image, add +ocr: rename it to \(parsed.stem)+ocr.txt")
+            return Plan(engine: "None", run: nil, reason: "To read text out of an image, rename it to \(parsed.stem)+ocr.txt")
+        }
+
+        // A photo cannot become a Word/RTF/HTML file; say so instead of failing inside Pandoc.
+        if let detected, ImageEngine.supported.contains(detected), DocumentEngine.supported.contains(target) {
+            return Plan(engine: "None", run: nil, reason: "A photo cannot become a .\(target) file. Use .pdf for a one-page PDF.")
         }
 
         if MediaEngine.supported.contains(target) {
-            guard let ffmpeg = resolver.path(for: .ffmpeg) else {
-                return Plan(engine: MediaEngine.displayName, run: nil,
-                            reason: "FFmpeg is not installed. Run: brew install ffmpeg")
-            }
+            if let missing = resolver.missingPlan(.ffmpeg) { return missing }
+            let ffmpeg = resolver.path(for: .ffmpeg)!
             return Plan(engine: MediaEngine.displayName, run: {
                 try MediaEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
                                         output: output, ffmpeg: ffmpeg)
@@ -62,19 +66,16 @@ final class ConversionRouter: @unchecked Sendable {
         }
 
         if DocumentEngine.supported.contains(target) {
-            guard let pandoc = resolver.path(for: .pandoc) else {
-                return Plan(engine: DocumentEngine.displayName, run: nil,
-                            reason: "Pandoc is not installed. Run: brew install pandoc")
-            }
+            if let missing = resolver.missingPlan(.pandoc) { return missing }
+            let pandoc = resolver.path(for: .pandoc)!
             return Plan(engine: DocumentEngine.displayName, run: {
                 try DocumentEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
                                            output: output, pandoc: pandoc)
             }, reason: nil)
         }
 
-        let supported = Self.allFormats.sorted().joined(separator: ", ")
         return Plan(engine: "None", run: nil,
-                    reason: "RenameConvert cannot produce .\(target) files yet. Supported: \(supported).")
+                    reason: "RenameConvert cannot produce .\(target) files yet. Supported: \(Self.allFormats.sorted().joined(separator: ", ")).")
     }
 
     // MARK: - Running
