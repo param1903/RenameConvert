@@ -97,6 +97,10 @@ Rules of thumb:
   probes `tectonic`, `xelatex`, `lualatex`, `pdflatex`, `wkhtmltopdf` and passes the first one found
   as `--pdf-engine`. If none exists the conversion fails with a clear message plus
   `brew install tectonic` — the original is untouched. Do not silently fall back to another format.
+  **tectonic 0.17.0 is installed on this Mac** (2026-12-01). Its first run downloads its TeX
+  bundle: measured **3 m 29 s** for a docx→pdf; the next one took **1.3 s**. `AppState.workingNote`
+  warns about the first run. `ConversionRouter.realFormat` (from `DocumentEngine.contentExtension`)
+  drives both the Trash name and the `DOCX → PDF` label.
 
 ## Folders (multi-folder watching)
 

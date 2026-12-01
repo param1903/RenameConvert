@@ -85,6 +85,8 @@ final class ConversionRouter: @unchecked Sendable {
         let destination = folder.appendingPathComponent(parsed.destinationName)
         let target = parsed.targetExtension
         let detected = FileSignature.detect(source)
+        // The real format, used for the Trash name and the "DOCX → PDF" label.
+        let realFormat = DocumentEngine.contentExtension(source, detected: detected)
 
         if destination.path != source.path, FileManager.default.fileExists(atPath: destination.path) {
             return failure(
@@ -138,8 +140,7 @@ final class ConversionRouter: @unchecked Sendable {
         // The original is renamed to `<stem>-original.<real format>` so it never looks like the
         // converted file. It is then moved to the Trash — unless the user asked to keep it.
         let keep = keepOriginals || parsed.has("keep")
-        let archiveName = BackupManager.originalName(
-            stem: parsed.stem, extension: DocumentEngine.contentExtension(source, detected: detected))
+        let archiveName = BackupManager.originalName(stem: parsed.stem, extension: realFormat)
         var trashURL: URL?
         var keptURL = source
         do {
@@ -170,7 +171,7 @@ final class ConversionRouter: @unchecked Sendable {
 
         outputs.mark(destination)
         let bytes = BackupManager.fileSize(destination)
-        let fromLabel = (detected ?? source.pathExtension).uppercased()
+        let fromLabel = realFormat.uppercased()
         var message = "\(fromLabel) → \(parsed.typedExtension.uppercased()) · \(BackupManager.humanSize(bytes))"
         if parsed.hasModifiers { message += " · \(parsed.modifierSummary)" }
         if let trashURL { message += " · original in Trash as \(trashURL.lastPathComponent)" }

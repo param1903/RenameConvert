@@ -143,6 +143,7 @@ final class AppState: ObservableObject {
         if MediaEngine.supported.contains(parsed.targetExtension) {
             return "Video and audio conversions take time in proportion to the file size."
         }
+        if parsed.targetExtension == "pdf" { return "The first PDF conversion can take minutes while the PDF engine downloads its parts. Later ones are quick." }
         return nil
     }
 
