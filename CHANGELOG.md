@@ -4,6 +4,17 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] — 2026-12-01
+
+### Fixed
+
+- **Downloads no longer show up as failed conversions.** A file that arrived in a watched
+  folder with an extension the app cannot produce — a `.json`, `.dmg`, `.pkg` — was logged as
+  a red failure ("cannot produce .json files yet"). That is a missing feature, not a mistake,
+  and the file was never touched. Such files are now skipped silently; only a name that asks
+  for a format the app *can* make is acted on. Real mistakes (like `+pdf` used as a modifier)
+  still get their explanation.
+
 ## [0.1.5] — 2026-12-01
 
 A testing pass over the whole app. One real bug was found in the safety path and fixed.

@@ -207,6 +207,11 @@ contains "unidentifiable bytes named .jpg are refused, not skipped" "$OUT" "[FAI
 [[ -s "$TMP/mystery.jpg" ]] && ok "unidentifiable file left untouched" || bad "unidentifiable file was altered"
 : > "$TMP/zero.txt"
 contains "an empty file is reported as empty" "$("$BIN" --convert "$TMP/zero.txt" 2>&1)" "empty (0 bytes)"
+# A download that happens to land in a watched folder is not a conversion request.
+printf '{"a": 1}\n' > "$TMP/downloaded.json"
+OUT="$("$BIN" --convert "$TMP/downloaded.json" 2>&1)"
+contains "a downloaded .json is ignored, not reported as a failure" "$OUT" "No conversion needed"
+[[ -f "$TMP/downloaded.json" ]] && ok "the .json download is left alone" || bad "the .json download was removed"
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"
 if [[ $FAIL -gt 0 ]]; then

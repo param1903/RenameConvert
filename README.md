@@ -206,11 +206,12 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 61 checks, no network, no files left behind. The last group renames a file and
+messages — 63 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
-LaTeX's substitute font, that a kept original keeps its clean name, and that a file whose bytes
-cannot be identified is refused rather than reported as "already matching".
+LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes
+cannot be identified is refused rather than reported as "already matching", and that a downloaded
+`.json` is ignored instead of logged as a failure.
 
 ## Troubleshooting
 

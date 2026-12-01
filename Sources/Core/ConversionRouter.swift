@@ -24,6 +24,10 @@ final class ConversionRouter: @unchecked Sendable {
         let folder = source.deletingLastPathComponent()
         let destination = folder.appendingPathComponent(parsed.destinationName)
         let target = parsed.targetExtension
+        // A file that merely arrives carrying an extension this app cannot produce (a downloaded
+        // `.json`, `.dmg`, `.pkg` …) is not a conversion request. Stay quiet instead of logging a
+        // failure for every stray download; real mistakes still get their own explanations below.
+        guard Self.allFormats.contains(target) else { return .ignored }
         let detected = FileSignature.detect(source)
         // The real format, used for the Trash name and the "DOCX → PDF" label.
         let realFormat = DocumentEngine.contentExtension(source, detected: detected)

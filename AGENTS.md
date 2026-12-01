@@ -94,6 +94,11 @@ Rules of thumb:
    what its name claims fails loudly instead of being skipped. `detect` also reads files shorter
    than 12 bytes (so a 5-byte `todo.txt` still counts as text), and a 0-byte file reports
    "This file is empty (0 bytes). Nothing was changed." Smoke section 11 covers both.
+8. **Arrivals are not requests** (fixed 2026-12-01, user hit it): a file that merely lands in a
+   watched folder with an extension the app cannot produce (`.json`, `.dmg`, `.pkg`) must be
+   ignored silently — `ConversionRouter` returns `.ignored` before any engine is chosen. Without
+   this guard every download became a red "cannot produce .json files yet" row. Only names asking
+   for a producible format are acted on; genuine mistakes such as `+pdf` still get explained.
 7. Ignore browser/OS temp extensions: `.crdownload`, `.download`, `.part`, `.tmp`, `.DS_Store`,
    `.filepart`, `.partial`.
 
