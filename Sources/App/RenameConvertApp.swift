@@ -160,11 +160,12 @@ enum CLI {
                                   (name it ...+keep.ext to leave the original in place)
 
         Supported now:
-          images:    jpg png webp heic tiff gif bmp avif  (+min, +NN quality)
+          images:    jpg png webp heic tiff gif bmp avif, plus pdf (a one-page PDF)
           video:     mp4 mov m4v mkv webm avi             (+mute, +5mb, +720p)
           audio:     mp3 m4a aac wav flac ogg
-          documents: md docx odt rtf html epub tex txt
-          OCR:       image renamed to name+ocr.txt
+          documents: md docx odt rtf html epub tex txt pdf (pdf needs tectonic)
+          OCR:       image renamed to name+ocr.txt or name+ocr.md
+          photos:    a photo renamed to .pdf becomes a one-page PDF (ImageMagick)
           originals: +keep leaves the original next to the converted file
         """)
     }

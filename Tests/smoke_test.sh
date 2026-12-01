@@ -19,13 +19,11 @@ contains() {
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/renameconvert-smoke.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
-
 echo "▸ 1/9 Building (release)…"
 if ! swift build -c release > "$TMP/build.log" 2>&1; then cat "$TMP/build.log"; echo "❌ Build failed"; exit 1; fi
 BIN="$(swift build -c release --show-bin-path)/RenameConvert"
 [[ -x "$BIN" ]] || { echo "❌ Binary not found at $BIN"; exit 1; }
 ok "release binary built"
-
 echo "▸ 2/9 Filename parser…"
 OUT="$("$BIN" --parse "clip+mute+5mb.mp4")"
 contains "modifiers before extension" "$OUT" "stem: clip"
@@ -48,12 +46,10 @@ contains "keep modifier cleaned from name" "$OUT" "output name: note.pdf"
 
 OUT="$("$BIN" --parse ".DS_Store" 2>&1)"
 contains "hidden files rejected" "$OUT" "is not a convertible filename"
-
 echo "▸ 3/9 Tool resolution (no shell PATH)…"
 OUT="$("$BIN" --tools)"
 contains "ImageMagick resolved" "$OUT" "magick=/opt/homebrew/bin/magick"
 contains "FFmpeg resolved" "$OUT" "ffmpeg=/opt/homebrew/bin/ffmpeg"
-
 echo "▸ 4/9 ImageMagick dry runs…"
 if ! magick -size 320x240 gradient:red-blue "$TMP/base.png" 2>"$TMP/magick.log"; then
     cat "$TMP/magick.log"
@@ -172,6 +168,10 @@ contains "keep: conversion ran" "$OUT" "original kept as keeptest-original.png"
 rm -f "$TMP/keeptest.png" "$TMP/keeptest-original.png"
 cp "$TMP/scan.png" "$TMP/photo.pdf"
 contains "image → PDF goes through ImageMagick" "$("$BIN" --dry-run "$TMP/photo.pdf" 2>&1)" "engine: ImageMagick"
+cp "$TMP/scan.png" "$TMP/photo.docx"
+contains "photo → Word is refused in plain language" "$("$BIN" --dry-run "$TMP/photo.docx" 2>&1)" "A photo cannot become"
+printf "x" > "$TMP/tone.wav"; mv "$TMP/tone.wav" "$TMP/tone2.wav" 2>/dev/null || true
+contains "same-extension rename never re-encodes" "$("$BIN" --convert "$TMP/tone2.wav" 2>&1)" "No conversion needed"
 cp "$TMP/source.docx" "$TMP/report+keep.pdf"
 OUT="$("$BIN" --dry-run "$TMP/report+keep.pdf" 2>&1)"
 contains "pdf: routed to Pandoc" "$OUT" "engine: Pandoc"

@@ -27,6 +27,12 @@ final class ConversionRouter: @unchecked Sendable {
     func makePlan(source: URL, parsed: ParsedFilename, output: URL, detected: String?) -> Plan {
         let target = parsed.targetExtension
 
+        // Pairs no engine can handle are refused in plain language, before any engine runs.
+        if let why = FileSignature.refusal(detected: detected, target: target,
+                                           stem: parsed.stem, hasOCR: parsed.has("ocr")) {
+            return Plan(engine: "None", run: nil, reason: why)
+        }
+
         // Image targets — plus photo → PDF, which is a one-page PDF from ImageMagick.
         // Pandoc only understands documents, so an image never reaches it.
         let isImageJob = ImageEngine.supported.contains(target)
@@ -45,15 +51,6 @@ final class ConversionRouter: @unchecked Sendable {
                 try VisionEngine.convert(source: source, target: target,
                                          modifiers: parsed.modifiers, output: output)
             }, reason: nil)
-        }
-
-        if target == "txt", let detected, ImageEngine.supported.contains(detected), !parsed.has("ocr") {
-            return Plan(engine: "None", run: nil, reason: "To read text out of an image, rename it to \(parsed.stem)+ocr.txt")
-        }
-
-        // A photo cannot become a Word/RTF/HTML file; say so instead of failing inside Pandoc.
-        if let detected, ImageEngine.supported.contains(detected), DocumentEngine.supported.contains(target) {
-            return Plan(engine: "None", run: nil, reason: "A photo cannot become a .\(target) file. Use .pdf for a one-page PDF.")
         }
 
         if MediaEngine.supported.contains(target) {
@@ -95,8 +92,10 @@ final class ConversionRouter: @unchecked Sendable {
                 message: "\(destination.lastPathComponent) already exists. Nothing was changed — rename or remove the existing file first."
             )
         }
-        // An ordinary rename: the file already is what the name claims.
-        if detected == target && !parsed.hasModifiers { return .ignored }
+        // An ordinary rename: the file already is what the name claims — by its bytes, or by its
+        // extension for formats the sniffer cannot read (mp3, wav, mkv, bmp…). Never re-encode those.
+        let sameExtension = source.pathExtension.lowercased() == target
+        if !parsed.hasModifiers, detected == target || sameExtension { return .ignored }
 
         // `note+pdf.docx` is a common mistake: the format belongs after the dot, not after a +.
         if let spelled = parsed.modifiers.first(where: { Self.allFormats.contains($0) && $0 != target }) {

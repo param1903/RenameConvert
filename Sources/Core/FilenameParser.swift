@@ -69,6 +69,33 @@ struct ParsedFilename {
 /// Reads the first bytes of a file to find what it really is.
 /// Used to skip ordinary renames (`photo.jpg` → `holiday.jpg` needs no conversion).
 enum FileSignature {
+    /// Plain-language refusals for pairings no engine can handle, or nil when the pair is fine.
+    static func refusal(detected: String?, target: String, stem: String, hasOCR: Bool) -> String? {
+        guard let detected else { return nil }
+        // A photo is a picture, not a text document.
+        if ImageEngine.supported.contains(detected), DocumentEngine.supported.contains(target), target != "pdf" {
+            if (target == "txt" || target == "md"), !hasOCR {
+                return "To read text out of an image, rename it to \(stem)+ocr.\(target)"
+            }
+            if target != "txt", target != "md" {
+                return "A photo cannot become a .\(target) file. Use .pdf for a one-page PDF."
+            }
+        }
+        // Pictures, sound and video do not cross over.
+        if ImageEngine.supported.contains(target), MediaEngine.supported.contains(detected) {
+            let kind = MediaEngine.videoTargets.contains(detected) ? "video" : "sound"
+            return "This is a \(kind) file, not a picture — it cannot become a .\(target)."
+        }
+        if ImageEngine.supported.contains(target), detected == "zip" {
+            return "This is a document, not a picture — it cannot become a .\(target)."
+        }
+        // RenameConvert writes PDFs but cannot read one back as text.
+        if detected == "pdf", target != "pdf", DocumentEngine.supported.contains(target) {
+            return "A PDF cannot be turned into a .\(target) file. RenameConvert can make PDFs, not read them back."
+        }
+        return nil
+    }
+
     static func detect(_ url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
@@ -86,6 +113,17 @@ enum FileSignature {
         if bytes[0] == 0x49, bytes[1] == 0x49, bytes[2] == 0x2A, bytes[3] == 0x00 { return "tiff" }
         if bytes[0] == 0x4D, bytes[1] == 0x4D, bytes[2] == 0x00, bytes[3] == 0x2A { return "tiff" }
         if ascii(0, 4) == "RIFF", ascii(8, 4) == "WEBP" { return "webp" }
+        if ascii(0, 4) == "RIFF", ascii(8, 4) == "WAVE" { return "wav" }
+        if ascii(0, 4) == "RIFF", ascii(8, 4) == "AVI " { return "avi" }
+        if ascii(0, 4) == "fLaC" { return "flac" }
+        if ascii(0, 4) == "OggS" { return "ogg" }
+        if ascii(0, 3) == "ID3" { return "mp3" }
+        if bytes[0] == 0x1A, bytes[1] == 0x45, bytes[2] == 0xDF, bytes[3] == 0xA3 {
+            return ascii(0, 64).contains("webm") ? "webm" : "mkv"
+        }
+        if ascii(0, 2) == "BM" { return "bmp" }
+        if bytes[0] == 0xFF, bytes[1] & 0xF6 == 0xF0 { return "aac" }
+        if bytes[0] == 0xFF, bytes[1] & 0xE0 == 0xE0 { return "mp3" }
         if ascii(0, 3) == "GIF" { return "gif" }
         if ascii(0, 4) == "%PDF" { return "pdf" }
         if bytes[0] == 0x50, bytes[1] == 0x4B { return "zip" }
@@ -98,6 +136,8 @@ enum FileSignature {
                 return "avif"
             case "qt  ":
                 return "mov"
+            case "M4A ", "M4B ":
+                return "m4a"
             default:
                 return "mp4"
             }
