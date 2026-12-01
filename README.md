@@ -13,6 +13,8 @@ using the tools already on your Mac.
 
 macOS 14+ · Apple Silicon · Swift & SwiftUI · no third-party dependencies
 
+[Changelog](CHANGELOG.md) · [Releases](https://github.com/param1903/RenameConvert/releases)
+
 </div>
 
 ---
@@ -188,6 +190,7 @@ Sources/Engines/   ImageMagick, FFmpeg, Pandoc, PDFKit, macOS text engine, Visio
 Sources/UI/        popover and the three Settings tabs
 Tests/             smoke test and sample-file generator
 Assets/            app icon and menu bar glyph
+CHANGELOG.md       what changed in each version
 build_app.sh       builds, signs and optionally installs the .app
 ```
 
@@ -203,10 +206,11 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 56 checks, no network, no files left behind. The last group renames a file and
+messages — 61 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
-LaTeX's substitute font, and that a kept original keeps its clean name.
+LaTeX's substitute font, that a kept original keeps its clean name, and that a file whose bytes
+cannot be identified is refused rather than reported as "already matching".
 
 ## Troubleshooting
 

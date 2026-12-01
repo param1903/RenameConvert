@@ -28,6 +28,14 @@ final class ConversionRouter: @unchecked Sendable {
         // The real format, used for the Trash name and the "DOCX → PDF" label.
         let realFormat = DocumentEngine.contentExtension(source, detected: detected)
 
+        // A 0-byte file has nothing to convert and no signature to read, so say that plainly
+        // instead of letting the ignore rule below call it "already matching".
+        if let size = (try? FileManager.default.attributesOfItem(atPath: source.path)[.size]) as? Int64,
+           size == 0 {
+            return failure(source: source, destination: destination, engine: "None",
+                           message: "This file is empty (0 bytes). Nothing was changed.")
+        }
+
         if destination.path != source.path, FileManager.default.fileExists(atPath: destination.path) {
             return failure(
                 source: source, destination: destination, engine: "None",
@@ -40,7 +48,11 @@ final class ConversionRouter: @unchecked Sendable {
         let sameExtension = source.pathExtension.lowercased() == target
         if !parsed.hasModifiers,
            FileSignature.alreadyMatches(detected: detected, target: target, extensionMatches: sameExtension) {
-            return .ignored
+            // When the bytes could not be identified, "it already matches" is only a guess — and
+            // the watcher only ever sees the new name. Stay quiet only for formats this app can
+            // never write (a plain rename of notes.bin); anything else gets a real attempt, so a
+            // file that is not what its extension claims fails loudly instead of being skipped.
+            if detected != nil || !Self.allFormats.contains(target) { return .ignored }
         }
 
         // `note+pdf.docx` is a common mistake: the format belongs after the dot, not after a +.

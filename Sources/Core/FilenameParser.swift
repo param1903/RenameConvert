@@ -122,7 +122,7 @@ enum FileSignature {
     static func detect(_ url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: 64), data.count >= 12 else { return nil }
+        guard let data = try? handle.read(upToCount: 64), !data.isEmpty else { return nil }
         let bytes = [UInt8](data)
 
         func ascii(_ start: Int, _ length: Int) -> String {
@@ -131,40 +131,44 @@ enum FileSignature {
             return String(decoding: bytes[start..<end], as: UTF8.self)
         }
 
-        if bytes[0] == 0xFF, bytes[1] == 0xD8, bytes[2] == 0xFF { return "jpg" }
-        if bytes[0] == 0x89, bytes[1] == 0x50, bytes[2] == 0x4E, bytes[3] == 0x47 { return "png" }
-        if bytes[0] == 0x49, bytes[1] == 0x49, bytes[2] == 0x2A, bytes[3] == 0x00 { return "tiff" }
-        if bytes[0] == 0x4D, bytes[1] == 0x4D, bytes[2] == 0x00, bytes[3] == 0x2A { return "tiff" }
-        if ascii(0, 4) == "RIFF", ascii(8, 4) == "WEBP" { return "webp" }
-        if ascii(0, 4) == "RIFF", ascii(8, 4) == "WAVE" { return "wav" }
-        if ascii(0, 4) == "RIFF", ascii(8, 4) == "AVI " { return "avi" }
-        if ascii(0, 4) == "fLaC" { return "flac" }
-        if ascii(0, 4) == "OggS" { return "ogg" }
-        if ascii(0, 3) == "ID3" { return "mp3" }
-        if bytes[0] == 0x1A, bytes[1] == 0x45, bytes[2] == 0xDF, bytes[3] == 0xA3 {
-            return ascii(0, 64).contains("webm") ? "webm" : "mkv"
-        }
-        if ascii(0, 2) == "BM" { return "bmp" }
-        if bytes[0] == 0xFF, bytes[1] & 0xF6 == 0xF0 { return "aac" }
-        if bytes[0] == 0xFF, bytes[1] & 0xE0 == 0xE0 { return "mp3" }
-        if ascii(0, 3) == "GIF" { return "gif" }
-        if ascii(0, 4) == "%PDF" { return "pdf" }
-        if bytes[0] == 0x50, bytes[1] == 0x4B { return "zip" }
+        // Every magic-number check below reads at least 12 bytes, so a shorter file can only be
+        // plain text. (A 5-byte `todo.txt` must still count as text rather than "unknown".)
+        if bytes.count >= 12 {
+            if bytes[0] == 0xFF, bytes[1] == 0xD8, bytes[2] == 0xFF { return "jpg" }
+            if bytes[0] == 0x89, bytes[1] == 0x50, bytes[2] == 0x4E, bytes[3] == 0x47 { return "png" }
+            if bytes[0] == 0x49, bytes[1] == 0x49, bytes[2] == 0x2A, bytes[3] == 0x00 { return "tiff" }
+            if bytes[0] == 0x4D, bytes[1] == 0x4D, bytes[2] == 0x00, bytes[3] == 0x2A { return "tiff" }
+            if ascii(0, 4) == "RIFF", ascii(8, 4) == "WEBP" { return "webp" }
+            if ascii(0, 4) == "RIFF", ascii(8, 4) == "WAVE" { return "wav" }
+            if ascii(0, 4) == "RIFF", ascii(8, 4) == "AVI " { return "avi" }
+            if ascii(0, 4) == "fLaC" { return "flac" }
+            if ascii(0, 4) == "OggS" { return "ogg" }
+            if ascii(0, 3) == "ID3" { return "mp3" }
+            if bytes[0] == 0x1A, bytes[1] == 0x45, bytes[2] == 0xDF, bytes[3] == 0xA3 {
+                return ascii(0, 64).contains("webm") ? "webm" : "mkv"
+            }
+            if ascii(0, 2) == "BM" { return "bmp" }
+            if bytes[0] == 0xFF, bytes[1] & 0xF6 == 0xF0 { return "aac" }
+            if bytes[0] == 0xFF, bytes[1] & 0xE0 == 0xE0 { return "mp3" }
+            if ascii(0, 3) == "GIF" { return "gif" }
+            if ascii(0, 4) == "%PDF" { return "pdf" }
+            if bytes[0] == 0x50, bytes[1] == 0x4B { return "zip" }
 
-        if ascii(4, 4) == "ftyp" {
-            switch ascii(8, 4) {
-            case "heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1":
-                return "heic"
-            case "avif", "avis":
-                return "avif"
-            case "qt  ":
-                return "mov"
-            case "M4A ", "M4B ":
-                return "m4a"
-            case "M4V ", "M4VH", "M4VP":
-                return "m4v"
-            default:
-                return "mp4"
+            if ascii(4, 4) == "ftyp" {
+                switch ascii(8, 4) {
+                case "heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1":
+                    return "heic"
+                case "avif", "avis":
+                    return "avif"
+                case "qt  ":
+                    return "mov"
+                case "M4A ", "M4B ":
+                    return "m4a"
+                case "M4V ", "M4VH", "M4VP":
+                    return "m4v"
+                default:
+                    return "mp4"
+                }
             }
         }
         // Anything that is plainly text (markdown, txt, rtf, html…) is a document, never a picture.

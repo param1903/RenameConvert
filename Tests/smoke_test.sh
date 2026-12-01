@@ -179,7 +179,16 @@ echo "▸ 10/10 New cross-kind conversions..."
 printf '# Note\n\nHello world.\n' > "$TMP/note.md"
 cp "$TMP/note.md" "$TMP/note.png"
 contains "text → picture fits on one page" "$("$BIN" --dry-run "$TMP/note.png" 2>&1)" "exit code: 0"
-cp "$TMP/clip.mov" "$TMP/frame.jpg" 2>/dev/null && contains "video → picture grabs a frame" "$("$BIN" --dry-run "$TMP/frame.jpg" 2>&1)" "exit code: 0"
+# This used to reuse $TMP/clip.mov after section 5 had already deleted it, so the check
+# silently never ran. Build its own clip and inspect the bytes that come out.
+if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=320x240:rate=15:duration=1" \
+        -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$TMP/frame-src.mov"
+    cp "$TMP/frame-src.mov" "$TMP/frame.jpg"
+    OUT="$("$BIN" --convert "$TMP/frame.jpg" 2>&1)"
+    contains "video → picture grabs a real frame" "$(file -b "$TMP/frame.jpg")" "JPEG image data"
+    contains "video → picture is reported as a success" "$OUT" "[SUCCESS]"
+fi
 cp "$TMP/report.pdf" "$TMP/read.pdf" 2>/dev/null; cp "$TMP/source.docx" "$TMP/read2.md"; contains "document wrapper still works" "$("$BIN" --dry-run "$TMP/read2.md" 2>&1)" "exit code: 0"
 echo "▸ 11/11 A rename goes through the real router, not just --dry-run..."
 cp "$TMP/base.png" "$TMP/renamed.jpg"
@@ -190,6 +199,14 @@ magick "$TMP/base.png" "$TMP/base.png" -compress lzw "$TMP/pages.tif" 2>/dev/nul
 cp "$TMP/pages.tif" "$TMP/pages.pdf"
 "$BIN" --convert "$TMP/pages.pdf" >/dev/null 2>&1
 contains "multi-page TIFF → PDF keeps every page" "$(file -b "$TMP/pages.pdf")" "2 pages"
+# The extension is never evidence: bytes the sniffer cannot identify must not be called
+# "already matching" (found by the QA pass on 2026-12-01).
+dd if=/dev/zero bs=64 count=1 2>/dev/null | tr '\000' '\001' > "$TMP/mystery.jpg"
+OUT="$("$BIN" --convert "$TMP/mystery.jpg" 2>&1)"
+contains "unidentifiable bytes named .jpg are refused, not skipped" "$OUT" "[FAILED]"
+[[ -s "$TMP/mystery.jpg" ]] && ok "unidentifiable file left untouched" || bad "unidentifiable file was altered"
+: > "$TMP/zero.txt"
+contains "an empty file is reported as empty" "$("$BIN" --convert "$TMP/zero.txt" 2>&1)" "empty (0 bytes)"
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"
 if [[ $FAIL -gt 0 ]]; then

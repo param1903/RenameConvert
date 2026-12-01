@@ -1,0 +1,81 @@
+# Changelog
+
+All notable changes to RenameConvert. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.5] — 2026-12-01
+
+A testing pass over the whole app. One real bug was found in the safety path and fixed.
+
+### Fixed
+
+- **A file the app could not identify was silently skipped.** Renaming random or
+  corrupt bytes to `photo.jpg`, or an empty file to `report.pdf`, reported
+  *"already matches its extension"* and changed nothing. Such a file now goes
+  through the real conversion path, so it either converts or fails with the
+  engine's message — and the original is always left untouched.
+- **Text files shorter than 12 bytes were not recognised as text.** A 5-byte
+  `todo.txt` looked "unknown" to the file sniffer. Short files now go through the
+  text check, so ordinary renames of small text files stay silent as intended.
+- **A 0-byte file reported a false success.** It now says
+  *"This file is empty (0 bytes). Nothing was changed."*
+
+### Tests
+
+- The "video → picture" smoke check never actually ran: it reused a clip that an
+  earlier section had already deleted. It now builds its own clip and verifies
+  that a real JPEG came out.
+- Added checks for unidentifiable bytes (refused, original untouched) and for
+  empty files. The suite is now 61 checks, all offline.
+
+## [0.1.4] — 2026-12-01
+
+### Added
+
+- **Settings → Tools** lists the whole conversion stack, with the engines built
+  into macOS (PDFKit, the macOS text engine, Apple Vision) kept separate from the
+  four downloadable tools — no path, no version, no Download button for built-ins.
+- Tectonic's row now describes its real remaining job (PDF from Markdown, plain
+  text, and picture-heavy documents) instead of being called "the PDF tool".
+
+## [0.1.3] — 2026-12-01
+
+### Fixed
+
+- **Simple Word/ODT/RTF/HTML → PDF keeps the document's own fonts and sizes.**
+  They are printed by the macOS text engine instead of being retyped by LaTeX.
+- **A kept original keeps its clean name** when the format changes
+  (`report.docx` beside `report.pdf`), instead of gaining an `-original` tag.
+
+## [0.1.2] — 2026-12-01
+
+### Added
+
+- **Open at login** toggle in Settings, owned by macOS (`SMAppService`), plus
+  `--login status|on|off` for checking it from the terminal.
+
+## [0.1.1] — 2026-12-01
+
+### Fixed
+
+- **Renames were ignored when the new extension matched the name.** A file whose
+  bytes disagreed with its extension is now always converted.
+- **Multi-page TIFF → PDF keeps every page.** ImageMagick's PDF writer only emitted
+  the first frame; pages are now rendered individually and merged.
+
+## [0.1.0] — 2026-12-01
+
+### Added
+
+- First release: a menu bar app that converts a file when you change its
+  extension or add a `+modifier`.
+- Images (JPG, PNG, WebP, HEIC, TIFF, GIF, BMP, AVIF), video and audio via
+  FFmpeg, documents via Pandoc and Tectonic, PDF handling via PDFKit, and OCR via
+  Apple Vision.
+- Cross-kind conversions: photos into PDFs and documents, documents and text into
+  pictures, video into a frame, PDF into text.
+- Multi-folder watching, keep-originals, hover tooltip, and Settings with
+  Folders / Tools / About tabs.
+- Safety first: never overwrite, convert to a hidden temporary file, verify the
+  bytes, then move the original to the Trash as `<name>-original.<real format>`.

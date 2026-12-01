@@ -88,6 +88,12 @@ Rules of thumb:
    alone is never evidence: the watcher only ever sees the *new* name, so `scan.tiff` renamed
    `scan.pdf` must still be converted. ZIP containers, plain text and ISO-BMFF video are the
    families where the extension is accepted.
+   **Unidentifiable bytes are never "already matching"** (fixed 2026-12-01 by the QA pass):
+   when `FileSignature.detect` returns nil, the router stays quiet only for targets this app
+   cannot write (`.bin`, `.sketch`); for a real target it runs the engine, so a file that is not
+   what its name claims fails loudly instead of being skipped. `detect` also reads files shorter
+   than 12 bytes (so a 5-byte `todo.txt` still counts as text), and a 0-byte file reports
+   "This file is empty (0 bytes). Nothing was changed." Smoke section 11 covers both.
 7. Ignore browser/OS temp extensions: `.crdownload`, `.download`, `.part`, `.tmp`, `.DS_Store`,
    `.filepart`, `.partial`.
 
@@ -217,28 +223,25 @@ engines, files under 200 lines, one smoke check per behaviour.
 
 ## Publishing
 
-- Source lives in this folder only (no remote yet). Standing instruction from the user: once the
-  build passes their QA, push everything to a **new private** GitHub repo.
-- `git` is available; SSH to `git@github.com` works for account `param1903`. `gh` may or may not
-  be authenticated — check `gh auth status` before relying on it to create the repo.
-- **Every repo gets a README, always.** Create or update `README.md` before pushing, and keep it
-  accurate when features change: what the app does, install, supported conversions, safety rules,
-  build and test commands, troubleshooting. Screenshots live in `docs/` and are referenced by
-  relative path. The full conversion matrix belongs in `docs/CONVERSIONS.md`, linked from the
-  README. (User instruction 2026-12-01.)
-- Commit the source, `Tests/`, `build_app.sh`, `Package.swift`, `README.md`, `docs/` and
-  `AGENTS.md`. Never commit `.build/`, `build/`, or anything that looks like a key/token
-  (see `.gitignore`).
+- Source lives in `~/code/RenameConvert` and is pushed to the **private** GitHub repo
+  `param1903/RenameConvert` (`origin` = `https://github.com/param1903/RenameConvert.git`).
+  `gh` is logged in as `param1903`, so releases and repo work happen from the terminal.
+- Released versions so far: **v0.1.0 … v0.1.4**; the current `VERSION` in `build_app.sh`
+  is the one being worked on. Bump it before a release and tag `v<version>`.
+- **Every repo gets a README, always**, and every release gets a **CHANGELOG.md** entry
+  (Keep a Changelog format) before tagging. Keep both accurate when features change:
+  what the app does, install, supported conversions, safety rules, build and test commands,
+  troubleshooting. Screenshots live in `docs/` and are referenced by relative path. The full
+  conversion matrix belongs in `docs/CONVERSIONS.md`, linked from the README.
+  (User instruction 2026-12-01.)
+- Commit the source, `Tests/`, `build_app.sh`, `Package.swift`, `README.md`, `CHANGELOG.md`,
+  `docs/` and `AGENTS.md`. Never commit `.build/`, `build/`, or anything that looks like a
+  key/token (see `.gitignore`).
 - Ship the app in GitHub **Releases**, not only as source: `./build_app.sh`, zip the `.app` with
-  `ditto -c -k --keepParent`, tag `v<version>` (version comes from `VERSION` in `build_app.sh`),
-  then `gh release create`. Release notes list what is new and the macOS / Apple Silicon
-  requirement; say plainly that the build is ad-hoc signed and not notarised.
-- Suggested one-shot publish (only after the user says the build is good):
-
-  ```bash
-  cd ~/code/RenameConvert
-  gh repo create RenameConvert --private --source=. --remote=origin --push
-  ```
+  `ditto -c -k --keepParent` as `RenameConvert-<version>-macos-arm64.zip`, tag `v<version>`,
+  then `gh release create v<version> <zip> --title "RenameConvert <version>" --notes-file <file>`.
+  Release notes list what is new and the macOS / Apple Silicon requirement; say plainly that the
+  build is ad-hoc signed and not notarised.
 
 ## Testing / QA workflow
 
