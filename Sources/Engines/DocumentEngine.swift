@@ -56,7 +56,24 @@ struct DocumentEngine {
         return "markdown"
     }
 
-    private static func zipFormat(_ url: URL) -> String? {
+    /// The extension the file really has, used to name the trashed original.
+    /// `detected` is nil for plain-text formats (no magic bytes), so those are sniffed;
+    /// a ZIP container is resolved to docx/odt/epub.
+    static func contentExtension(_ url: URL, detected: String?) -> String {
+        if let detected {
+            return detected == "zip" ? (zipFormat(url) ?? "zip") : detected
+        }
+        switch readerFormat(url) {
+        case "html": return "html"
+        case "latex": return "tex"
+        case "rtf": return "rtf"
+        case "markdown": return "md"
+        default: return url.pathExtension.lowercased()
+        }
+    }
+
+    /// Which container a ZIP-based document really is (`docx`, `odt`, `epub`).
+    static func zipFormat(_ url: URL) -> String? {
         let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard fileSize > 0, let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }

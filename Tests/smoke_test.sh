@@ -22,7 +22,7 @@ contains() {
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/renameconvert-smoke.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
-echo "▸ 1/7 Building (release)…"
+echo "▸ 1/8 Building (release)…"
 if ! swift build -c release > "$TMP/build.log" 2>&1; then
     cat "$TMP/build.log"
     echo "❌ Build failed"
@@ -32,7 +32,7 @@ BIN="$(swift build -c release --show-bin-path)/RenameConvert"
 [[ -x "$BIN" ]] || { echo "❌ Binary not found at $BIN"; exit 1; }
 ok "release binary built"
 
-echo "▸ 2/7 Filename parser…"
+echo "▸ 2/8 Filename parser…"
 OUT="$("$BIN" --parse "clip+mute+5mb.mp4")"
 contains "modifiers before extension" "$OUT" "stem: clip"
 contains "modifier list" "$OUT" "modifiers: mute, 5mb"
@@ -51,12 +51,12 @@ contains "OCR modifier parsed" "$OUT" "modifiers: ocr"
 OUT="$("$BIN" --parse ".DS_Store" 2>&1)"
 contains "hidden files rejected" "$OUT" "is not a convertible filename"
 
-echo "▸ 3/7 Tool resolution (no shell PATH)…"
+echo "▸ 3/8 Tool resolution (no shell PATH)…"
 OUT="$("$BIN" --tools)"
 contains "ImageMagick resolved" "$OUT" "magick=/opt/homebrew/bin/magick"
 contains "FFmpeg resolved" "$OUT" "ffmpeg=/opt/homebrew/bin/ffmpeg"
 
-echo "▸ 4/7 ImageMagick dry runs…"
+echo "▸ 4/8 ImageMagick dry runs…"
 if ! magick -size 320x240 gradient:red-blue "$TMP/base.png" 2>"$TMP/magick.log"; then
     cat "$TMP/magick.log"
     echo "❌ Could not create the test image"
@@ -104,7 +104,7 @@ OUT="$("$BIN" --dry-run "$TMP/photo+80.jpg" --keep 2>&1)"
 contains "quality modifier becomes -quality 80" "$OUT" "-quality 80"
 rm -f "$TMP/.renameconvert-dryrun.jpg"
 
-echo "▸ 5/7 Media engine (FFmpeg)…"
+echo "▸ 5/8 Media engine (FFmpeg)…"
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y \
         -f lavfi -i "testsrc=size=320x240:rate=15:duration=2" \
@@ -134,7 +134,7 @@ else
     echo "  … ffmpeg missing, skipping"
 fi
 
-echo "▸ 6/7 Document + OCR engines…"
+echo "▸ 6/8 Document + OCR engines…"
 if command -v pandoc >/dev/null 2>&1; then
     printf '# Smoke test\n\nHello **world**.\n' > "$TMP/source.md"
     pandoc "$TMP/source.md" -o "$TMP/source.docx"
@@ -162,23 +162,24 @@ else
     echo "  … no usable font, skipping OCR test"
 fi
 
-echo "▸ 7/7 .app bundle…"
-if ./build_app.sh > "$TMP/bundle.log" 2>&1; then
-    ok "build_app.sh completed"
-else
-    bad "build_app.sh failed"
-    tail -20 "$TMP/bundle.log" | sed 's/^/      /'
-fi
-if [[ -x "build/RenameConvert.app/Contents/MacOS/RenameConvert" ]]; then
-    ok "app bundle contains the executable"
-else
-    bad "app bundle executable missing"
-fi
-if [[ "$(plutil -extract LSUIElement raw build/RenameConvert.app/Contents/Info.plist 2>/dev/null)" == "true" ]]; then
-    ok "LSUIElement is true (menu bar only)"
-else
-    bad "LSUIElement missing from Info.plist"
-fi
+echo "▸ 7/8 Trash naming (originals keep their real format)..."
+cp "$TMP/scan.png" "$TMP/trashcheck+min.png"
+OUT="$("$BIN" --convert "$TMP/trashcheck+min.png" 2>&1)"
+contains "trash: conversion ran" "$OUT" "original in Trash as trashcheck-original.png"
+[[ -f "$TMP/trashcheck.png" ]] && ok "trash: converted file is in place" || bad "trash: converted file missing"
+[[ -f "$HOME/.Trash/trashcheck-original.png" ]] && ok "trash: original named trashcheck-original.png" || bad "trash: original not found under the expected name"
+# A second original with the same target name must not overwrite the first.
+cp "$TMP/scan.png" "$TMP/clash-original.png"; cp "$TMP/scan.png" "$TMP/clash+min.png"
+"$BIN" --convert "$TMP/clash+min.png" >/dev/null 2>&1
+[[ -f "$HOME/.Trash/clash-original 2.png" ]] && ok "trash: name clash gets a number" || bad "trash: clash was not renamed"
+rm -f "$HOME/.Trash/trashcheck-original.png" "$HOME/.Trash/clash-original 2.png" "$TMP/trashcheck.png" "$TMP/clash.png" "$TMP/clash-original.png" "$TMP/clash+min.png"
+rm -f "$TMP/trashcheck.png" "$TMP/clash.png" "$TMP/clash-original.png" "$TMP/clash+min.png"
+
+echo "▸ 8/8 .app bundle…"
+if ./build_app.sh > "$TMP/bundle.log" 2>&1; then ok "build_app.sh completed"
+else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; fi
+[[ -x "build/RenameConvert.app/Contents/MacOS/RenameConvert" ]] && ok "app bundle contains the executable" || bad "app bundle executable missing"
+[[ "$(plutil -extract LSUIElement raw build/RenameConvert.app/Contents/Info.plist 2>/dev/null)" == "true" ]] && ok "LSUIElement is true (menu bar only)" || bad "LSUIElement missing from Info.plist"
 
 echo ""
 echo "──────────────────────────────"

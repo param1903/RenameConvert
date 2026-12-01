@@ -45,18 +45,46 @@ final class BackupManager: @unchecked Sendable {
     }
 
     /// Moves a file to the Trash and returns its new location there.
+    ///
+    /// `preferredName` renames the file first, so the Trash shows the name it had *before*
+    /// the user's rename (e.g. `rc-1-original.jpg` rather than `rc-1+min.jpg`).
     @discardableResult
-    func trash(_ url: URL) throws -> URL {
+    func trash(_ url: URL, preferredName: String? = nil) throws -> URL {
+        var toTrash = url
+        if let preferredName, !preferredName.isEmpty, preferredName != url.lastPathComponent {
+            toTrash = uniqueURL(in: url.deletingLastPathComponent(), preferredName: preferredName)
+            try fm.moveItem(at: url, to: toTrash)
+        }
         var resultingURL: NSURL?
-        try fm.trashItem(at: url, resultingItemURL: &resultingURL)
+        try fm.trashItem(at: toTrash, resultingItemURL: &resultingURL)
         if let resultingURL = resultingURL as URL? {
             return resultingURL
         }
         // Trash succeeded but the system did not report where it went.
         let fallback = fm.homeDirectoryForCurrentUser
             .appendingPathComponent(".Trash", isDirectory: true)
-            .appendingPathComponent(url.lastPathComponent)
+            .appendingPathComponent(toTrash.lastPathComponent)
         return fallback
+    }
+
+    /// Trash name for an original: `photo-original.heic`, so it never looks like the
+    /// converted file that now carries the clean name.
+    static func originalName(stem: String, extension ext: String) -> String {
+        ext.isEmpty ? "\(stem)-original" : "\(stem)-original.\(ext)"
+    }
+
+    /// `.Trash` itself is handled by the system; we only need a free name in the source folder.
+    private func uniqueURL(in folder: URL, preferredName: String) -> URL {
+        let first = folder.appendingPathComponent(preferredName)
+        guard fm.fileExists(atPath: first.path) else { return first }
+        let ext = first.pathExtension
+        let stem = first.deletingPathExtension().lastPathComponent
+        for index in 2 ... 999 {
+            let name = ext.isEmpty ? "\(stem) \(index)" : "\(stem) \(index).\(ext)"
+            let candidate = folder.appendingPathComponent(name)
+            if !fm.fileExists(atPath: candidate.path) { return candidate }
+        }
+        return first
     }
 
     /// Undo: move the converted copy to the Trash, bring the original back in place.

@@ -131,9 +131,15 @@ final class ConversionRouter: @unchecked Sendable {
         }
 
         // Original goes to the Trash only after a verified, non-empty output exists.
+        // It is renamed to `<stem>-original.<real format>` first, so the Trash shows what the
+        // file actually was instead of the name the user typed for the conversion.
+        let trashName = BackupManager.originalName(
+            stem: parsed.stem,
+            extension: DocumentEngine.contentExtension(source, detected: detected)
+        )
         let trashURL: URL
         do {
-            trashURL = try backup.trash(source)
+            trashURL = try backup.trash(source, preferredName: trashName)
         } catch {
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: "The conversion worked but the original could not be moved to the Trash, so nothing was changed: \(error.localizedDescription)",
@@ -154,7 +160,7 @@ final class ConversionRouter: @unchecked Sendable {
         let fromLabel = (detected ?? source.pathExtension).uppercased()
         var message = "\(fromLabel) → \(parsed.typedExtension.uppercased()) · \(BackupManager.humanSize(bytes))"
         if parsed.hasModifiers { message += " · \(parsed.modifierSummary)" }
-        message += " · original in Trash"
+        message += " · original in Trash as \(trashName)"
 
         let record = ConversionRecord.make(
             source: source, destination: destination, engine: plan.engine, status: .success,

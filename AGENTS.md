@@ -57,6 +57,10 @@ Rules of thumb:
    fails, restore the original from the Trash.
 4. **Originals are never deleted permanently** — Trash only. Undo = trash the converted copy and
    move the original back from the Trash.
+   Before trashing, the original is renamed to `<clean stem>-original.<real format>`
+   (`rc-1.jpg` renamed to `rc-1+min.jpg` → Trash gets `rc-1-original.jpg`, extension taken from
+   the file's actual bytes, not from the typed name). This keeps the Trash understandable and
+   never looks like the converted file. Name clashes get a number (`rc-1-original 2.jpg`).
 5. **Loop protection:** `FolderWatcher` debounces 0.3 s, ignores hidden files, `OutputGuard`
    marks produced URLs (10 s TTL), and ordinary renames (target extension already matches the
    detected file signature and no `+modifier`) are ignored entirely.
@@ -88,6 +92,9 @@ Rules of thumb:
 - **M2 (built):** MediaEngine — FFmpeg video/audio, `+mute`, `+5mb`, `+720p`.
   FFmpeg runs with `-loglevel error -nostdin` so stderr stays readable in the error log.
 - **M3 (built):** DocumentEngine (Pandoc) + VisionEngine (`scan+ocr.txt`, in-process).
+- **Trash naming (2026-12-01):** originals land in the Trash as `<stem>-original.<real format>`,
+  so restoring is unambiguous. `DocumentEngine.contentExtension` supplies the extension
+  (ZIP containers resolve to docx/odt/epub; text formats are sniffed).
 - **Vision cold start (measured 2026-12-01):** the *very first* OCR on a machine takes ~32 s
   (macOS compiles and caches the text model, system-wide); after that it is ~0.16 s per image,
   including in a freshly launched app. Not a hang. `AppState.workingNote` says so in the popover,
