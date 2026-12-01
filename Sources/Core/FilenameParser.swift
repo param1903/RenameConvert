@@ -72,26 +72,17 @@ enum FileSignature {
     /// Plain-language refusals for pairings no engine can handle, or nil when the pair is fine.
     static func refusal(detected: String?, target: String, stem: String, hasOCR: Bool) -> String? {
         guard let detected else { return nil }
-        // A photo is a picture, not a text document.
-        if ImageEngine.supported.contains(detected), DocumentEngine.supported.contains(target), target != "pdf" {
-            if (target == "txt" || target == "md"), !hasOCR {
-                return "To read text out of an image, rename it to \(stem)+ocr.\(target)"
-            }
-            if target != "txt", target != "md" {
-                return "A photo cannot become a .\(target) file. Use .pdf for a one-page PDF."
-            }
+        // Text out of a photo needs the OCR modifier; everything else wraps the picture.
+        if ImageEngine.supported.contains(detected), (target == "txt" || target == "md"), !hasOCR {
+            return "To read text out of an image, rename it to \(stem)+ocr.\(target)"
         }
-        // Pictures, sound and video do not cross over.
-        if ImageEngine.supported.contains(target), MediaEngine.supported.contains(detected) {
-            let kind = MediaEngine.videoTargets.contains(detected) ? "video" : "sound"
-            return "This is a \(kind) file, not a picture — it cannot become a .\(target)."
+        // Sound has no picture to give; video gives a frame instead.
+        if ImageEngine.supported.contains(target), MediaEngine.audioTargets.contains(detected) {
+            return "This is a sound file, not a picture — it cannot become a .\(target)."
         }
-        if ImageEngine.supported.contains(target), detected == "zip" {
-            return "This is a document, not a picture — it cannot become a .\(target)."
-        }
-        // RenameConvert writes PDFs but cannot read one back as text.
-        if detected == "pdf", target != "pdf", DocumentEngine.supported.contains(target) {
-            return "A PDF cannot be turned into a .\(target) file. RenameConvert can make PDFs, not read them back."
+        // A video or a sound file is not a document either.
+        if DocumentEngine.supported.contains(target), MediaEngine.supported.contains(detected) {
+            return "This is a \(MediaEngine.videoTargets.contains(detected) ? "video" : "sound") file — it cannot become a document."
         }
         return nil
     }
@@ -141,6 +132,11 @@ enum FileSignature {
             default:
                 return "mp4"
             }
+        }
+        // Anything that is plainly text (markdown, txt, rtf, html…) is a document, never a picture.
+        if !bytes.contains(0), let text = String(bytes: bytes, encoding: .utf8),
+           text.contains(where: { $0.isLetter || $0.isNumber }) {
+            return "text"
         }
         return nil
     }

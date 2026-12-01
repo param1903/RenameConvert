@@ -1,0 +1,100 @@
+import Foundation
+
+/// Works out which engine handles a renamed file — and says why when nobody can.
+///
+/// The target extension alone is not enough: the *source bytes* decide whether a `.pdf` is a
+/// photo to wrap or a document to typeset, and whether a `.png` is a picture to convert or a
+/// video frame to grab.
+struct ConversionPlanner {
+    struct Plan {
+        let engine: String
+        let run: (() throws -> EngineRun)?
+        let reason: String?
+    }
+
+    let resolver: BinaryResolver
+
+    func makePlan(source: URL, parsed: ParsedFilename, output: URL, detected: String?) -> Plan {
+        let target = parsed.targetExtension
+
+        // Pairs no engine can handle are refused in plain language, before any engine runs.
+        if let why = FileSignature.refusal(detected: detected, target: target,
+                                           stem: parsed.stem, hasOCR: parsed.has("ocr")) {
+            return Plan(engine: "None", run: nil, reason: why)
+        }
+
+        let isPhoto = detected.map(ImageEngine.supported.contains) == true
+        let isVideo = detected.map(MediaEngine.videoTargets.contains) == true
+        let isDocument = detected == "text" || detected == "zip"
+
+        // Text and documents become a picture: typeset to PDF, insist on one page, render it.
+        if ImageEngine.supported.contains(target), isDocument {
+            guard let pandoc = resolver.path(for: .pandoc) else { return missing(.pandoc)! }
+            guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
+            return Plan(engine: "Pandoc + ImageMagick", run: {
+                try PDFEngine.pageImage(source: source, target: target, output: output, pandoc: pandoc, magick: magick)
+            }, reason: nil)
+        }
+
+        // Pictures: images become images (or a one-page PDF); a video gives up its first frame.
+        if ImageEngine.supported.contains(target) || (target == "pdf" && isPhoto) {
+            if isVideo, ImageEngine.supported.contains(target) {
+                guard let ffmpeg = resolver.path(for: .ffmpeg) else { return missing(.ffmpeg)! }
+                return Plan(engine: MediaEngine.displayName, run: {
+                    try MediaEngine.stillFrame(source: source, target: target, output: output, ffmpeg: ffmpeg)
+                }, reason: nil)
+            }
+            guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
+            return Plan(engine: ImageEngine.displayName, run: {
+                try ImageEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
+                                        output: output, magick: magick)
+            }, reason: nil)
+        }
+
+        if VisionEngine.handles(parsed) {
+            return Plan(engine: VisionEngine.displayName, run: {
+                try VisionEngine.convert(source: source, target: target,
+                                         modifiers: parsed.modifiers, output: output)
+            }, reason: nil)
+        }
+
+        if MediaEngine.supported.contains(target) {
+            guard let ffmpeg = resolver.path(for: .ffmpeg) else { return missing(.ffmpeg)! }
+            return Plan(engine: MediaEngine.displayName, run: {
+                try MediaEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
+                                        output: output, ffmpeg: ffmpeg)
+            }, reason: nil)
+        }
+
+        if DocumentEngine.supported.contains(target) {
+            guard let pandoc = resolver.path(for: .pandoc) else { return missing(.pandoc)! }
+            let photo = isPhoto
+            let pdfSource = detected == "pdf" && target != "pdf"
+            let photoFormat = detected ?? "jpg"
+            let plainText = ["txt", "md", "markdown"].contains(target)
+            let label = pdfSource ? (plainText ? PDFEngine.displayName : "\(PDFEngine.displayName) + \(DocumentEngine.displayName)") : DocumentEngine.displayName
+            return Plan(engine: label, run: {
+                if photo {
+                    return try DocumentEngine.embedImage(source: source, target: target, format: photoFormat,
+                                                         output: output, pandoc: pandoc)
+                }
+                if pdfSource {
+                    return try PDFEngine.fromPDF(source: source, target: target, output: output, pandoc: pandoc)
+                }
+                return try DocumentEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
+                                                  output: output, pandoc: pandoc)
+            }, reason: nil)
+        }
+
+        let list = ConversionRouter.allFormats.sorted().joined(separator: ", ")
+        return Plan(engine: "None", run: nil,
+                    reason: "RenameConvert cannot produce .\(target) files yet. Supported: \(list).")
+    }
+
+    /// Ready-made "not installed" plan for an engine the pair needs.
+    func missing(_ tool: ExternalTool) -> Plan? {
+        guard resolver.path(for: tool) == nil else { return nil }
+        return Plan(engine: tool.displayName, run: nil,
+                    reason: "\(tool.displayName) is not installed. Run: brew install \(tool.brewFormula)")
+    }
+}

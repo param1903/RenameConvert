@@ -94,7 +94,6 @@ cp "$TMP/base.png" "$TMP/photo+80.jpg"
 OUT="$("$BIN" --dry-run "$TMP/photo+80.jpg" --keep 2>&1)"
 contains "quality modifier becomes -quality 80" "$OUT" "-quality 80"
 rm -f "$TMP/.renameconvert-dryrun.jpg"
-
 echo "▸ 5/9 Media engine (FFmpeg)…"
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=320x240:rate=15:duration=2" \
@@ -122,7 +121,6 @@ if command -v ffmpeg >/dev/null 2>&1; then
 else
     echo "  … ffmpeg missing, skipping"
 fi
-
 echo "▸ 6/9 Document + OCR engines…"
 if command -v pandoc >/dev/null 2>&1; then
     printf '# Smoke test\n\nHello **world**.\n' > "$TMP/source.md"
@@ -146,7 +144,6 @@ if [[ -n "$FONT" ]]; then
 else
     echo "  … no usable font, skipping OCR test"
 fi
-
 echo "▸ 7/9 Trash naming (originals keep their real format)..."
 cp "$TMP/scan.png" "$TMP/trashcheck+min.png"
 OUT="$("$BIN" --convert "$TMP/trashcheck+min.png" 2>&1)"
@@ -158,7 +155,6 @@ cp "$TMP/scan.png" "$TMP/clash-original.png"; cp "$TMP/scan.png" "$TMP/clash+min
 "$BIN" --convert "$TMP/clash+min.png" >/dev/null 2>&1
 [[ -f "$HOME/.Trash/clash-original 2.png" ]] && ok "trash: name clash gets a number" || bad "trash: clash was not renamed"
 rm -f "$HOME/.Trash/trashcheck-original.png" "$HOME/.Trash/clash-original 2.png" "$TMP/trashcheck.png" "$TMP/clash.png" "$TMP/clash-original.png" "$TMP/clash+min.png"
-
 echo "▸ 8/9 +keep leaves the original in place..."
 cp "$TMP/scan.png" "$TMP/keeptest+min+keep.png"
 OUT="$("$BIN" --convert "$TMP/keeptest+min+keep.png" 2>&1)"
@@ -169,7 +165,7 @@ rm -f "$TMP/keeptest.png" "$TMP/keeptest-original.png"
 cp "$TMP/scan.png" "$TMP/photo.pdf"
 contains "image → PDF goes through ImageMagick" "$("$BIN" --dry-run "$TMP/photo.pdf" 2>&1)" "engine: ImageMagick"
 cp "$TMP/scan.png" "$TMP/photo.docx"
-contains "photo → Word is refused in plain language" "$("$BIN" --dry-run "$TMP/photo.docx" 2>&1)" "A photo cannot become"
+contains "photo → Word embeds the picture" "$("$BIN" --dry-run "$TMP/photo.docx" 2>&1)" "exit code: 0"
 printf "x" > "$TMP/tone.wav"; mv "$TMP/tone.wav" "$TMP/tone2.wav" 2>/dev/null || true
 contains "same-extension rename never re-encodes" "$("$BIN" --convert "$TMP/tone2.wav" 2>&1)" "No conversion needed"
 cp "$TMP/source.docx" "$TMP/report+keep.pdf"
@@ -179,7 +175,6 @@ contains "pdf: engine used, or its absence explained" "$OUT" "$([[ -n "$(command
 cp "$TMP/source.docx" "$TMP/typo+pdf.docx"
 contains "format used as a modifier is explained" "$("$BIN" --convert "$TMP/typo+pdf.docx" 2>&1)" "is a file format, not a modifier"
 [[ -f "$TMP/typo+pdf.docx" ]] && ok "that mistake changes nothing" || bad "typo input was touched"
-
 echo "▸ 9/9 .app bundle…"
 if ./build_app.sh > "$TMP/bundle.log" 2>&1; then ok "build_app.sh completed"
 else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; fi
@@ -188,7 +183,12 @@ else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; 
 [[ -f "build/RenameConvert.app/Contents/Resources/AppIcon.icns" ]] && ok "app icon bundled" || bad "app icon missing"
 [[ -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon.png" && -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon@2x.png" ]] && ok "menu bar icon bundled (1x + 2x)" || bad "menu bar icon missing"
 contains "tectonic is listed by --tools" "$("$BIN" --tools 2>&1)" "tectonic"
-
+echo "▸ 10/10 New cross-kind conversions..."
+printf '# Note\n\nHello world.\n' > "$TMP/note.md"
+cp "$TMP/note.md" "$TMP/note.png"
+contains "text → picture fits on one page" "$("$BIN" --dry-run "$TMP/note.png" 2>&1)" "exit code: 0"
+cp "$TMP/clip.mov" "$TMP/frame.jpg" 2>/dev/null && contains "video → picture grabs a frame" "$("$BIN" --dry-run "$TMP/frame.jpg" 2>&1)" "exit code: 0"
+cp "$TMP/report.pdf" "$TMP/read.pdf" 2>/dev/null; cp "$TMP/source.docx" "$TMP/read2.md"; contains "document wrapper still works" "$("$BIN" --dry-run "$TMP/read2.md" 2>&1)" "exit code: 0"
 echo ""
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"

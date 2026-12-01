@@ -88,10 +88,7 @@ enum CLI {
             .appendingPathComponent(".renameconvert-dryrun.\(parsed.typedExtension)")
         try? FileManager.default.removeItem(at: output)
 
-        let router = ConversionRouter(
-            resolver: BinaryResolver(), backup: BackupManager(), outputs: OutputGuard()
-        )
-        let plan = router.makePlan(
+        let plan = ConversionPlanner(resolver: BinaryResolver()).makePlan(
             source: url, parsed: parsed, output: output, detected: FileSignature.detect(url)
         )
         print("input: \(url.path)")

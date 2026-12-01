@@ -2,77 +2,19 @@ import Foundation
 
 /// Decides which engine handles a renamed file, runs it, and only then trashes the original.
 final class ConversionRouter: @unchecked Sendable {
-    /// What will happen for one file. `run` is nil when the conversion is impossible.
-    struct Plan {
-        let engine: String
-        let run: (() throws -> EngineRun)?
-        let reason: String?
-    }
-
     /// Every extension this app can write, from all three engines.
     static let allFormats = ImageEngine.supported.union(MediaEngine.supported).union(DocumentEngine.supported)
 
     private let resolver: BinaryResolver
+    private let planner: ConversionPlanner
     private let backup: BackupManager
     private let outputs: OutputGuard
 
     init(resolver: BinaryResolver, backup: BackupManager, outputs: OutputGuard) {
         self.resolver = resolver
+        self.planner = ConversionPlanner(resolver: resolver)
         self.backup = backup
         self.outputs = outputs
-    }
-
-    // MARK: - Planning
-
-    func makePlan(source: URL, parsed: ParsedFilename, output: URL, detected: String?) -> Plan {
-        let target = parsed.targetExtension
-
-        // Pairs no engine can handle are refused in plain language, before any engine runs.
-        if let why = FileSignature.refusal(detected: detected, target: target,
-                                           stem: parsed.stem, hasOCR: parsed.has("ocr")) {
-            return Plan(engine: "None", run: nil, reason: why)
-        }
-
-        // Image targets — plus photo → PDF, which is a one-page PDF from ImageMagick.
-        // Pandoc only understands documents, so an image never reaches it.
-        let isImageJob = ImageEngine.supported.contains(target)
-            || (target == "pdf" && detected.map(ImageEngine.supported.contains) == true)
-        if isImageJob {
-            if let missing = resolver.missingPlan(.magick) { return missing }
-            let magick = resolver.path(for: .magick)!
-            return Plan(engine: ImageEngine.displayName, run: {
-                try ImageEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
-                                        output: output, magick: magick)
-            }, reason: nil)
-        }
-
-        if VisionEngine.handles(parsed) {
-            return Plan(engine: VisionEngine.displayName, run: {
-                try VisionEngine.convert(source: source, target: target,
-                                         modifiers: parsed.modifiers, output: output)
-            }, reason: nil)
-        }
-
-        if MediaEngine.supported.contains(target) {
-            if let missing = resolver.missingPlan(.ffmpeg) { return missing }
-            let ffmpeg = resolver.path(for: .ffmpeg)!
-            return Plan(engine: MediaEngine.displayName, run: {
-                try MediaEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
-                                        output: output, ffmpeg: ffmpeg)
-            }, reason: nil)
-        }
-
-        if DocumentEngine.supported.contains(target) {
-            if let missing = resolver.missingPlan(.pandoc) { return missing }
-            let pandoc = resolver.path(for: .pandoc)!
-            return Plan(engine: DocumentEngine.displayName, run: {
-                try DocumentEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
-                                           output: output, pandoc: pandoc)
-            }, reason: nil)
-        }
-
-        return Plan(engine: "None", run: nil,
-                    reason: "RenameConvert cannot produce .\(target) files yet. Supported: \(Self.allFormats.sorted().joined(separator: ", ")).")
     }
 
     // MARK: - Running
@@ -106,7 +48,7 @@ final class ConversionRouter: @unchecked Sendable {
         let temp = folder.appendingPathComponent(".renameconvert-\(UUID().uuidString).\(parsed.typedExtension)")
         defer { try? FileManager.default.removeItem(at: temp) }
 
-        let plan = makePlan(source: source, parsed: parsed, output: temp, detected: detected)
+        let plan = planner.makePlan(source: source, parsed: parsed, output: temp, detected: detected)
         guard let run = plan.run else {
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: plan.reason ?? "No converter is available for .\(target).")

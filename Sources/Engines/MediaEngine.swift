@@ -109,7 +109,7 @@ struct MediaEngine {
         case "m4a", "aac": args += ["-c:a", "aac", "-b:a", "192k"]
         case "wav": args += ["-c:a", "pcm_s16le"]
         case "flac": args += ["-c:a", "flac"]
-        case "ogg": args += ["-c:a", "libvorbis", "-q:a", "5"]
+        case "ogg": args += ["-c:a", "libopus", "-b:a", "128k", "-f", "ogg"]
         default: break
         }
         args.append(output.path)
@@ -166,5 +166,17 @@ struct MediaEngine {
         for file in files where file.lastPathComponent.hasPrefix(prefix) {
             try? FileManager.default.removeItem(at: file)
         }
+    }
+
+    /// First frame of a video, as a still picture (`clip.mp4` renamed to `clip.jpg`).
+    static func stillFrame(source: URL, target: String, output: URL, ffmpeg: String) throws -> EngineRun {
+        let invocation = CommandInvocation(executable: ffmpeg, arguments: [
+            "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+            "-i", source.path, "-frames:v", "1", "-an", output.path
+        ])
+        var run = EngineRun()
+        run.commands.append(invocation.shellCommand)
+        run.absorb(try CommandRunner.run(invocation))
+        return run
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 
 /// Document conversion through Pandoc.
 ///
@@ -75,7 +76,7 @@ struct DocumentEngine {
 
         let text = String(decoding: head, as: UTF8.self)
         if text.hasPrefix("%PDF") { return nil }
-        if text.hasPrefix("{\\rtf") { return "rtf" }
+        if text.hasPrefix("{\\rtf") || text.hasPrefix("{\\pard") { return "rtf" }
         let lowered = text.lowercased()
         if lowered.contains("<!doctype html") || lowered.contains("<html") { return "html" }
         if text.contains("\\documentclass") || text.contains("\\begin{document}") { return "latex" }
@@ -117,4 +118,28 @@ struct DocumentEngine {
         if text.contains("application/epub+zip") { return "epub" }
         return nil
     }
+
+    /// A photo wrapped in a document: pandoc embeds the picture (docx, odt, rtf, html, epub, tex).
+    /// The image is copied to a temp file with its *real* extension first, because the renamed
+    /// original carries the document extension.
+    static func embedImage(source: URL, target: String, format: String, output: URL, pandoc: String) throws -> EngineRun {
+        var run = EngineRun()
+        let folder = FileManager.default.temporaryDirectory
+        let copy = folder.appendingPathComponent("rc-photo-\(UUID().uuidString).\(format)")
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try FileManager.default.copyItem(at: source, to: copy)
+        let markdown = folder.appendingPathComponent("rc-photo-\(UUID().uuidString).md")
+        defer { try? FileManager.default.removeItem(at: markdown) }
+        let link = "![](<\(copy.path)>)"
+        try link.write(to: markdown, atomically: true, encoding: .utf8)
+        var arguments = ["-f", "markdown"]
+        if let writer = writerFormat(target) { arguments += ["-t", writer] }
+        if ["html", "tex", "rtf", "epub"].contains(target) { arguments.append("--standalone") }
+        arguments += [markdown.path, "-o", output.path]
+        let invocation = CommandInvocation(executable: pandoc, arguments: arguments)
+        run.commands.append(invocation.shellCommand)
+        run.absorb(try CommandRunner.run(invocation))
+        return run
+    }
+
 }

@@ -29,10 +29,12 @@ build_app.sh
 Sources/App/      RenameConvertApp.swift (@main launcher + CLI), AppState.swift,
                   StatusItemController.swift (NSStatusItem + tooltip + AppDelegate + SettingsWindow)
 Sources/Core/     FolderWatcher.swift (+ OutputGuard), FilenameParser.swift (+ FileSignature),
-                  ConversionRouter.swift, ConversionRecord.swift (+ AppInfo, ConversionOutcome,
-                  diagnostic report), BackupManager.swift, FolderCatalog.swift
+                  ConversionPlanner.swift (which engine for which pair), ConversionRouter.swift
+                  (runs it, then trashes the original), ConversionRecord.swift (+ AppInfo,
+                  ConversionOutcome, diagnostic report), BackupManager.swift, FolderCatalog.swift
 Sources/Engines/  BinaryResolver.swift, CommandRunner.swift, ToolInstaller.swift, ImageEngine.swift,
-                  MediaEngine.swift, DocumentEngine.swift, VisionEngine.swift
+                  MediaEngine.swift, DocumentEngine.swift (pandoc), PDFEngine.swift (PDFKit: read a
+                  PDF, or typeset a one-page PDF and render it), VisionEngine.swift
 Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift (tabs), ToolsView.swift, AboutView.swift
 Assets/           AppIcon.icns, MenuBarIcon.png + MenuBarIcon@2x.png (template, bundled),
                   MenuBarIcon.svg, AppGlyph.png, make_icon.swift (regenerates the icon)
@@ -99,6 +101,15 @@ Rules of thumb:
   (scale to that height, width follows). Audio targets always drop the video stream.
 - OCR (M3): an image renamed to `name+ocr.txt` (or `.md`) is read with Apple Vision and the text
   is written out. Requires the `ocr` modifier; without it the app explains how to add it.
+- **Routing is by source bytes, not the target name** (`ConversionPlanner`). `FileSignature`
+  recognises jpg/png/tiff/webp/gif/bmp/pdf/zip/heic/avif/heic-family/mp4/mov/m4v/mkv/webm/avi/
+  wav/mp3/m4a/flac/ogg/aac, plus `text` for anything that decodes as UTF-8 without NULs. That is
+  what lets one `.png` be a photo, a scan, a video frame or a page of text.
+- **Cross-kind pairs that work (2026-12-01):** photo → `.docx/.odt/.rtf/.html/.epub/.tex` (pandoc
+  embeds the picture); text or document → any picture format (pandoc typesets a one-page PDF,
+  `PDFEngine` refuses if the text needs more than one page, then ImageMagick renders it);
+  video → `.jpg/.png` (first frame via ffmpeg); PDF → `.txt/.md/...` (PDFKit text extraction,
+  zero extra tools). `.ogg` is encoded with **libopus** — this ffmpeg has no libvorbis.
 - **A photo renamed to `.pdf` goes through ImageMagick**, not pandoc (`photo.jpg` → `photo.pdf`
   is a one-page PDF; first frame only, `-auto-orient` applied). The router picks the engine from
   the *source* bytes: an image can never reach pandoc. An image renamed to a Word/RTF/HTML name is
