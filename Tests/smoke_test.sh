@@ -1,0 +1,190 @@
+#!/bin/bash
+# Milestone 1 smoke test: builds the app, checks filename parsing, tool resolution
+# and real ImageMagick conversions (via --dry-run, which never touches originals).
+set -uo pipefail
+
+cd "$(dirname "$0")/.."
+
+PASS=0
+FAIL=0
+ok()  { PASS=$((PASS + 1)); echo "  ✅ $1"; }
+bad() { FAIL=$((FAIL + 1)); echo "  ❌ $1"; }
+contains() {
+    local label="$1" haystack="$2" needle="$3"
+    if [[ "$haystack" == *"$needle"* ]]; then
+        ok "$label"
+    else
+        bad "$label — expected text: $needle"
+        printf '%s\n' "$haystack" | sed 's/^/      /'
+    fi
+}
+
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/renameconvert-smoke.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+
+echo "▸ 1/7 Building (release)…"
+if ! swift build -c release > "$TMP/build.log" 2>&1; then
+    cat "$TMP/build.log"
+    echo "❌ Build failed"
+    exit 1
+fi
+BIN="$(swift build -c release --show-bin-path)/RenameConvert"
+[[ -x "$BIN" ]] || { echo "❌ Binary not found at $BIN"; exit 1; }
+ok "release binary built"
+
+echo "▸ 2/7 Filename parser…"
+OUT="$("$BIN" --parse "clip+mute+5mb.mp4")"
+contains "modifiers before extension" "$OUT" "stem: clip"
+contains "modifier list" "$OUT" "modifiers: mute, 5mb"
+contains "cleaned output name" "$OUT" "output name: clip.mp4"
+
+OUT="$("$BIN" --parse "my.photo+min.jpg")"
+contains "dots kept in stem" "$OUT" "stem: my.photo"
+contains "output name without modifier" "$OUT" "output name: my.photo.jpg"
+
+OUT="$("$BIN" --parse "photo.heic")"
+contains "plain rename keeps name" "$OUT" "output name: photo.heic"
+
+OUT="$("$BIN" --parse "scan+ocr.txt")"
+contains "OCR modifier parsed" "$OUT" "modifiers: ocr"
+
+OUT="$("$BIN" --parse ".DS_Store" 2>&1)"
+contains "hidden files rejected" "$OUT" "is not a convertible filename"
+
+echo "▸ 3/7 Tool resolution (no shell PATH)…"
+OUT="$("$BIN" --tools)"
+contains "ImageMagick resolved" "$OUT" "magick=/opt/homebrew/bin/magick"
+contains "FFmpeg resolved" "$OUT" "ffmpeg=/opt/homebrew/bin/ffmpeg"
+
+echo "▸ 4/7 ImageMagick dry runs…"
+if ! magick -size 320x240 gradient:red-blue "$TMP/base.png" 2>"$TMP/magick.log"; then
+    cat "$TMP/magick.log"
+    echo "❌ Could not create the test image"
+    exit 1
+fi
+magick "$TMP/base.png" "$TMP/real.heic"
+
+probe() {
+    local label="$1" file="$2" expected="$3"
+    local output probe_file actual
+    output="$("$BIN" --dry-run "$file" --keep 2>&1)"
+    if ! grep -q "exit code: 0" <<< "$output"; then
+        bad "$label — conversion command failed"
+        printf '%s\n' "$output" | sed 's/^/      /'
+        return
+    fi
+    probe_file="$(sed -n 's/^probe file: //p' <<< "$output")"
+    actual="$(magick identify -format "%m" "$probe_file" 2>/dev/null)"
+    if [[ "$actual" == "$expected" ]]; then
+        ok "$label — produced $actual"
+    else
+        bad "$label — expected $expected, got ${actual:-nothing}"
+        printf '%s\n' "$output" | sed 's/^/      /'
+    fi
+    rm -f "$probe_file"
+}
+
+cp "$TMP/base.png" "$TMP/photo.jpg"
+probe "PNG data → .jpg" "$TMP/photo.jpg" "JPEG"
+
+cp "$TMP/base.png" "$TMP/photo.webp"
+probe "PNG → .webp" "$TMP/photo.webp" "WEBP"
+
+cp "$TMP/base.png" "$TMP/photo.tiff"
+probe "PNG → .tiff" "$TMP/photo.tiff" "TIFF"
+
+cp "$TMP/real.heic" "$TMP/scan.jpg"
+probe "HEIC data → .jpg" "$TMP/scan.jpg" "JPEG"
+
+cp "$TMP/base.png" "$TMP/photo+min.jpg"
+probe "modifier +min accepted" "$TMP/photo+min.jpg" "JPEG"
+
+cp "$TMP/base.png" "$TMP/photo+80.jpg"
+OUT="$("$BIN" --dry-run "$TMP/photo+80.jpg" --keep 2>&1)"
+contains "quality modifier becomes -quality 80" "$OUT" "-quality 80"
+rm -f "$TMP/.renameconvert-dryrun.jpg"
+
+echo "▸ 5/7 Media engine (FFmpeg)…"
+if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -hide_banner -loglevel error -y \
+        -f lavfi -i "testsrc=size=320x240:rate=15:duration=2" \
+        -f lavfi -i "sine=frequency=440:duration=2" \
+        -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest "$TMP/clip.mov"
+
+    cp "$TMP/clip.mov" "$TMP/clip+mute+5mb.mp4"
+    OUT="$("$BIN" --dry-run "$TMP/clip+mute+5mb.mp4" --keep 2>&1)"
+    contains "video: +mute+5mb conversion ran" "$OUT" "exit code: 0"
+    PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+    SIZE="$(stat -f%z "$PROBE" 2>/dev/null || echo 0)"
+    if (( SIZE > 0 && SIZE < 5000000 )); then ok "video: output under 5 MB ($SIZE bytes)"; else bad "video: output size $SIZE"; fi
+    if [[ -z "$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$PROBE" 2>/dev/null)" ]]; then
+        ok "video: audio track stripped"
+    else
+        bad "video: audio track still present"
+    fi
+
+    cp "$TMP/clip.mov" "$TMP/clip+200kb.mp4"
+    OUT="$("$BIN" --dry-run "$TMP/clip+200kb.mp4" --keep 2>&1)"
+    contains "video: size-capped conversion ran" "$OUT" "exit code: 0"
+    PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+    SIZE="$(stat -f%z "$PROBE" 2>/dev/null || echo 0)"
+    if (( SIZE > 0 && SIZE < 200000 )); then ok "video: 200 kB cap respected ($SIZE bytes)"; else bad "video: $SIZE bytes exceeds the 200 kB cap"; fi
+    rm -f "$TMP/clip.mov" "$TMP"/.renameconvert-dryrun.*
+else
+    echo "  … ffmpeg missing, skipping"
+fi
+
+echo "▸ 6/7 Document + OCR engines…"
+if command -v pandoc >/dev/null 2>&1; then
+    printf '# Smoke test\n\nHello **world**.\n' > "$TMP/source.md"
+    pandoc "$TMP/source.md" -o "$TMP/source.docx"
+    cp "$TMP/source.docx" "$TMP/note.md"
+    OUT="$("$BIN" --dry-run "$TMP/note.md" --keep 2>&1)"
+    contains "document: docx data → .md" "$OUT" "engine: Pandoc"
+    PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+    if grep -q "Hello" "$PROBE" 2>/dev/null; then ok "document: text preserved"; else bad "document: text missing"; fi
+    rm -f "$PROBE"
+else
+    echo "  … pandoc missing, skipping"
+fi
+
+FONT="$(ls /System/Library/Fonts/Supplemental/Arial.ttf 2>/dev/null || true)"
+if [[ -n "$FONT" ]]; then
+    magick -size 900x300 xc:white -font "$FONT" -pointsize 64 -fill black -gravity center \
+        -annotate +0+0 'INVOICE 12345' "$TMP/scan.png"
+    cp "$TMP/scan.png" "$TMP/scan+ocr.txt"
+    OUT="$("$BIN" --dry-run "$TMP/scan+ocr.txt" --keep 2>&1)"
+    contains "OCR: Vision engine ran" "$OUT" "engine: Apple Vision"
+    PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+    if grep -q "INVOICE" "$PROBE" 2>/dev/null; then ok "OCR: text extracted"; else bad "OCR: expected text not found"; fi
+    rm -f "$PROBE"
+else
+    echo "  … no usable font, skipping OCR test"
+fi
+
+echo "▸ 7/7 .app bundle…"
+if ./build_app.sh > "$TMP/bundle.log" 2>&1; then
+    ok "build_app.sh completed"
+else
+    bad "build_app.sh failed"
+    tail -20 "$TMP/bundle.log" | sed 's/^/      /'
+fi
+if [[ -x "build/RenameConvert.app/Contents/MacOS/RenameConvert" ]]; then
+    ok "app bundle contains the executable"
+else
+    bad "app bundle executable missing"
+fi
+if [[ "$(plutil -extract LSUIElement raw build/RenameConvert.app/Contents/Info.plist 2>/dev/null)" == "true" ]]; then
+    ok "LSUIElement is true (menu bar only)"
+else
+    bad "LSUIElement missing from Info.plist"
+fi
+
+echo ""
+echo "──────────────────────────────"
+echo "Passed: $PASS   Failed: $FAIL"
+if [[ $FAIL -gt 0 ]]; then
+    echo "❌ Smoke test failed"
+    exit 1
+fi
+echo "✅ All smoke tests passed"

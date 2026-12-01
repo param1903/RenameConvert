@@ -1,0 +1,11 @@
+# Build output (rebuild with ./build_app.sh)
+.build/
+build/
+
+# macOS
+.DS_Store
+
+# Never commit anything that looks like a credential
+.env
+*.pem
+*.key

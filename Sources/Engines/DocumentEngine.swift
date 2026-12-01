@@ -1,0 +1,77 @@
+import Foundation
+
+/// Document conversion through Pandoc.
+///
+/// The renamed file carries the *destination* extension, so the real source format is read
+/// from the bytes and passed to pandoc explicitly with `-f` (never guessed from the name).
+struct DocumentEngine {
+    static let displayName = "Pandoc"
+    static let supported: Set<String> = [
+        "md", "markdown", "docx", "odt", "rtf", "html", "epub", "tex", "txt"
+    ]
+
+    static func convert(source: URL, target: String, modifiers: [String], output: URL, pandoc: String) throws -> EngineRun {
+        var arguments: [String] = []
+        if let reader = readerFormat(source) { arguments += ["-f", reader] }
+        if let writer = writerFormat(target) { arguments += ["-t", writer] }
+        if ["html", "tex", "rtf", "epub"].contains(target) { arguments.append("--standalone") }
+        arguments += [source.path, "-o", output.path]
+
+        let invocation = CommandInvocation(executable: pandoc, arguments: arguments)
+        var run = EngineRun()
+        run.commands.append(invocation.shellCommand)
+        run.absorb(try CommandRunner.run(invocation))
+        return run
+    }
+
+    static func writerFormat(_ target: String) -> String? {
+        switch target {
+        case "md", "markdown": return "markdown"
+        case "docx": return "docx"
+        case "odt": return "odt"
+        case "rtf": return "rtf"
+        case "html": return "html5"
+        case "epub": return "epub3"
+        case "tex": return "latex"
+        case "txt": return "plain"
+        default: return nil
+        }
+    }
+
+    /// Best-effort content sniffing for formats pandoc cannot identify from the new name.
+    static func readerFormat(_ url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        let head = (try? handle.read(upToCount: 8192)) ?? Data()
+        guard !head.isEmpty else { return nil }
+
+        if head.starts(with: [0x50, 0x4B]) { return zipFormat(url) }
+
+        let text = String(decoding: head, as: UTF8.self)
+        if text.hasPrefix("%PDF") { return nil }
+        if text.hasPrefix("{\\rtf") { return "rtf" }
+        let lowered = text.lowercased()
+        if lowered.contains("<!doctype html") || lowered.contains("<html") { return "html" }
+        if text.contains("\\documentclass") || text.contains("\\begin{document}") { return "latex" }
+        return "markdown"
+    }
+
+    private static func zipFormat(_ url: URL) -> String? {
+        let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard fileSize > 0, let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+
+        let sample: Data
+        if fileSize <= 4_000_000 {
+            sample = (try? handle.read(upToCount: fileSize)) ?? Data()
+        } else {
+            try? handle.seek(toOffset: UInt64(fileSize - 262_144))
+            sample = (try? handle.read(upToCount: 262_144)) ?? Data()
+        }
+        let text = String(decoding: sample, as: UTF8.self)
+        if text.contains("word/document.xml") { return "docx" }
+        if text.contains("application/vnd.oasis.opendocument.text") { return "odt" }
+        if text.contains("application/epub+zip") { return "epub" }
+        return nil
+    }
+}
