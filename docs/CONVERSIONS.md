@@ -122,7 +122,6 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pai
 | sound → picture | a sound file has no picture in it |
 | video / sound → document | same: no text to give |
 | picture / document → video | making video from stills is a different app |
-| scanned PDF → text | **now supported** — pages are rendered and read with Apple Vision |
 | photo → `.md` / `.txt` without `+ocr` | the app tells you to add `+ocr` — that is the text route |
 
 ## Totals

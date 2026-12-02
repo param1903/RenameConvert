@@ -192,7 +192,7 @@ Converting should never cost you a file.
 
 Click the menu bar icon for the last few conversions, a pause switch, undo, the
 error log, and **Convert a File...** for a file whose name already looks right.
-Click any history row to show the result in Finder; a failed row offers **Retry**.
+Click any history row to show the result in Finder; a failed row offers **Retry**, and **Clear All** empties the list (Undo Last keeps working).
 
 **Settings** has three tabs:
 

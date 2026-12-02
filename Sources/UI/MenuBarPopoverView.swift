@@ -109,6 +109,10 @@ struct MenuBarPopoverView: View {
                 if !state.records.isEmpty {
                     Text("\(state.records.count) of \(AppState.maxRecords)")
                         .font(.caption2).foregroundStyle(.tertiary)
+                    Button("Clear All") { state.clearRecords() }
+                        .buttonStyle(.link)
+                        .font(.caption2)
+                        .help("Clear this list. Undo Last still works.")
                 }
             }
 

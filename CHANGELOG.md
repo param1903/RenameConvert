@@ -4,6 +4,14 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] — 2026-12-02
+
+### Added
+
+- **Clear All** beside "Last conversions", so the history list can be emptied without quitting
+  the app. "Undo Last" keeps working — it is a separate safety net, not part of the list.
+- Updated popover screenshot for the README (0.3 era: Convert a File..., Clear All, new rows).
+
 ## [0.3.0] — 2026-12-02
 
 Batch 2 formats, plus the documentation to go with them.
