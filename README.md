@@ -258,8 +258,7 @@ cannot be identified is refused rather than reported as "already matching", and 
 ## Troubleshooting
 
 **The icon is missing.** The menu bar may simply be full; macOS moves extra
-items into the `«` overflow area. Quit a menu bar app or two, or check
-[Stats](https://github.com/exelban/stats)-style tools that occupy the same bar.
+items into the `«` overflow area. Quit a menu bar app or two to free some space.
 
 **"ImageMagick is not installed".** Open **Settings → Tools** and press
 **Download**, or run the `brew install` line from the table above.

@@ -288,38 +288,19 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   `AppInfo.version` (from `CFBundleShortVersionString`); the old "Milestones 1–3" label was
   removed 2026-12-01 at the user's request (it looked stale beside the version number).
 
-## Roadmap — scheduled for 2026-12-02
+## Roadmap
 
-Ten items, agreed with the user on 2026-12-01 and **completed on 2026-12-02** (plus PSD as
-item 11). Kept here as a record of what was done and in what order. Each ended with
-`./build_app.sh --install`, a green smoke test and a README line.
+**Nothing scheduled.** Everything agreed for 2026-12-02 shipped across v0.2.0–v0.3.5; the
+history is in `CHANGELOG.md` and in the progress log below. Out-of-scope items are listed above.
 
-1. "Convert a File…" picker in the popover (fixes files already mislabelled) — reuse the router.
-2. Click a history row → Reveal in Finder.
-3. Scanned PDF → text: render pages, OCR with Vision, the only missing pair.
-4. "Check my folders": list files whose bytes disagree with the extension, convert on demand.
-5. Picture resize modifiers: `+1200px` (longest side) and `+50%`.
-6. Retry button on a failed conversion.
-7. SVG to PNG / JPG / PDF: `brew install librsvg` is **approved** by the user (2026-12-01);
-   without it ImageMagick falls back to a weak internal renderer. Detect `<svg` before text.
-8. MP4 and GIF both ways: FFmpeg with a palette pass for GIF output, not plain `-f gif`.
-9. ICO and PNG both ways: ImageMagick verified both directions; write a single 256 px icon.
-10. AIFF to MP3 / M4A / WAV (and back): FFmpeg AIFF muxer verified; canonicalise `aif`.
-
-Items 7-10 are "Batch 1", each verified on this Mac on 2026-12-01. Batch 2 (DOC,
-WMV/FLV/TS, OPUS, RST/Org/IPYNB and the ones marked unverified) stays **deferred until
-1-10 are done**.
-
-**PSD (item 11) — done 2026-12-02.** Real Photoshop files read fine with ImageMagick.
-The recipe is `magick psd:<file> -flatten <out>`: a multi-layer PSD is multi-frame, so
-`[0]` fails and plain output writes one file per layer. Detection is `8BPS`; PSD is in
-`ImageEngine.readable` (never a target — the app does not write PSD).
-
-Full specs, acceptance tests and file hints: `~/Documents/opencode/RenameConvert-roadmap.md`.
-Do not start these unattended; the user will ask. Keep the standing rules: no new dependencies
-(except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
+New work starts only when the user asks for it or reports a bug. Every fix follows the global
+smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-02 — docs** — removed the finished 2026-12-02 roadmap (all 11 items shipped in
+  0.2.0–0.3.5) and the third-party menu bar app named in the README troubleshooting.
+  **Next:** nothing planned; wait for a user-reported bug.
 
 - **2026-12-02 — v0.3.5** — video heights scale down only; upscaling is refused with a message
   that points at the new `+force` override (for devices that require a bigger frame). Images
