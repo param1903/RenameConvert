@@ -320,6 +320,10 @@ if command -v ffmpeg >/dev/null 2>&1; then
     cp "$TMP/clip.ts" "$TMP/fromts.mp4"
     "$BIN" --convert "$TMP/fromts.mp4" >/dev/null 2>&1
     contains "TS becomes MP4" "$(file -b "$TMP/fromts.mp4")" "MP4"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=160x120:rate=10:duration=1" -c:v wmv2 -f asf "$TMP/clip.wmv" 2>/dev/null
+    cp "$TMP/clip.wmv" "$TMP/fromwmv.mp4"
+    "$BIN" --convert "$TMP/fromwmv.mp4" >/dev/null 2>&1
+    contains "WMV becomes MP4" "$(file -b "$TMP/fromwmv.mp4")" "MP4"
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=1" -c:a libopus "$TMP/take.opus" 2>/dev/null
     cp "$TMP/take.opus" "$TMP/fromopus.mp3"
     "$BIN" --convert "$TMP/fromopus.mp3" >/dev/null 2>&1

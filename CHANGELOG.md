@@ -8,13 +8,14 @@ All notable changes to RenameConvert. The format follows
 
 ### Added
 
-- **The smoke suite grew from 93 to 134 checks** and now covers:
+- **The smoke suite grew from 93 to 135 checks** and now covers:
   - **edge cases** — spaces, emoji, Hindi and Gujarati filenames, 0-byte files, truncated
     files, read-only folders, missing paths, and a 50-file batch;
   - **a format matrix** — every writable picture, audio, video and document target is
     converted and checked for the right container or codec;
   - **packaging and timing** — bundle version vs `build_app.sh`, bundle id, `NSPrincipalClass`,
-    `codesign --verify`, the bundled binary runs, and an image conversion under 3 s.
+    `codesign --verify`, the bundled binary runs, and an image conversion under 3 s;
+  - **WMV** — FFmpeg's `asf` muxer builds a real sample, so WMV → MP4 is now exercised too.
 
 ### Fixed
 

@@ -183,8 +183,9 @@ Rules of thumb:
 
 - **Source-only formats** live in `MediaEngine.readableVideo` (wmv, flv, ts) and
   `MediaEngine.readable`; `videoTargets` stays the writable list. The planner's `isVideo` checks
-  both sets. WMV has no local sample to test with (this FFmpeg has no wmv muxer), so it is
-  decode-supported but not in the smoke suite.
+  both sets. **WMV is testable locally**: FFmpeg's muxer is named `asf` (not `wmv`), and this
+  build has `wmv2`/`wmav2` encoders, so `ffmpeg -c:v wmv2 -f asf out.wmv` builds the sample.
+  Smoke section 15 covers the round trip; the original lands in the Trash as `-original.wmv`.
 - **Opus**: `OpusHead` at offset 28 inside an Ogg page — the OggS check must return
   `?"opus":"ogg"`, otherwise every `.opus` is reported as OGG and its Trash copy is misnamed.
 - **Legacy `.doc`** is the OLE magic `D0 CF 11 E0`; `LegacyDocEngine` converts to RTF with
@@ -289,7 +290,8 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
 
 ## Progress log (newest first)
 
-- **2026-12-02 — v0.3.2** — smoke suite 93 → 134 checks: edge cases, a full format matrix,
+- **2026-12-02 — v0.3.2** — smoke suite 93 → 135 checks (WMV added once the `asf` muxer was
+  found): edge cases, a full format matrix,
   packaging and timing; the suite now leaves zero Trash entries and the numbering is fixed.
   Two real bugs fell out of the matrix: text→HTML/RTF was silently skipped, and `.ogg` output
   was rejected although Ogg Opus is correct. **Next:** Batch 2 leftovers (RAW needs darktable,
