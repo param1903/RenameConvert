@@ -1,7 +1,7 @@
 import Foundation
 
 enum ExternalTool: String, CaseIterable, Identifiable {
-    case magick, ffmpeg, pandoc, tectonic
+    case magick, ffmpeg, pandoc, tectonic, rsvg
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .ffmpeg: return "FFmpeg"
         case .pandoc: return "Pandoc"
         case .tectonic: return "Tectonic"
+        case .rsvg: return "librsvg"
         }
     }
 
@@ -20,8 +21,12 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .ffmpeg: return "ffmpeg"
         case .pandoc: return "pandoc"
         case .tectonic: return "tectonic"
+        case .rsvg: return "librsvg"
         }
     }
+
+    /// The executable on disk. librsvg ships `rsvg-convert`, not `librsvg`.
+    var binaryName: String { self == .rsvg ? "rsvg-convert" : rawValue }
 
     var versionArguments: [String] { self == .magick || self == .ffmpeg ? ["-version"] : ["--version"] }
 
@@ -32,11 +37,12 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .ffmpeg: return "Turns video and audio into MP4, MOV, MP3 or M4A"
         case .pandoc: return "Turns Word, Markdown, RTF, HTML and EPUB files into each other"
         case .tectonic: return "PDF for Markdown, plain text, and documents with pictures or footnotes"
+        case .rsvg: return "Draws SVG logos and icons into PNG, JPEG or PDF"
         }
     }
 
     /// Tectonic is optional: without it everything works except PDF.
-    var isRequired: Bool { self != .tectonic }
+    var isRequired: Bool { self == .magick || self == .ffmpeg || self == .pandoc }
 }
 
 struct ToolInfo: Identifiable {
@@ -104,14 +110,6 @@ struct EngineRun {
 final class BinaryResolver: @unchecked Sendable {
     static let searchPaths = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
 
-    /// `rsvg-convert` (librsvg) renders SVG properly; ImageMagick's built-in SVG coder
-    /// drops text. Only ever used as the SVG renderer.
-    static func rsvgPath() -> String? {
-        searchPaths
-            .map { ($0 as NSString).appendingPathComponent("rsvg-convert") }
-            .first { FileManager.default.isExecutableFile(atPath: $0) }
-    }
-
     private var cache: [ExternalTool: ToolInfo] = [:]
     private let lock = NSLock()
 
@@ -142,7 +140,7 @@ final class BinaryResolver: @unchecked Sendable {
 
     private func resolve(_ tool: ExternalTool) -> ToolInfo {
         for directory in BinaryResolver.searchPaths {
-            let candidate = "\(directory)/\(tool.rawValue)"
+            let candidate = "\(directory)/\(tool.binaryName)"
             if FileManager.default.isExecutableFile(atPath: candidate) {
                 return ToolInfo(tool: tool, path: candidate, version: readVersion(tool, path: candidate))
             }

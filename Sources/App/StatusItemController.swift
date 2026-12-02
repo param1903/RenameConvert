@@ -13,6 +13,7 @@ final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private var observer: AnyCancellable?
+    private var showObserver: NSObjectProtocol?
 
     func start() {
         guard let button = statusItem.button else { return }
@@ -31,6 +32,11 @@ final class StatusItemController: NSObject {
 
         observer = state.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.updateTooltip() }
+        }
+        showObserver = NotificationCenter.default.addObserver(
+            forName: .renameConvertShowPopover, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.showPopover() }
         }
         updateTooltip()
     }
@@ -52,11 +58,17 @@ final class StatusItemController: NSObject {
     }
 
     @objc private func togglePopover() {
-        guard let button = statusItem.button else { return }
         if popover.isShown {
             popover.performClose(nil)
             return
         }
+        showPopover()
+    }
+
+    /// Brings the result into view. Used by the icon and after a hand-picked conversion,
+    /// so a file converted in another folder never looks like nothing happened.
+    func showPopover() {
+        guard let button = statusItem.button, !popover.isShown else { return }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }

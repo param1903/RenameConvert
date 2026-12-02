@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="RenameConvert"
-VERSION="0.2.0"
+VERSION="0.2.1"
 BUNDLE_ID="com.param.renameconvert"
 MIN_MACOS="14.0"
 APP_BUNDLE="build/${APP_NAME}.app"

@@ -4,6 +4,21 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] — 2026-12-02
+
+### Added
+
+- **librsvg is now listed in Settings → Tools**, with its path, version and a Download button,
+  so the SVG renderer is checked like the other tools instead of being invisible.
+- `--picked <file>` QA helper: runs the same code path as the Convert a File... button.
+
+### Fixed
+
+- **A file converted by hand could look like nothing happened.** Converting in place keeps the
+  filename, so the history row was easy to miss and Finder often shows a stale size. The popover
+  now opens automatically when a hand-picked file finishes, and the row reads
+  "name.pdf (converted)" instead of repeating the same name.
+
 ## [0.2.0] — 2026-12-02
 
 The scheduled day: six improvements and five new formats.

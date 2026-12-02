@@ -40,9 +40,11 @@ struct ConversionRow: View {
     }
 
     private var title: String {
-        record.sourceName == record.destinationName
-            ? record.sourceName
-            : "\(record.sourceName) → \(record.destinationName)"
+        if record.sourceName != record.destinationName {
+            return "\(record.sourceName) → \(record.destinationName)"
+        }
+        // Converting in place keeps the name; say so, or the row looks like nothing happened.
+        return record.isSuccess ? "\(record.sourceName) (converted)" : record.sourceName
     }
 
     private var tooltip: String {

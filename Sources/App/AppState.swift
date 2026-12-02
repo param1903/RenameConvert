@@ -103,7 +103,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    func enqueue(_ url: URL, manual: Bool = false) {
+    func enqueue(_ url: URL, manual: Bool = false, reveal: Bool = false) {
         guard manual || !isPaused else { return }
         let router = self.router
         let keep = keepOriginals
@@ -122,13 +122,16 @@ final class AppState: ObservableObject {
                         message: "Nothing to do — this file already matches its name. Rename it to another format first, for example photo.heic → photo.jpg."
                     ))
                 }
+                if reveal {
+                    NotificationCenter.default.post(name: .renameConvertShowPopover, object: nil)
+                }
             }
         }
     }
 
     /// A file the user picked explicitly. Runs exactly like a watcher event, but it works
     /// while watching is paused and does not need the folder to be ticked.
-    func convertPicked(_ url: URL) { enqueue(url, manual: true) }
+    func convertPicked(_ url: URL, reveal: Bool = true) { enqueue(url, manual: true, reveal: reveal) }
 
     // MARK: - Progress
 

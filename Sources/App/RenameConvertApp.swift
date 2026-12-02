@@ -22,6 +22,7 @@ enum RenameConvertLauncher {
 /// Terminal helpers used by QA and by Tests/smoke_test.sh.
 /// Returning nil means "no CLI flag given — start the menu bar app".
 enum CLI {
+    @MainActor
     static func handle(_ arguments: [String]) -> Int32? {
         guard let command = arguments.first else { return nil }
         let rest = Array(arguments.dropFirst())
@@ -40,6 +41,8 @@ enum CLI {
             return convert(rest.first)
         case "--audit":
             return AuditCommand.run(rest.first)
+        case "--picked":
+            return PickedCommand.run(rest.first)
         case "--login":
             return login(rest.first)
         case "--render-pdf":

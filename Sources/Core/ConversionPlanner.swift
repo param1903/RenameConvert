@@ -43,7 +43,7 @@ struct ConversionPlanner {
         // Drawings go through librsvg, because ImageMagick's own SVG coder drops text.
         if detected == "svg", ImageEngine.supported.contains(target) || target == "pdf" {
             guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
-            guard let rsvg = BinaryResolver.rsvgPath() else {
+            guard let rsvg = resolver.path(for: .rsvg) else {
                 return Plan(engine: "None", run: nil,
                             reason: "Reading SVG needs librsvg: brew install librsvg")
             }

@@ -73,7 +73,7 @@ watched.
 
 ### Engines
 
-RenameConvert is the brain; the actual work is done by four well-known tools.
+RenameConvert is the brain; the actual work is done by five well-known tools.
 **Settings → Tools** shows which are present and can install any missing one
 with a single click (Homebrew required).
 
@@ -83,6 +83,7 @@ with a single click (Homebrew required).
 | FFmpeg | video, audio | `brew install ffmpeg` |
 | Pandoc | documents | `brew install pandoc` |
 | Tectonic | PDF output | `brew install tectonic` |
+| librsvg | SVG drawings (logos, icons) | `brew install librsvg` |
 
 OCR uses Apple's built-in Vision framework, so reading text out of a picture
 needs no download at all. Converted output is never produced by a web service;

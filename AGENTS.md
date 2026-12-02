@@ -215,7 +215,7 @@ Rules of thumb:
   and the popover shows a spinner plus a live elapsed timer (`workingFile` / `workingStartedAt`)
   for every conversion. Conversions run one at a time on a serial queue, so a long OCR or video
   also delays the next file — that is expected.
-- Settings → Tools lists the four external tools **and** a "Built into macOS" section
+- Settings → Tools lists the five external tools (magick, ffmpeg, pandoc, tectonic, librsvg) **and** a "Built into macOS" section
   (PDFKit, macOS text engine, Apple Vision). Keep that separation: built-ins have no path,
   version or Download button, and Tectonic is described by its real remaining job
   (Markdown/plain text/picture-heavy PDF), not as "the PDF tool".
@@ -258,6 +258,12 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
 (except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
 
 ## Progress log (newest first)
+
+- **2026-12-02 — v0.2.1** released. Feedback fix: a hand-picked conversion now opens the popover
+  and the row says "name (converted)" when the name does not change — converting in place used to
+  look like nothing had happened. librsvg is now a real Tools-tab row (path, version, Download) and
+  `--picked <file>` exercises the button's code path from the terminal. Both paths (watcher and
+  picker) were reproduced successfully inside a Desktop subfolder.
 
 - **2026-12-02 — v0.2.0** released. All ten scheduled items plus PSD: Convert a File..., Reveal in
   Finder, Retry, Check My Folders (`--audit`), scanned-PDF OCR, `+1200px`/`+50%`, SVG (librsvg

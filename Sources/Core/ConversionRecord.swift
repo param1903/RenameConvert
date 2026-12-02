@@ -16,6 +16,11 @@ enum AppInfo {
     }
 }
 
+extension Notification.Name {
+    /// Posted after a hand-picked file finishes, so the menu bar popover can show the result.
+    static let renameConvertShowPopover = Notification.Name("RenameConvertShowPopover")
+}
+
 enum ConversionStatus: String {
     case success
     case failed
