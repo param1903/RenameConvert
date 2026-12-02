@@ -194,6 +194,17 @@ Rules of thumb:
   rule. RST/Org are only *targets*: after a rename they are indistinguishable from Markdown.
 - `SettingsView` now has four tabs: Folders, Formats, Tools, About (`FormatsView.swift`).
 
+## Out of scope — user decision 2026-12-02
+Do not propose or build these again unless the user explicitly reopens them:
+
+- real-world WMV9/VC-1 samples, DRM-protected files, and WMV as an output format;
+- camera RAW (DNG/CR2/NEF/ARW) — needs darktable;
+- Apple Pages/Keynote/Numbers — needs fragile AppleScript automation;
+- spreadsheets, archives, fonts, 3D models, email and config formats.
+
+The 135-check suite is considered complete. The next work is a **user-reported bug**, not more
+coverage. If one appears: reproduce it, add the failing check, fix, re-run.
+
 ## Testing notes (2026-12-02)
 
 - **`FileSignature.alreadyMatches` now takes the source URL.** Plain text covers several real
@@ -294,8 +305,8 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
   found): edge cases, a full format matrix,
   packaging and timing; the suite now leaves zero Trash entries and the numbering is fixed.
   Two real bugs fell out of the matrix: text→HTML/RTF was silently skipped, and `.ogg` output
-  was rejected although Ogg Opus is correct. **Next:** Batch 2 leftovers (RAW needs darktable,
-  Pages/Keynote needs automation) only if the user asks.
+  was rejected although Ogg Opus is correct. **Next:** nothing planned. Suite is complete at
+  135 checks; wait for a user-reported bug, reproduce it, add the check, fix, re-run.
 
 - **2026-12-02 — v0.3.0** released. Batch 2: WMV/FLV/TS as video sources, OPUS both ways, legacy
   `.doc` via textutil, RST/Org/ipynb document targets and ipynb as a source, plus a Settings →
