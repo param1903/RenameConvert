@@ -311,6 +311,11 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
 
 ## Progress log (newest first)
 
+- **2026-12-02 — v0.3.4** — modifier table harmonised: `+480p` (144–2160) and `+128kbps`
+  (8–320) share the `+80` (1–100) shape, with one line saying they are examples. README,
+  CONVERSIONS and the in-app Formats tab match. Docs/UI text only. **Next:** nothing planned;
+  wait for a user-reported bug.
+
 - **2026-12-02 — v0.3.3** — Office files are refused in plain language (Excel workbook /
   PowerPoint deck) instead of Pandoc errors or silent mislabels; the ZIP family now compares the
   real container, so EPUB renamed `.docx` converts. Video heights documented 144p–2160p and

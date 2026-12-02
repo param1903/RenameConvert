@@ -4,6 +4,15 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4] — 2026-12-02
+
+### Changed
+
+- **The modifier table now uses one shape for values with a range:** `+480p` (144–2160) and
+  `+128kbps` (8–320), matching the existing `+80` (1–100). A single line under the table says
+  those are examples, so the Effect column no longer carries prose. Same wording in the README,
+  `docs/CONVERSIONS.md` and the in-app Formats tab.
+
 ## [0.3.3] — 2026-12-02
 
 ### Fixed

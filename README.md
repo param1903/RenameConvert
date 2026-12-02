@@ -160,9 +160,11 @@ Add them after a `+` in the filename, before the extension. The converted file g
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
-| `+360p`, `+480p`, `+720p`, `+1080p` (any 144p–2160p) | scale to that height | video |
-| `+128kbps` | lossy audio bitrate, 8–320 (e.g. `song+96kbps.mp3`) | MP3, M4A, AAC, OGG, OPUS |
+| `+480p` (144–2160) | scale the video to that height | video |
+| `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
 | `+keep` | leave the original in place (clean name when the format changes) | everything |
+
+`+480p` and `+128kbps` are examples — any value in the listed range works.
 
 Audio upscaling is refused instead of faked: renaming a 128 kbps file to `+256kbps` explains that
 re-encoding cannot add quality, and changes nothing.
