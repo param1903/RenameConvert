@@ -159,6 +159,20 @@ Rules of thumb:
   warns about the first run. `ConversionRouter.realFormat` (from `DocumentEngine.contentExtension`)
   drives both the Trash name and the `DOCX → PDF` label.
 
+## Engine gotchas (learned 2026-12-02)
+
+- **ImageMagick trusts the extension first.** For coders whose magic is ambiguous it refuses a
+  renamed file: `favicon.ico` named `.png` failed with "improper image header". `ImageEngine.
+  inputArgument` prefixes `ico:`, `svg:` or `psd:` when `detected` says so — keep that when adding
+  formats.
+- **SVG is drawn by `rsvg-convert`** (librsvg, approved by the user), never by ImageMagick's own
+  SVG coder, which silently drops `<text>`. `BinaryResolver.rsvgPath()` finds it.
+- **`[0]` is wrong for multi-frame sources that must keep every page.** `ImageEngine.
+  inputArgument(firstFrame: false)` is used by `PDFEngine.pagesToPDF`; otherwise multi-page
+  TIFF → PDF loses pages (this regression was caught by smoke check 11).
+- **GIF output needs a palette pass** (`palettegen`/`paletteuse`); plain `-f gif` mutes colours.
+  A video renamed `.gif` must animate, not take a still frame.
+
 ## Folders (multi-folder watching)
 
 - `FolderCatalog` lists Desktop, Documents, Downloads, Movies, Music, Pictures and stores the
@@ -205,15 +219,18 @@ Rules of thumb:
   (PDFKit, macOS text engine, Apple Vision). Keep that separation: built-ins have no path,
   version or Download button, and Tectonic is described by its real remaining job
   (Markdown/plain text/picture-heavy PDF), not as "the PDF tool".
+- **0.2.0 (2026-12-02):** Convert a File..., Reveal in Finder, Retry, Check My Folders
+  (`--audit`), scanned-PDF OCR, `+1200px`/`+50%`, and the new formats SVG (librsvg), PSD,
+  ICO, animated GIF and AIFF. Smoke suite 79 checks.
 - Version shown in About, the popover footer and the diagnostic report is just
   `AppInfo.version` (from `CFBundleShortVersionString`); the old "Milestones 1–3" label was
   removed 2026-12-01 at the user's request (it looked stale beside the version number).
 
 ## Roadmap — scheduled for 2026-12-02
 
-Ten items, agreed with the user on 2026-12-01 and scheduled for the next day.
-Do them **one at a time, in this order**, only after the user says go; each ends with
-`./build_app.sh --install`, a green smoke test, and a README line when user-visible.
+Ten items, agreed with the user on 2026-12-01 and **completed on 2026-12-02** (plus PSD as
+item 11). Kept here as a record of what was done and in what order. Each ended with
+`./build_app.sh --install`, a green smoke test and a README line.
 
 1. "Convert a File…" picker in the popover (fixes files already mislabelled) — reuse the router.
 2. Click a history row → Reveal in Finder.
@@ -231,20 +248,23 @@ Items 7-10 are "Batch 1", each verified on this Mac on 2026-12-01. Batch 2 (DOC,
 WMV/FLV/TS, OPUS, RST/Org/IPYNB and the ones marked unverified) stays **deferred until
 1-10 are done**.
 
-**PSD — verified 2026-12-02, schedulable.** Real Photoshop files read fine with ImageMagick;
-the 2026-12-01 "PSD is broken" note was a bad test — a multi-layer PSD writes one numbered
-file per layer (`out-0.png … out-8.png`), so the single `out.png` never appeared. The correct
-recipe is `magick "<file>.psd" -flatten "<out>.png"` (verified on
-`.../My Web Sites/Joomla/header6.psd`: 957x200, 9 frames, clean RGBA PNG). **Gotcha:** the
-existing multi-page `[0]` selector fails on PSD ("no decode delegate" on a temp file), so the
-PSD branch must use `-flatten`, not `[0]`. Detection: bytes 0-3 are `8BPS`. Add it as item 11
-after Batch 1, and give it two smoke checks (single-layer and multi-layer).
+**PSD (item 11) — done 2026-12-02.** Real Photoshop files read fine with ImageMagick.
+The recipe is `magick psd:<file> -flatten <out>`: a multi-layer PSD is multi-frame, so
+`[0]` fails and plain output writes one file per layer. Detection is `8BPS`; PSD is in
+`ImageEngine.readable` (never a target — the app does not write PSD).
 
 Full specs, acceptance tests and file hints: `~/Documents/opencode/RenameConvert-roadmap.md`.
 Do not start these unattended; the user will ask. Keep the standing rules: no new dependencies
 (except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
 
 ## Progress log (newest first)
+
+- **2026-12-02 — v0.2.0** released. All ten scheduled items plus PSD: Convert a File..., Reveal in
+  Finder, Retry, Check My Folders (`--audit`), scanned-PDF OCR, `+1200px`/`+50%`, SVG (librsvg
+  installed), PSD, ICO, animated GIF and AIFF. Smoke 79 checks, all green, installed and released.
+  Regression caught and fixed during the work: the `[0]` coder prefix broke multi-page TIFF → PDF.
+- **2026-12-02 — PSD verified** on a real file (`header6.psd`, 957x200, 9 layers). The earlier
+  "PSD is broken" note was a bad test: multi-layer PSDs write one numbered file per layer.
 
 Append one short entry at the end of every working session that changes the project: date,
 version, what changed, what is next. This is what lets a fresh session pick up without

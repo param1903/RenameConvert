@@ -4,6 +4,31 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] — 2026-12-02
+
+The scheduled day: six improvements and five new formats.
+
+### Added
+
+- **Convert a File...** in the popover — for a file that is already sitting there with the
+  wrong contents (a TIFF named `.pdf`). It runs the same conversion path as a rename.
+- **Click a history row** to show the result in Finder, and **Retry** on a failed row.
+- **Check My Folders** in Settings → Folders (also `--audit <folder>`): lists files whose
+  contents disagree with their extension and converts them on demand.
+- **Scanned PDF → text.** A PDF with no text layer has its pages rendered and read with Apple
+  Vision, so `scan.txt` made from a paper scan finally works.
+- **Resize modifiers:** `+1200px` fits the longest side and never enlarges, `+50%` halves both.
+- **SVG → pictures and PDF**, drawn by librsvg (ImageMagick's own SVG reader drops text).
+- **PSD → pictures and PDF**, with layers flattened.
+- **ICO ↔ PNG**, capped at a 256 px icon.
+- **MP4 ↔ GIF** — animated GIF output with a palette pass, and GIF straight to H.264 MP4.
+- **AIFF** joins the audio formats (`aif` is accepted as the same thing).
+
+### Fixed
+
+- ImageMagick is now told the *real* format of a renamed file (ICO, SVG, PSD). It trusts the
+  filename extension first, so `favicon.ico` renamed `.png` used to be refused outright.
+
 ## [0.1.6] — 2026-12-01
 
 ### Fixed

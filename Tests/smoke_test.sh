@@ -245,6 +245,45 @@ OUT="$("$BIN" --dry-run "$TMP/small+1200px.jpg" --keep 2>&1)"
 PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
 contains "resize +1200px never enlarges" "$(magick identify -format '%wx%h' "$PROBE" 2>/dev/null)" "400x300"
 rm -f "$PROBE"
+echo "▸ 13/13 Batch 1 formats..."
+if command -v rsvg-convert >/dev/null 2>&1; then
+    printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#1a73e8"/><text x="20" y="80" font-family="Helvetica" font-size="40" fill="#fff">RC</text></svg>' > "$TMP/logo.svg"
+    cp "$TMP/logo.svg" "$TMP/logo.png"
+    "$BIN" --convert "$TMP/logo.png" >/dev/null 2>&1
+    contains "SVG becomes a real PNG" "$(file -b "$TMP/logo.png")" "PNG image data"
+    contains "SVG keeps its intrinsic size" "$(magick identify -format '%wx%h' "$TMP/logo.png" 2>/dev/null)" "240x120"
+else
+    echo "  ... librsvg missing, skipping SVG"
+fi
+magick -size 1024x1024 xc:orange "$TMP/icon.png" 2>/dev/null
+cp "$TMP/icon.png" "$TMP/favicon.ico"
+"$BIN" --convert "$TMP/favicon.ico" >/dev/null 2>&1
+contains "PNG to ICO is an icon resource" "$(file -b "$TMP/favicon.ico")" "icon resource"
+contains "PNG to ICO is capped at 256 px" "$(magick identify -format '%w' "$TMP/favicon.ico" 2>/dev/null)" "256"
+cp "$TMP/favicon.ico" "$TMP/fav.png"
+"$BIN" --convert "$TMP/fav.png" >/dev/null 2>&1
+contains "ICO renamed .png becomes a PNG" "$(file -b "$TMP/fav.png")" "PNG image data"
+if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=200x150:rate=10:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/roundtrip.mp4"
+    cp "$TMP/roundtrip.mp4" "$TMP/moving.gif"
+    "$BIN" --convert "$TMP/moving.gif" >/dev/null 2>&1
+    contains "video to GIF keeps the frames" "$(magick identify -format '%n' "$TMP/moving.gif" 2>/dev/null | head -1)" "10"
+    cp "$TMP/moving.gif" "$TMP/back.mp4"
+    "$BIN" --convert "$TMP/back.mp4" >/dev/null 2>&1
+    contains "GIF to MP4 is H.264" "$(ffprobe -v error -select_streams v -show_entries stream=codec_name -of csv=p=0 "$TMP/back.mp4" 2>/dev/null)" "h264"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=1" "$TMP/tone.wav"
+    cp "$TMP/tone.wav" "$TMP/take.aiff"
+    "$BIN" --convert "$TMP/take.aiff" >/dev/null 2>&1
+    contains "WAV to AIFF is real AIFF" "$(file -b "$TMP/take.aiff")" "AIFF audio"
+    cp "$TMP/take.aiff" "$TMP/song.mp3"
+    "$BIN" --convert "$TMP/song.mp3" >/dev/null 2>&1
+    contains "AIFF to MP3 works" "$(file -b "$TMP/song.mp3")" "MPEG ADTS"
+fi
+magick -size 300x200 gradient:red-blue "$TMP/flat.png" 2>/dev/null
+magick "$TMP/flat.png" "$TMP/design.psd" 2>/dev/null
+cp "$TMP/design.psd" "$TMP/design-copy.png"
+"$BIN" --convert "$TMP/design-copy.png" >/dev/null 2>&1
+contains "PSD becomes a PNG" "$(file -b "$TMP/design-copy.png")" "PNG image data"
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"
 if [[ $FAIL -gt 0 ]]; then

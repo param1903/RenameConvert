@@ -116,7 +116,8 @@ struct PDFEngine {
     ///
     /// ImageMagick writes a separate one-page PDF per frame; PDFKit then assembles them in order.
     /// This is deliberate: ImageMagick's PDF writer on macOS only ever emits the first frame.
-    static func pagesToPDF(source: URL, target: String, output: URL, magick: String) throws -> EngineRun {
+    static func pagesToPDF(source: URL, target: String, output: URL, magick: String,
+                           sourceFormat: String? = nil) throws -> EngineRun {
         var run = EngineRun()
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("rc-pages-\(UUID().uuidString)")
@@ -124,7 +125,12 @@ struct PDFEngine {
         defer { try? FileManager.default.removeItem(at: folder) }
 
         let pattern = folder.appendingPathComponent("page-%04d.pdf").path
-        let render = CommandInvocation(executable: magick, arguments: [source.path, "-auto-orient", pattern])
+        // Every frame matters here (a multi-page TIFF), so no [0] selector.
+        let input = ImageEngine.inputArgument(source: source, detected: sourceFormat, firstFrame: false)
+        var args = [input, "-auto-orient"]
+        if sourceFormat == "psd" { args.append("-flatten") }
+        args.append(pattern)
+        let render = CommandInvocation(executable: magick, arguments: args)
         run.commands.append(render.shellCommand)
         run.absorb(try CommandRunner.run(render))
         guard run.exitCode == 0 else { return run }

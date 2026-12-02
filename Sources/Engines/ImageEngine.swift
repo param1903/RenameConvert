@@ -11,20 +11,30 @@ struct ImageEngine {
     static let displayName = "ImageMagick"
 
     static let supported: Set<String> = [
-        "jpg", "png", "webp", "heic", "tiff", "gif", "bmp", "avif"
+        "jpg", "png", "webp", "heic", "tiff", "gif", "bmp", "avif", "ico"
     ]
+
+    /// What can be *read*. SVG is here because a drawing can become a picture, but it is
+    /// deliberately absent from `supported`: this app never writes SVG back.
+    static let readable: Set<String> = supported.union(["svg", "psd"])
 
     static func command(
         source: URL,
         target: String,
         modifiers: [String],
         output: URL,
-        magick: String
+        magick: String,
+        sourceFormat: String? = nil
     ) -> CommandInvocation {
-        var arguments: [String] = ["\(source.path)[0]", "-auto-orient"]
+        var arguments: [String] = [inputArgument(source: source, detected: sourceFormat), "-auto-orient"]
+        if sourceFormat == "psd" { arguments.append("-flatten") }
 
         if let resize = resizeArgument(modifiers: modifiers) {
             arguments += ["-resize", resize]
+        }
+        if target == "ico" {
+            // An icon is never larger than 256 px; large sources are scaled down, never up.
+            arguments += ["-resize", "256x256>"]
         }
         if let quality = quality(target: target, modifiers: modifiers) {
             arguments += ["-quality", String(quality)]
@@ -46,12 +56,54 @@ struct ImageEngine {
         return CommandInvocation(executable: magick, arguments: arguments)
     }
 
-    static func convert(source: URL, target: String, modifiers: [String], output: URL, magick: String) throws -> EngineRun {
-        let invocation = command(source: source, target: target, modifiers: modifiers, output: output, magick: magick)
+    static func convert(source: URL, target: String, modifiers: [String], output: URL, magick: String,
+                        sourceFormat: String? = nil) throws -> EngineRun {
+        let invocation = command(source: source, target: target, modifiers: modifiers, output: output,
+                                 magick: magick, sourceFormat: sourceFormat)
         var run = EngineRun()
         run.commands.append(invocation.shellCommand)
         run.absorb(try CommandRunner.run(invocation))
         return run
+    }
+
+    /// SVG is drawn by librsvg first (ImageMagick's own SVG coder cannot handle text),
+    /// then the ordinary image pipeline takes over. A PDF goes through the page renderer.
+    static func convertSVG(source: URL, target: String, modifiers: [String], output: URL,
+                           magick: String, rsvg: String) throws -> EngineRun {
+        var run = EngineRun()
+        let png = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rc-svg-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: png) }
+
+        let render = CommandInvocation(executable: rsvg, arguments: ["-o", png.path, source.path])
+        run.commands.append(render.shellCommand)
+        run.absorb(try CommandRunner.run(render))
+        guard run.exitCode == 0 else { return run }
+
+        if target == "pdf" {
+            let merged = try PDFEngine.pagesToPDF(source: png, target: "pdf", output: output, magick: magick)
+            run.commands += merged.commands
+            run.exitCode = merged.exitCode
+            if !merged.stderr.isEmpty { run.stderr += merged.stderr }
+            return run
+        }
+
+        let convert = command(source: png, target: target, modifiers: modifiers, output: output, magick: magick)
+        run.commands.append(convert.shellCommand)
+        run.absorb(try CommandRunner.run(convert))
+        return run
+    }
+
+    /// ImageMagick trusts the extension first for some coders, so a file renamed to the wrong
+    /// one (`favicon.ico` renamed `.png`) is refused outright. Tell it the real format when the
+    /// bytes are ambiguous; `[0]` still means "first frame only".
+    static func inputArgument(source: URL, detected: String?, firstFrame: Bool = true) -> String {
+        let single = firstFrame ? "[0]" : ""
+        guard let detected else { return "\(source.path)\(single)" }
+        // PSD is multi-frame (one frame per layer) and rejects `[0]`; flattening is the cure.
+        if detected == "psd" { return "psd:\(source.path)" }
+        if ["ico", "svg"].contains(detected) { return "\(detected):\(source.path)[0]" }
+        return "\(source.path)\(single)"
     }
 
     /// `+1200px` fits the longest side to 1200 px and never enlarges; `+50%` scales both sides.
@@ -91,6 +143,7 @@ struct ImageEngine {
         case "gif": return "GIF"
         case "bmp": return "BMP"
         case "avif": return "AVIF"
+        case "ico": return "ICO"
         default: return target.uppercased()
         }
     }

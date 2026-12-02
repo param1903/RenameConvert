@@ -104,6 +104,14 @@ struct EngineRun {
 final class BinaryResolver: @unchecked Sendable {
     static let searchPaths = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
 
+    /// `rsvg-convert` (librsvg) renders SVG properly; ImageMagick's built-in SVG coder
+    /// drops text. Only ever used as the SVG renderer.
+    static func rsvgPath() -> String? {
+        searchPaths
+            .map { ($0 as NSString).appendingPathComponent("rsvg-convert") }
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
     private var cache: [ExternalTool: ToolInfo] = [:]
     private let lock = NSLock()
 

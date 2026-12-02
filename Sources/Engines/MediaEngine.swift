@@ -7,7 +7,7 @@ import Foundation
 struct MediaEngine {
     static let displayName = "FFmpeg"
     static let videoTargets: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi"]
-    static let audioTargets: Set<String> = ["mp3", "m4a", "aac", "wav", "flac", "ogg"]
+    static let audioTargets: Set<String> = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "aiff"]
     static let supported = videoTargets.union(audioTargets)
 
     static func convert(source: URL, target: String, modifiers: [String], output: URL, ffmpeg: String) throws -> EngineRun {
@@ -17,6 +17,13 @@ struct MediaEngine {
 
         if audioTargets.contains(target) {
             let invocation = audioCommand(source: source, target: target, output: output, ffmpeg: ffmpeg)
+            run.commands.append(invocation.shellCommand)
+            run.absorb(try CommandRunner.run(invocation))
+            return run
+        }
+
+        if target == "gif" {
+            let invocation = gifCommand(source: source, output: output, scale: scale, ffmpeg: ffmpeg)
             run.commands.append(invocation.shellCommand)
             run.absorb(try CommandRunner.run(invocation))
             return run
@@ -70,7 +77,12 @@ struct MediaEngine {
         scale: Int?, pass: Int?, passLog: URL?, ffmpeg: String
     ) -> CommandInvocation {
         var args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source.path]
-        if let scale { args += ["-vf", "scale=-2:\(scale)"] }
+        if let scale {
+            args += ["-vf", "scale=-2:\(scale)"]
+        } else if target != "webm" {
+            // libx264 with yuv420p refuses odd dimensions, and GIFs are often odd-sized.
+            args += ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
+        }
 
         if target == "webm" {
             args += ["-c:v", "libvpx-vp9"]
@@ -102,6 +114,20 @@ struct MediaEngine {
         return CommandInvocation(executable: ffmpeg, arguments: args)
     }
 
+    /// Animated GIF: FFmpeg with an explicit palette, because a plain `-f gif` mutes colours.
+    private static func gifCommand(source: URL, output: URL, scale: Int?, ffmpeg: String) -> CommandInvocation {
+        var filter = "fps=10"
+        if let scale {
+            filter += ",scale=-2:\(scale):flags=lanczos"
+        } else {
+            filter += ",scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos"
+        }
+        filter += ",split[a][b];[a]palettegen[p];[b][p]paletteuse"
+        let args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    "-i", source.path, "-vf", filter, "-loop", "0", output.path]
+        return CommandInvocation(executable: ffmpeg, arguments: args)
+    }
+
     private static func audioCommand(source: URL, target: String, output: URL, ffmpeg: String) -> CommandInvocation {
         var args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source.path, "-vn"]
         switch target {
@@ -109,63 +135,12 @@ struct MediaEngine {
         case "m4a", "aac": args += ["-c:a", "aac", "-b:a", "192k"]
         case "wav": args += ["-c:a", "pcm_s16le"]
         case "flac": args += ["-c:a", "flac"]
+        case "aiff": args += ["-c:a", "pcm_s16be"]
         case "ogg": args += ["-c:a", "libopus", "-b:a", "128k", "-f", "ogg"]
         default: break
         }
         args.append(output.path)
         return CommandInvocation(executable: ffmpeg, arguments: args)
-    }
-
-    // MARK: - Helpers
-
-    private static func probeDuration(_ source: URL, ffmpeg: String) -> Double? {
-        let ffprobe = (ffmpeg as NSString).deletingLastPathComponent + "/ffprobe"
-        guard FileManager.default.isExecutableFile(atPath: ffprobe) else { return nil }
-        let invocation = CommandInvocation(executable: ffprobe, arguments: [
-            "-v", "error", "-show_entries", "format=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1", source.path
-        ])
-        guard let result = try? CommandRunner.run(invocation, timeout: 30), result.exitCode == 0 else { return nil }
-        return Double(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    private static func bitrate(targetBytes: Int64, duration: Double, hasAudio: Bool) -> Int {
-        let totalKbps = Double(targetBytes) * 8.0 / duration / 1000.0 * 0.90
-        let audio = hasAudio ? (totalKbps > 700 ? 128.0 : 64.0) : 0
-        return max(80, Int(totalKbps - audio))
-    }
-
-    private static func audioBitrate(videoKbps: Int) -> Int {
-        videoKbps > 700 ? 128 : videoKbps > 300 ? 96 : 64
-    }
-
-    private static func targetBytes(_ modifiers: [String]) -> Int64? {
-        for modifier in modifiers {
-            for (suffix, multiplier) in [("mb", 1_000_000.0), ("kb", 1_000.0), ("gb", 1_000_000_000.0)] {
-                guard modifier.hasSuffix(suffix) else { continue }
-                let number = String(modifier.dropLast(suffix.count))
-                if let value = Double(number), value > 0 {
-                    return Int64(value * multiplier)
-                }
-            }
-        }
-        return nil
-    }
-
-    private static func scaleHeight(_ modifiers: [String]) -> Int? {
-        for modifier in modifiers where modifier.hasSuffix("p") {
-            if let value = Int(modifier.dropLast()), (144 ... 4320).contains(value) { return value }
-        }
-        return nil
-    }
-
-    private static func cleanUpPassLogs(_ base: URL) {
-        let folder = base.deletingLastPathComponent()
-        let prefix = base.lastPathComponent
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.lastPathComponent.hasPrefix(prefix) {
-            try? FileManager.default.removeItem(at: file)
-        }
     }
 
     /// First frame of a video, as a still picture (`clip.mp4` renamed to `clip.jpg`).

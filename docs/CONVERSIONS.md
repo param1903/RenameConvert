@@ -11,8 +11,8 @@ the last section.
 
 ## 1. Pictures → pictures and PDF (ImageMagick)
 
-Sources: **jpg, png, webp, heic/heif, tiff, gif, bmp, avif**, and any **PDF** (page 1).
-Targets: **jpg, png, webp, heic, tiff, gif, bmp, avif, pdf**.
+Sources: **jpg, png, webp, heic/heif, tiff, gif, bmp, avif, ico, psd**, **svg** (drawn by librsvg), and any **PDF** (page 1).
+Targets: **jpg, png, webp, heic, tiff, gif, bmp, avif, ico, pdf**.
 
 | from \ to | jpg | png | webp | heic | tiff | gif | bmp | avif | pdf |
 |-----------|-----|-----|------|------|------|-----|-----|------|-----|
@@ -26,7 +26,10 @@ Targets: **jpg, png, webp, heic, tiff, gif, bmp, avif, pdf**.
 | avif      | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | pdf       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-Notes: `photo.jpg` → `photo.pdf` is a real one-page PDF (not a picture pasted into a page).
+Notes: `logo.svg` is rendered by **librsvg** first, because ImageMagick's own SVG reader drops
+text; the result then goes through the normal picture pipeline. A **PSD** is flattened (one frame
+per layer would otherwise be written as a separate file). An **ICO** is written as a single
+256 px icon. `photo.jpg` → `photo.pdf` is a real one-page PDF (not a picture pasted into a page).
 A **multi-page TIFF** renamed `.pdf` keeps **every page** (ImageMagick renders each frame, PDFKit
 assembles them); for picture targets other than PDF, and for animated GIF, the first frame is used.
 Rotation is applied first.
@@ -74,14 +77,16 @@ Any picture becomes **docx, odt, rtf, html, epub, tex** with the image embedded 
 
 ## 5. Video (FFmpeg)
 
-Sources: **mp4, mov, m4v, mkv, webm, avi**.
-Targets: **mp4, mov, m4v, mkv, webm, avi** (video), **mp3, m4a, aac, wav, flac, ogg** (strip the
-picture), **jpg, png** (the first frame, i.e. a thumbnail). 84 pairs.
+Sources: **mp4, mov, m4v, mkv, webm, avi**, and animated **gif**.
+Targets: **mp4, mov, m4v, mkv, webm, avi** (video), **mp3, m4a, aac, wav, flac, ogg, aiff** (strip
+the picture), **jpg, png** (the first frame, i.e. a thumbnail), **gif** (animated, 10 fps, with a
+palette pass so the colours survive). 96 pairs.
 
 ## 6. Audio (FFmpeg)
 
-Sources: **mp3, m4a, aac, wav, flac, ogg** → **mp3, m4a, aac, wav, flac, ogg**. 36 pairs.
-(`.ogg` is written as Ogg Opus, because this FFmpeg has no Vorbis encoder.)
+Sources: **mp3, m4a, aac, wav, flac, ogg, aiff** → **mp3, m4a, aac, wav, flac, ogg, aiff**.
+49 pairs. (`.ogg` is written as Ogg Opus, because this FFmpeg has no Vorbis encoder. `.aiff` and
+`.aif` are the same format and are written as 16-bit PCM.)
 
 ---
 
@@ -95,6 +100,8 @@ Sources: **mp3, m4a, aac, wav, flac, ogg** → **mp3, m4a, aac, wav, flac, ogg**
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+720p`, `+1080p` | scale to that height | video |
+| `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
+| `+50%` | scale both sides by 50% | pictures |
 | `+keep` | leave the original next to the new file (clean name when the format changes) | everything |
 
 ## Still not possible (and why)
@@ -104,10 +111,10 @@ Sources: **mp3, m4a, aac, wav, flac, ogg** → **mp3, m4a, aac, wav, flac, ogg**
 | sound → picture | a sound file has no picture in it |
 | video / sound → document | same: no text to give |
 | picture / document → video | making video from stills is a different app |
-| scanned PDF → text | needs OCR of PDF pages (next candidate feature) |
+| scanned PDF → text | **now supported** — pages are rendered and read with Apple Vision |
 | photo → `.md` / `.txt` without `+ocr` | the app tells you to add `+ocr` — that is the text route |
 
 ## Totals
 
-360 usable source→target pairs, plus 7 modifiers. All of it runs on this Mac with the four tools
-already installed (ImageMagick, FFmpeg, Pandoc, Tectonic).
+420+ usable source→target pairs, plus 9 modifiers. All of it runs on this Mac with the four tools
+already installed (ImageMagick, FFmpeg, Pandoc, Tectonic), plus librsvg for SVG drawings.

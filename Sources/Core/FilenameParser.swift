@@ -61,6 +61,7 @@ struct ParsedFilename {
         case "jpeg", "jpe", "jfif": return "jpg"
         case "tif": return "tiff"
         case "heif": return "heic"
+        case "aif", "aifc": return "aiff"
         default: return ext.lowercased()
         }
     }
@@ -73,7 +74,10 @@ enum FileSignature {
     static func refusal(detected: String?, target: String, stem: String, hasOCR: Bool) -> String? {
         guard let detected else { return nil }
         // Text out of a photo needs the OCR modifier; everything else wraps the picture.
-        if ImageEngine.supported.contains(detected), (target == "txt" || target == "md"), !hasOCR {
+        if detected == "svg", (target == "txt" || target == "md") {
+            return "An SVG drawing has no text layer to read. Convert it to .png or .pdf instead."
+        }
+        if ImageEngine.readable.contains(detected), (target == "txt" || target == "md"), !hasOCR {
             return "To read text out of an image, rename it to \(stem)+ocr.\(target)"
         }
         // Sound has no picture to give; video gives a frame instead.
@@ -122,7 +126,7 @@ enum FileSignature {
     static func detect(_ url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: 64), !data.isEmpty else { return nil }
+        guard let data = try? handle.read(upToCount: 1024), !data.isEmpty else { return nil }
         let bytes = [UInt8](data)
 
         func ascii(_ start: Int, _ length: Int) -> String {
@@ -151,7 +155,10 @@ enum FileSignature {
             if bytes[0] == 0xFF, bytes[1] & 0xF6 == 0xF0 { return "aac" }
             if bytes[0] == 0xFF, bytes[1] & 0xE0 == 0xE0 { return "mp3" }
             if ascii(0, 3) == "GIF" { return "gif" }
+            if bytes[0] == 0x00, bytes[1] == 0x00, bytes[2] == 0x01, bytes[3] == 0x00 { return "ico" }
+            if ascii(0, 4) == "FORM", ascii(8, 4) == "AIFF" || ascii(8, 4) == "AIFC" { return "aiff" }
             if ascii(0, 4) == "%PDF" { return "pdf" }
+            if ascii(0, 4) == "8BPS" { return "psd" }
             if bytes[0] == 0x50, bytes[1] == 0x4B { return "zip" }
 
             if ascii(4, 4) == "ftyp" {
@@ -170,6 +177,11 @@ enum FileSignature {
                     return "mp4"
                 }
             }
+        }
+        // SVG is XML text, so it has to be recognised before the generic text rule.
+        let head = String(decoding: bytes, as: UTF8.self).lowercased()
+        if head.hasPrefix("<svg") || (head.hasPrefix("<?xml") && head.contains("<svg") && !head.contains("<html")) {
+            return "svg"
         }
         // Anything that is plainly text (markdown, txt, rtf, html…) is a document, never a picture.
         if !bytes.contains(0), let text = String(bytes: bytes, encoding: .utf8),

@@ -23,7 +23,7 @@ struct ConversionPlanner {
             return Plan(engine: "None", run: nil, reason: why)
         }
 
-        let isPhoto = detected.map(ImageEngine.supported.contains) == true
+        let isPhoto = detected.map(ImageEngine.readable.contains) == true
         let isVideo = detected.map(MediaEngine.videoTargets.contains) == true
         let isDocument = detected == "text" || detected == "zip"
 
@@ -40,23 +40,42 @@ struct ConversionPlanner {
             }, reason: nil)
         }
 
+        // Drawings go through librsvg, because ImageMagick's own SVG coder drops text.
+        if detected == "svg", ImageEngine.supported.contains(target) || target == "pdf" {
+            guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
+            guard let rsvg = BinaryResolver.rsvgPath() else {
+                return Plan(engine: "None", run: nil,
+                            reason: "Reading SVG needs librsvg: brew install librsvg")
+            }
+            return Plan(engine: "librsvg + \(ImageEngine.displayName)", run: {
+                try ImageEngine.convertSVG(source: source, target: target, modifiers: parsed.modifiers,
+                                           output: output, magick: magick, rsvg: rsvg)
+            }, reason: nil)
+        }
+
         // Pictures: images become images (or a one-page PDF); a video gives up its first frame.
         if ImageEngine.supported.contains(target) || (target == "pdf" && isPhoto) {
             if isVideo, ImageEngine.supported.contains(target) {
                 guard let ffmpeg = resolver.path(for: .ffmpeg) else { return missing(.ffmpeg)! }
                 return Plan(engine: MediaEngine.displayName, run: {
-                    try MediaEngine.stillFrame(source: source, target: target, output: output, ffmpeg: ffmpeg)
+                    if target == "gif" {
+                        // A video renamed .gif should move, not become a single frame.
+                        return try MediaEngine.convert(source: source, target: target,
+                                                       modifiers: parsed.modifiers, output: output, ffmpeg: ffmpeg)
+                    }
+                    return try MediaEngine.stillFrame(source: source, target: target, output: output, ffmpeg: ffmpeg)
                 }, reason: nil)
             }
             guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
             if target == "pdf" {
                 return Plan(engine: "\(ImageEngine.displayName) + \(PDFEngine.displayName)", run: {
-                    try PDFEngine.pagesToPDF(source: source, target: target, output: output, magick: magick)
+                    try PDFEngine.pagesToPDF(source: source, target: target, output: output, magick: magick,
+                                                sourceFormat: detected)
                 }, reason: nil)
             }
             return Plan(engine: ImageEngine.displayName, run: {
                 try ImageEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
-                                        output: output, magick: magick)
+                                        output: output, magick: magick, sourceFormat: detected)
             }, reason: nil)
         }
 

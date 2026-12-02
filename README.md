@@ -105,13 +105,15 @@ cd RenameConvert
 
 | From | To | Engine |
 |------|----|--------|
-| jpg, png, webp, heic, tiff, gif, bmp, avif | any picture format, or PDF | ImageMagick |
+| jpg, png, webp, heic, tiff, gif, bmp, avif, ico | any picture format, or PDF | ImageMagick |
+| svg | png, jpg, webp, tiff, gif, bmp, avif, PDF | librsvg + ImageMagick |
+| psd (Photoshop) | any picture format, or PDF | ImageMagick (layers flattened) |
 | txt, md, epub, tex | any document format, any picture format, PDF | Pandoc, Tectonic |
 | docx, odt, rtf, html | any document format, any picture format, PDF | macOS text engine, Pandoc |
 | PDF with a text layer | txt, md, docx, odt, rtf, html, epub, tex, pictures | PDFKit, Pandoc |
 | a photo | docx, odt, rtf, html, epub, tex, PDF | Pandoc / ImageMagick + PDFKit |
-| mp4, mov, m4v, mkv, webm, avi | other video formats, audio, a still frame | FFmpeg |
-| mp3, m4a, aac, wav, flac, ogg | other audio formats | FFmpeg |
+| mp4, mov, m4v, mkv, webm, avi | other video formats, audio, a still frame, animated GIF | FFmpeg |
+| mp3, m4a, aac, wav, flac, ogg, aiff | other audio formats | FFmpeg |
 
 A simple Word, OpenDocument, RTF or HTML document renamed `.pdf` is printed by **macOS itself**,
 so its fonts, sizes, alignment and margins survive. (Documents that contain pictures, footnotes,
@@ -134,6 +136,8 @@ gets the clean name.
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+720p`, `+1080p` | scale to that height | video |
+| `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
+| `+50%` | scale both sides by 50% | pictures |
 | `+keep` | leave the original in place (clean name when the format changes) | everything |
 
 Modifiers combine: `holiday+min+720p.mp4`.
@@ -159,11 +163,15 @@ Converting should never cost you a file.
 
 ## The app
 
-Click the menu bar icon for the last few conversions, a pause switch, undo and
-the error log. **Settings** has three tabs:
+Click the menu bar icon for the last few conversions, a pause switch, undo, the
+error log, and **Convert a File...** for a file whose name already looks right.
+Click any history row to show the result in Finder; a failed row offers **Retry**.
+
+**Settings** has three tabs:
 
 - **Folders** — Desktop, Documents, Downloads, Movies, Music, Pictures, or any
-  folder you add, plus **Open RenameConvert when I log in**.
+  folder you add, **Check My Folders** (finds files whose contents disagree with
+  their extension), plus **Open RenameConvert when I log in**.
 - **Tools** — engine health, versions, and one-click install, plus the macOS
   pieces (PDFKit, the text engine, Vision) that need no download.
 - **About** — version, and a diagnostics report to copy if something goes wrong.
@@ -206,7 +214,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 63 checks, no network, no files left behind. The last group renames a file and
+messages — 79 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes

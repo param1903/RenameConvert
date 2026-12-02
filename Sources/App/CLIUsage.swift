@@ -1,0 +1,31 @@
+import Foundation
+
+/// The `--help` text. Kept beside the CLI so the dispatch stays small.
+enum CLIUsage {
+    static var text: String {
+        """
+        RenameConvert \(AppInfo.version)
+
+        Running with no arguments starts the menu bar app.
+
+        QA helpers:
+          --tools                 Show where magick / ffmpeg / pandoc were found
+          --parse "<filename>"    Explain how a filename will be interpreted
+          --dry-run <file>        Convert to a hidden probe file; original is never touched
+                                  (add --keep to inspect the probe file)
+          --convert <file>        Full pipeline: convert, then move the original to the Trash
+                                  (name it ...+keep.ext to leave the original in place)
+          --audit <folder>        List files whose contents disagree with their extension
+          --login status|on|off   Show or set "open at login"
+
+        Supported now:
+          images:    jpg png webp heic tiff gif bmp avif ico psd svg, plus pdf
+          video:     mp4 mov m4v mkv webm avi, and animated gif
+          audio:     mp3 m4a aac wav flac ogg aiff
+          documents: md docx odt rtf html epub tex txt pdf (pdf needs tectonic)
+          OCR:       image renamed to name+ocr.txt or name+ocr.md
+          photos:    a photo renamed to .pdf becomes a one-page PDF (ImageMagick)
+          originals: +keep leaves the original next to the converted file
+        """
+    }
+}
