@@ -9,6 +9,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             foldersTab.tabItem { Label("Folders", systemImage: "folder") }
+            FormatsView().tabItem { Label("Formats", systemImage: "square.grid.2x2") }
             ToolsView().tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }
             AboutView().tabItem { Label("About", systemImage: "info.circle") }
         }

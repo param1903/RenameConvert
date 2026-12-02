@@ -8,7 +8,8 @@ import PDFKit
 struct DocumentEngine {
     static let displayName = "Pandoc"
     static let supported: Set<String> = [
-        "md", "markdown", "docx", "odt", "rtf", "html", "epub", "tex", "txt", "pdf"
+        "md", "markdown", "docx", "odt", "rtf", "html", "epub", "tex", "txt", "pdf",
+        "rst", "org", "ipynb"
     ]
 
     /// Pandoc writes PDF through a LaTeX engine; any one of these will do.
@@ -61,6 +62,9 @@ struct DocumentEngine {
         case "epub": return "epub3"
         case "tex": return "latex"
         case "txt": return "plain"
+        case "rst": return "rst"
+        case "org": return "org"
+        case "ipynb": return "ipynb"
         default: return nil
         }
     }
@@ -80,6 +84,7 @@ struct DocumentEngine {
         let lowered = text.lowercased()
         if lowered.contains("<!doctype html") || lowered.contains("<html") { return "html" }
         if text.contains("\\documentclass") || text.contains("\\begin{document}") { return "latex" }
+        if text.contains("\"nbformat\"") && text.contains("\"cells\"") { return "ipynb" }
         return "markdown"
     }
 

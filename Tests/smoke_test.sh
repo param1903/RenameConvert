@@ -308,6 +308,45 @@ if command -v ffmpeg >/dev/null 2>&1; then
     cp "$TMP/basecd.wav" "$TMP/cd+128kbps.wav"
     contains "lossless targets explain themselves" "$("$BIN" --dry-run "$TMP/cd+128kbps.wav" 2>&1)" "lossless format"
 fi
+echo "▸ 15/15 Batch 2 formats..."
+if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=160x120:rate=10:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/clip.flv" 2>/dev/null
+    cp "$TMP/clip.flv" "$TMP/fromflv.mp4"
+    "$BIN" --convert "$TMP/fromflv.mp4" >/dev/null 2>&1
+    contains "FLV becomes MP4" "$(file -b "$TMP/fromflv.mp4")" "MP4"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=160x120:rate=10:duration=1" -c:v libx264 -pix_fmt yuv420p -f mpegts "$TMP/clip.ts" 2>/dev/null
+    cp "$TMP/clip.ts" "$TMP/fromts.mp4"
+    "$BIN" --convert "$TMP/fromts.mp4" >/dev/null 2>&1
+    contains "TS becomes MP4" "$(file -b "$TMP/fromts.mp4")" "MP4"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=1" -c:a libopus "$TMP/take.opus" 2>/dev/null
+    cp "$TMP/take.opus" "$TMP/fromopus.mp3"
+    "$BIN" --convert "$TMP/fromopus.mp3" >/dev/null 2>&1
+    contains "OPUS becomes MP3" "$(file -b "$TMP/fromopus.mp3")" "MPEG ADTS"
+    cp "$TMP/fromopus.mp3" "$TMP/toopus.opus"
+    "$BIN" --convert "$TMP/toopus.opus" >/dev/null 2>&1
+    contains "MP3 becomes OPUS" "$(file -b "$TMP/toopus.opus")" "Opus audio"
+fi
+# Legacy Word through macOS textutil.
+printf 'Legacy Word test.\n' > "$TMP/legacy.txt"
+textutil -convert doc "$TMP/legacy.txt" -output "$TMP/legacy.doc" 2>/dev/null
+cp "$TMP/legacy.doc" "$TMP/legacy.docx"
+"$BIN" --convert "$TMP/legacy.docx" >/dev/null 2>&1
+contains "DOC becomes DOCX" "$(file -b "$TMP/legacy.docx")" "Microsoft Word 2007+"
+cp "$TMP/legacy.doc" "$TMP/legacy.pdf"
+"$BIN" --convert "$TMP/legacy.pdf" >/dev/null 2>&1
+contains "DOC becomes PDF" "$(file -b "$TMP/legacy.pdf")" "PDF document"
+# Document targets that pandoc writes, and a notebook as a source.
+printf '# Title\n\nSome text.\n' > "$TMP/plain.md"
+cp "$TMP/plain.md" "$TMP/plain.rst"; "$BIN" --convert "$TMP/plain.rst" >/dev/null 2>&1
+contains "Markdown becomes RST" "$(head -1 "$TMP/plain.rst" 2>/dev/null)" "Title"
+cp "$TMP/plain.md" "$TMP/plain.org"; "$BIN" --convert "$TMP/plain.org" >/dev/null 2>&1
+contains "Markdown becomes Org" "$(head -2 "$TMP/plain.org" 2>/dev/null | tr '\n' ' ')" "Title"
+cp "$TMP/plain.md" "$TMP/plain.ipynb"; "$BIN" --convert "$TMP/plain.ipynb" >/dev/null 2>&1
+contains "Markdown becomes a notebook" "$(file -b "$TMP/plain.ipynb")" "JSON"
+printf '%s' '{"cells":[{"cell_type":"markdown","metadata":{},"source":["# From notebook\n"]}],"metadata":{},"nbformat":4,"nbformat_minor":5}' > "$TMP/nb.md"
+cp "$TMP/nb.md" "$TMP/notebook.md"
+"$BIN" --convert "$TMP/notebook.md" >/dev/null 2>&1
+contains "Notebook becomes Markdown" "$(head -3 "$TMP/notebook.md" 2>/dev/null)" "From notebook"
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"
 if [[ $FAIL -gt 0 ]]; then

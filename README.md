@@ -104,43 +104,68 @@ cd RenameConvert
 
 ## What it can convert
 
-| From | To | Engine |
-|------|----|--------|
-| jpg, png, webp, heic, tiff, gif, bmp, avif, ico | any picture format, or PDF | ImageMagick |
-| svg | png, jpg, webp, tiff, gif, bmp, avif, PDF | librsvg + ImageMagick |
-| psd (Photoshop) | any picture format, or PDF | ImageMagick (layers flattened) |
-| txt, md, epub, tex | any document format, any picture format, PDF | Pandoc, Tectonic |
-| docx, odt, rtf, html | any document format, any picture format, PDF | macOS text engine, Pandoc |
-| PDF with a text layer | txt, md, docx, odt, rtf, html, epub, tex, pictures | PDFKit, Pandoc |
-| a photo | docx, odt, rtf, html, epub, tex, PDF | Pandoc / ImageMagick + PDFKit |
-| mp4, mov, m4v, mkv, webm, avi | other video formats, audio, a still frame, animated GIF | FFmpeg |
-| mp3, m4a, aac, wav, flac, ogg, aiff | other audio formats | FFmpeg |
+You never pick a tool. Rename the file so its **extension** and any `+modifiers` say what you
+want; the bytes decide how it is done.
+
+### Pictures
+
+| Source | Can become |
+|--------|-----------|
+| jpg, png, webp, heic, tiff, gif, bmp, avif, ico | any picture format above, or a PDF |
+| svg (logo, icon) | png, jpg, webp, tiff, gif, bmp, avif, PDF — drawn by librsvg |
+| psd (Photoshop) | any picture format above, or a PDF — layers flattened |
+| video (mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts) | jpg or png — the first frame |
+| any PDF | jpg or png — the first page |
+
+### Documents
+
+| Source | Can become |
+|--------|-----------|
+| docx, odt, rtf, html, epub, md, txt, tex, rst, org, ipynb | any of those, or a PDF |
+| pdf with a text layer | txt, md, docx, odt, rtf, html, epub, tex, rst, org, ipynb |
+| pdf that is a scan | txt or md — the pages are rendered and read with Apple Vision |
+| doc (legacy Word, pre-2007) | docx, odt, rtf, html, txt, md, PDF |
+| a photo | docx, odt, rtf, html, epub, tex, PDF — the picture is embedded |
+| text or a document | png, jpg, tiff, and the other picture formats — one page |
+
+### Video and audio
+
+| Source | Can become |
+|--------|-----------|
+| mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts | other video formats, mp3/m4a/aac/wav/flac/ogg/opus, a still frame, animated gif |
+| gif (animated) | mp4 and the other video formats |
+| mp3, m4a, aac, wav, flac, ogg, opus, aiff | any of those |
+
+**Deliberately not supported:** camera RAW (DNG/CR2/NEF), Apple Pages/Keynote/Numbers,
+spreadsheets (XLSX/CSV), archives (ZIP/RAR/7z), fonts and 3D models. Each needs another engine,
+and a rename is the wrong gesture for them.
 
 A simple Word, OpenDocument, RTF or HTML document renamed `.pdf` is printed by **macOS itself**,
-so its fonts, sizes, alignment and margins survive. (Documents that contain pictures, footnotes,
-equations or headers go through Pandoc instead, which keeps that content but uses a plain body
-font.) A **multi-page TIFF** becomes a **multi-page PDF** (every page kept); for other picture
-targets the first frame is used. **350+ source → target pairs**, every one exercised on a real Mac. The complete
-grid, including the one-page rule for text → picture and the formats that are
-refused, is in [`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
+so its fonts, sizes, alignment and margins survive. Documents with pictures, footnotes, equations
+or headers go through Pandoc instead. A **multi-page TIFF** becomes a **multi-page PDF** (every
+page kept); other picture targets use the first frame. A **scanned PDF** is read page by page
+with Apple Vision. **400+ source → target pairs**, each exercised on a real Mac; the full grid is
+in [`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
 
 ### Modifiers
 
-Add them after a `+` in the filename, before the extension. The converted file
-gets the clean name.
+Add them after a `+` in the filename, before the extension. The converted file gets the clean name.
 
 | Modifier | Effect | Works on |
 |----------|--------|----------|
-| `+min` | strip metadata, compress hard (audio: 96 kbps) | pictures, audio |
+| `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio |
 | `+80` (1–100) | JPEG/WebP quality | pictures |
+| `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
+| `+50%` | scale both sides by 50% | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+720p`, `+1080p` | scale to that height | video |
-| `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
-| `+128kbps` | lossy audio bitrate, 8–320 (e.g. `song+96kbps.mp3`) | MP3, M4A, AAC, OGG |
-| `+50%` | scale both sides by 50% | pictures |
+| `+128kbps` | lossy audio bitrate, 8–320 (e.g. `song+96kbps.mp3`) | MP3, M4A, AAC, OGG, OPUS |
 | `+keep` | leave the original in place (clean name when the format changes) | everything |
+
+Audio upscaling is refused instead of faked: renaming a 128 kbps file to `+256kbps` explains that
+re-encoding cannot add quality, and changes nothing.
 
 Modifiers combine: `holiday+min+720p.mp4`.
 
@@ -216,7 +241,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 83 checks, no network, no files left behind. The last group renames a file and
+messages — 93 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes

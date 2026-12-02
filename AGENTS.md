@@ -179,6 +179,20 @@ Rules of thumb:
   Lossless targets (WAV/FLAC/AIFF) reject a bitrate with an explanation. Refusals set
   `EngineRun.message`, which `ConversionRouter` puts in the row instead of "exit code 1".
 
+## Batch 2 notes (2026-12-02)
+
+- **Source-only formats** live in `MediaEngine.readableVideo` (wmv, flv, ts) and
+  `MediaEngine.readable`; `videoTargets` stays the writable list. The planner's `isVideo` checks
+  both sets. WMV has no local sample to test with (this FFmpeg has no wmv muxer), so it is
+  decode-supported but not in the smoke suite.
+- **Opus**: `OpusHead` at offset 28 inside an Ogg page — the OggS check must return
+  `?"opus":"ogg"`, otherwise every `.opus` is reported as OGG and its Trash copy is misnamed.
+- **Legacy `.doc`** is the OLE magic `D0 CF 11 E0`; `LegacyDocEngine` converts to RTF with
+  `/usr/bin/textutil`, then reuses Pandoc or the macOS text engine for PDF.
+- **ipynb** is JSON containing `nbformat` and `cells`; it must be detected before the plain-text
+  rule. RST/Org are only *targets*: after a rename they are indistinguishable from Markdown.
+- `SettingsView` now has four tabs: Folders, Formats, Tools, About (`FormatsView.swift`).
+
 ## Folders (multi-folder watching)
 
 - `FolderCatalog` lists Desktop, Documents, Downloads, Movies, Music, Pictures and stores the
@@ -264,6 +278,10 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
 (except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
 
 ## Progress log (newest first)
+
+- **2026-12-02 — v0.3.0** released. Batch 2: WMV/FLV/TS as video sources, OPUS both ways, legacy
+  `.doc` via textutil, RST/Org/ipynb document targets and ipynb as a source, plus a Settings →
+  Formats tab that explains formats and modifiers in the app. Smoke 93 checks.
 
 - **2026-12-02 — v0.2.2** released. Audio modifiers: `+96kbps` (8-320) and `+min` (96 kbps) for
   MP3/M4A/AAC/OGG; upscaling is refused with a plain message; WAV/FLAC/AIFF explain that a

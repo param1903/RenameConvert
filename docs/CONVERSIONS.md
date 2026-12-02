@@ -61,6 +61,17 @@ The same choice applies to document → picture.
 text fits on one page. If it needs more, the app says exactly how many pages it would take and
 suggests `.pdf`, and nothing is changed. 144 pairs.
 
+## 2b. Legacy Word and notebooks
+
+`doc` (OLE, Word 97–2003) is opened by **macOS textutil**, turned into RTF, and then follows the
+normal document path: Pandoc for docx/odt/rtf/html/txt/md/rst/org/ipynb, the macOS text engine for
+PDF. A `.doc` file renamed `.docx` therefore produces a real Word 2007+ document.
+
+A Jupyter notebook (`ipynb`, JSON with `nbformat`/`cells`) is read by Pandoc directly, so
+`notebook.md` produces the notebook's markdown cells. Markdown can also be written **as** `.rst`,
+`.org` or `.ipynb` — those are targets, not sources: an `.rst` file renamed `.md` is plain text by
+then, and there is nothing left to tell it apart from Markdown.
+
 ## 3. PDF → text and documents (PDFKit, in-process)
 
 A PDF with a text layer becomes **txt, md, markdown, docx, odt, rtf, html, epub, tex**, and any
@@ -77,15 +88,14 @@ Any picture becomes **docx, odt, rtf, html, epub, tex** with the image embedded 
 
 ## 5. Video (FFmpeg)
 
-Sources: **mp4, mov, m4v, mkv, webm, avi**, and animated **gif**.
-Targets: **mp4, mov, m4v, mkv, webm, avi** (video), **mp3, m4a, aac, wav, flac, ogg, aiff** (strip
+Sources: **mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts**, and animated **gif**.
+Targets: **mp4, mov, m4v, mkv, webm, avi** (video), **mp3, m4a, aac, wav, flac, ogg, opus, aiff** (strip
 the picture), **jpg, png** (the first frame, i.e. a thumbnail), **gif** (animated, 10 fps, with a
 palette pass so the colours survive). 96 pairs.
 
 ## 6. Audio (FFmpeg)
 
-Sources: **mp3, m4a, aac, wav, flac, ogg, aiff** → **mp3, m4a, aac, wav, flac, ogg, aiff**.
-49 pairs. (`.ogg` is written as Ogg Opus, because this FFmpeg has no Vorbis encoder. `.aiff` and
+Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pairs. (`.ogg` is written as Ogg Opus, because this FFmpeg has no Vorbis encoder. `.aiff` and
 `.aif` are the same format and are written as 16-bit PCM.)
 
 ---
@@ -117,5 +127,5 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, aiff** → **mp3, m4a, aac, wav, flac,
 
 ## Totals
 
-420+ usable source→target pairs, plus 10 modifiers. All of it runs on this Mac with the four tools
+480+ usable source→target pairs, plus 10 modifiers. All of it runs on this Mac with the four tools
 already installed (ImageMagick, FFmpeg, Pandoc, Tectonic), plus librsvg for SVG drawings.

@@ -4,6 +4,26 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] — 2026-12-02
+
+Batch 2 formats, plus the documentation to go with them.
+
+### Added
+
+- **WMV, FLV and TS** can become MP4 and the other video formats. They are sources only — this
+  app never writes those containers.
+- **OPUS** both ways: `voice.opus` → `.mp3`, and `.mp3` → `.opus` (written as Ogg Opus).
+- **Legacy Word `.doc`** → docx, odt, rtf, html, txt, md and PDF, through macOS `textutil`.
+- **RST, Org and Jupyter notebook** as document *targets*; `ipynb` also works as a source, so a
+  notebook becomes Markdown.
+- **Settings → Formats** tab: what can become what, every modifier, and the deliberate limits,
+  explained inside the app instead of only in the README.
+
+### Fixed
+
+- The "wrong output format" message printed a literal `\(actual)` instead of the real format.
+- Opus files were reported as OGG, so their Trash copy was named `-original.ogg`.
+
 ## [0.2.2] — 2026-12-02
 
 ### Added

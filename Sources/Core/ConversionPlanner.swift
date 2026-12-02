@@ -24,8 +24,8 @@ struct ConversionPlanner {
         }
 
         let isPhoto = detected.map(ImageEngine.readable.contains) == true
-        let isVideo = detected.map(MediaEngine.videoTargets.contains) == true
-        let isDocument = detected == "text" || detected == "zip"
+        let isVideo = detected.map { MediaEngine.videoTargets.contains($0) || MediaEngine.readableVideo.contains($0) } == true
+        let isDocument = detected == "text" || detected == "zip" || detected == "ipynb"
 
         // Text and documents become a picture: typeset to PDF, insist on one page, render it.
         if ImageEngine.supported.contains(target), isDocument {
@@ -91,6 +91,17 @@ struct ConversionPlanner {
             return Plan(engine: MediaEngine.displayName, run: {
                 try MediaEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
                                         output: output, ffmpeg: ffmpeg)
+            }, reason: nil)
+        }
+
+        // Legacy Word: textutil first, then pandoc (or the macOS printer for PDF).
+        if detected == "doc", DocumentEngine.supported.contains(target) {
+            let label = target == "pdf"
+                ? "\(LegacyDocEngine.displayName) + \(RichTextPDFEngine.displayName)"
+                : "\(LegacyDocEngine.displayName) + \(DocumentEngine.displayName)"
+            let pandoc = resolver.path(for: .pandoc)
+            return Plan(engine: label, run: {
+                try LegacyDocEngine.convert(source: source, target: target, output: output, pandoc: pandoc)
             }, reason: nil)
         }
 

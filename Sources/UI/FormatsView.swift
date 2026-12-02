@@ -1,0 +1,146 @@
+import SwiftUI
+
+/// Settings → Formats: what can be converted, and every modifier, in the app itself.
+struct FormatsView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                Divider()
+                pictures
+                Divider()
+                documents
+                Divider()
+                media
+                Divider()
+                modifiers
+                Divider()
+                limits
+            }
+            .padding(20)
+        }
+    }
+
+    // MARK: - Sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Rename to Convert").font(.headline)
+            Text("There is nothing to launch and nothing to choose. Rename a file in a watched folder so its extension says what you want, and the conversion happens. The original goes to the Trash — undo puts it back.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 3) {
+                example("photo.heic", "photo.jpg", "becomes a JPEG")
+                example("scan.png", "scan+ocr.txt", "reads the text in the picture")
+                example("song.mp3", "song+96kbps.mp3", "re-encodes at 96 kbps")
+                example("report.docx", "report.pdf", "keeps the document's fonts")
+            }
+            .font(.caption.monospaced())
+        }
+    }
+
+    private func example(_ from: String, _ to: String, _ note: String) -> some View {
+        HStack(spacing: 6) {
+            Text(from).foregroundStyle(.secondary)
+            Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.tertiary)
+            Text(to).fontWeight(.medium)
+            Text("— \(note)").foregroundStyle(.secondary)
+        }
+    }
+
+    private var pictures: some View {
+        section("Pictures", rows: [
+            ("jpg, png, webp, heic, tiff, gif, bmp, avif, ico", "any picture format, or a PDF"),
+            ("svg logo or icon", "png, jpg, webp, tiff, gif, bmp, avif, PDF"),
+            ("psd (Photoshop)", "any picture format, or a PDF (layers flattened)"),
+            ("video", "jpg or png (the first frame)"),
+            ("any PDF", "jpg or png (the first page)")
+        ])
+    }
+
+    private var documents: some View {
+        section("Documents", rows: [
+            ("docx, odt, rtf, html, epub, md, txt, tex, rst, org, ipynb", "any of those, or a PDF"),
+            ("pdf with text", "txt, md, docx, odt, rtf, html, epub, tex, rst, org, ipynb"),
+            ("pdf that is a scan", "txt or md — read with Apple Vision"),
+            ("doc (old Word)", "docx, odt, rtf, html, txt, md, PDF"),
+            ("a photo", "docx, odt, rtf, html, epub, tex, PDF"),
+            ("text or a document", "a picture (one page)")
+        ])
+    }
+
+    private var media: some View {
+        section("Video and audio", rows: [
+            ("mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts", "other video, audio, a still frame, animated gif"),
+            ("animated gif", "mp4 and the other video formats"),
+            ("mp3, m4a, aac, wav, flac, ogg, opus, aiff", "any of those")
+        ])
+    }
+
+    private func section(_ title: String, rows: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline)
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(alignment: .top, spacing: 8) {
+                    Text(row.0).font(.caption.monospaced())
+                        .frame(width: 250, alignment: .leading)
+                    Image(systemName: "arrow.right").font(.caption2)
+                        .foregroundStyle(.tertiary).padding(.top, 2)
+                    Text(row.1).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var modifiers: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Modifiers").font(.headline)
+            Text("Add after a + in the filename, before the extension. The converted file gets the clean name.")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(ModifierHelp.all, id: \.name) { item in
+                HStack(alignment: .top, spacing: 8) {
+                    Text(item.name).font(.caption.monospaced())
+                        .frame(width: 140, alignment: .leading)
+                    Text(item.effect).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Text("Combine them: holiday+min+1200px.jpg")
+                .font(.caption2).foregroundStyle(.tertiary)
+            Text("Re-encoding at a higher bitrate than the original is refused: it cannot add quality.")
+                .font(.caption2).foregroundStyle(.tertiary)
+        }
+    }
+
+    private var limits: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Not supported").font(.headline)
+            Text("Camera RAW (DNG, CR2, NEF), Apple Pages/Keynote/Numbers, spreadsheets (XLSX, CSV), archives (ZIP, RAR, 7z), fonts and 3D models. Each needs a different engine, and renaming is the wrong gesture for them.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Safety: a conversion is written to a hidden temporary file first, checked, and only then swapped in. An existing file is never overwritten. Originals are moved to the Trash, never deleted.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// One row of the modifier table.
+private struct ModifierHelp {
+    let name: String
+    let effect: String
+
+    static let all: [ModifierHelp] = [
+        ModifierHelp(name: "+min", effect: "strip metadata and compress hard; 96 kbps for audio"),
+        ModifierHelp(name: "+80 (1–100)", effect: "JPEG / WebP quality"),
+        ModifierHelp(name: "+1200px", effect: "fit the longest side, never enlarging"),
+        ModifierHelp(name: "+50%", effect: "scale both sides by 50%"),
+        ModifierHelp(name: "+ocr", effect: "read the text in a picture into .txt or .md"),
+        ModifierHelp(name: "+mute", effect: "drop the sound track from a video"),
+        ModifierHelp(name: "+5mb", effect: "keep the file under that size (mb, kb, gb)"),
+        ModifierHelp(name: "+720p", effect: "scale the video to that height"),
+        ModifierHelp(name: "+128kbps", effect: "audio bitrate, 8–320 (also +96k)"),
+        ModifierHelp(name: "+keep", effect: "leave the original next to the converted file")
+    ]
+}

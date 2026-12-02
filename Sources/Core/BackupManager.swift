@@ -46,7 +46,7 @@ final class BackupManager: @unchecked Sendable {
         // A writer can claim success and still emit the wrong container: check the bytes too.
         if let target, let actual = FileSignature.detect(url),
            !FileSignature.accepts(actual: actual, target: target) {
-            return Validation(ok: false, reason: "the output is a \\(actual.uppercased()) file, not .\\(target)")
+            return Validation(ok: false, reason: "the output is a \(actual.uppercased()) file, not .\(target)")
         }
         return Validation(ok: true, reason: humanSize(size))
     }
