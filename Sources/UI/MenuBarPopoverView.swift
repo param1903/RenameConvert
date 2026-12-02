@@ -61,6 +61,11 @@ struct MenuBarPopoverView: View {
 
                 Spacer(minLength: 0)
 
+                ConvertFileButton()
+            }
+
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
                 Button {
                     state.copyErrorLog()
                 } label: {
@@ -115,7 +120,7 @@ struct MenuBarPopoverView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(state.records) { record in
-                            ConversionRow(record: record)
+                            ConversionRow(record: record, onRetry: { state.retry(record) })
                             if record.id != state.records.last?.id {
                                 Divider().padding(.leading, 22)
                             }
@@ -161,39 +166,5 @@ struct MenuBarPopoverView: View {
         • photo.heic → photo.jpg
         • photo.jpg → photo+min.jpg
         """
-    }
-}
-
-private struct ConversionRow: View {
-    let record: ConversionRecord
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Image(systemName: record.isSuccess ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                .font(.system(size: 12))
-                .foregroundStyle(record.isSuccess ? Color.green : Color.red)
-                .padding(.top, 2)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.callout).lineLimit(1).truncationMode(.middle)
-                Text(record.message)
-                    .font(.caption2).foregroundStyle(.secondary)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 4)
-
-            Text(record.date, format: .dateTime.hour().minute())
-                .font(.caption2).foregroundStyle(.tertiary)
-        }
-        .padding(.vertical, 4)
-        .help(record.tooltip)
-    }
-
-    private var title: String {
-        record.sourceName == record.destinationName
-            ? record.sourceName
-            : "\(record.sourceName) → \(record.destinationName)"
     }
 }

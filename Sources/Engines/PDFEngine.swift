@@ -13,13 +13,17 @@ struct PDFEngine {
     }
 
     /// A PDF becomes text directly, or any other document through pandoc.
-    static func fromPDF(source: URL, target: String, output: URL, pandoc: String) throws -> EngineRun {
+    /// When the PDF has no text layer (a scan), its pages are rendered and read with Vision.
+    static func fromPDF(source: URL, target: String, output: URL, pandoc: String, magick: String?) throws -> EngineRun {
         var run = EngineRun()
         run.commands.append("PDFKit: read the text of \(source.lastPathComponent)")
-        let text = pdfText(source)
+        var text = pdfText(source)
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let magick {
+            text = try ocrText(source: source, magick: magick, run: &run)
+        }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             run.exitCode = 1
-            run.stderr = "This PDF has no text in it — most likely scanned pages (pictures of text)."
+            run.stderr = "This PDF has no text layer, and no readable text was found in its pages."
             return run
         }
         if ["txt", "md", "markdown"].contains(target) {
@@ -37,6 +41,30 @@ struct PDFEngine {
         run.commands.append(invocation.shellCommand)
         run.absorb(try CommandRunner.run(invocation))
         return run
+    }
+
+    /// OCR every page of a picture-only PDF. Returns "" when nothing readable was found.
+    private static func ocrText(source: URL, magick: String, run: inout EngineRun) throws -> String {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rc-ocr-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let pages = PDFDocument(url: source)?.pageCount ?? 0
+        var texts: [String] = []
+        for index in 0 ..< pages {
+            let page = folder.appendingPathComponent(String(format: "page-%04d.png", index))
+            let render = CommandInvocation(executable: magick, arguments: [
+                "-density", "200", "\(source.path)[\(index)]",
+                "-background", "white", "-flatten", page.path
+            ])
+            run.commands.append(render.shellCommand)
+            let rendered = try CommandRunner.run(render)
+            run.absorb(rendered)
+            guard rendered.exitCode == 0 else { return "" }
+            if let text = try? VisionEngine.recognise(page) { texts.append(text) }
+        }
+        return texts.joined(separator: "\n\n")
     }
 
     /// A text or document file as a single picture: typeset to PDF, insist it fits one page,

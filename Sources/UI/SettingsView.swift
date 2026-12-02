@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var state: AppState
     @StateObject private var login = LaunchAtLoginModel()
+    @StateObject private var audit = AuditModel()
 
     var body: some View {
         TabView {
@@ -12,6 +13,7 @@ struct SettingsView: View {
             AboutView().tabItem { Label("About", systemImage: "info.circle") }
         }
         .frame(width: 620, height: 600)
+        .sheet(isPresented: $audit.showing) { AuditSheet(model: audit) }
         .onAppear {
             state.refreshTools()
             login.refresh()
@@ -57,6 +59,9 @@ struct SettingsView: View {
 
             HStack(spacing: 8) {
                 Button("Other Folder...") { chooseFolder() }
+                Button("Check My Folders...") { audit.showing = true }
+                    .disabled(state.watchedFolders.isEmpty)
+                    .help("Find files whose contents disagree with their extension")
                 if !state.watchedFolders.isEmpty {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(state.watchedFolders) }
                 }

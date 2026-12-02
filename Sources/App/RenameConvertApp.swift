@@ -38,6 +38,8 @@ enum CLI {
             return dryRun(rest.first, keepOutput: rest.contains("--keep"))
         case "--convert":
             return convert(rest.first)
+        case "--audit":
+            return AuditCommand.run(rest.first)
         case "--login":
             return login(rest.first)
         case "--render-pdf":
@@ -184,6 +186,7 @@ enum CLI {
                                   (add --keep to inspect the probe file)
           --convert <file>        Full pipeline: convert, then move the original to the Trash
                                   (name it ...+keep.ext to leave the original in place)
+          --audit <folder>        List files whose contents disagree with their extension
           --login status|on|off   Show or set "open at login"
 
         Supported now:

@@ -231,17 +231,14 @@ Items 7-10 are "Batch 1", each verified on this Mac on 2026-12-01. Batch 2 (DOC,
 WMV/FLV/TS, OPUS, RST/Org/IPYNB and the ones marked unverified) stays **deferred until
 1-10 are done**.
 
-**Open question, PSD:** the user has a real Photoshop file on disk and wants PSD to PNG/JPG.
-A magick-written PSD failed to read back on 2026-12-01, so PSD is **not verified**. Ask for
-the file, test `magick <file>.psd out.png`, and only then schedule it. This is the first
-thing to do on 2026-12-02 after the greeting. A reminder notification is scheduled for
-09:00 IST. Candidate files found with `mdfind` on 2026-12-01 (all under
-`~/Library/CloudStorage/CloudMounter-OneDrive-Parambika/D/...`):
-`.../My Web Sites/Joomla/header6.psd` (smallest, best first test),
-`.../Tattvamasi Devi Bhagawad Small Invitation/Links/Temple from sunil Photographer-my changes merged layers.psd`
-(multi-layer), and scanned page exports under `.../Scriptures/stotrANi/Devi/`. Cloud-only
-files may need downloading from OneDrive first (`brctl download` will not work for
-CloudMounter mounts; open the file in Finder instead).
+**PSD — verified 2026-12-02, schedulable.** Real Photoshop files read fine with ImageMagick;
+the 2026-12-01 "PSD is broken" note was a bad test — a multi-layer PSD writes one numbered
+file per layer (`out-0.png … out-8.png`), so the single `out.png` never appeared. The correct
+recipe is `magick "<file>.psd" -flatten "<out>.png"` (verified on
+`.../My Web Sites/Joomla/header6.psd`: 957x200, 9 frames, clean RGBA PNG). **Gotcha:** the
+existing multi-page `[0]` selector fails on PSD ("no decode delegate" on a temp file), so the
+PSD branch must use `-flatten`, not `[0]`. Detection: bytes 0-3 are `8BPS`. Add it as item 11
+after Batch 1, and give it two smoke checks (single-layer and multi-layer).
 
 Full specs, acceptance tests and file hints: `~/Documents/opencode/RenameConvert-roadmap.md`.
 Do not start these unattended; the user will ask. Keep the standing rules: no new dependencies

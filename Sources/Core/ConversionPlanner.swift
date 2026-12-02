@@ -88,14 +88,24 @@ struct ConversionPlanner {
             let pdfSource = detected == "pdf" && target != "pdf"
             let photoFormat = detected ?? "jpg"
             let plainText = ["txt", "md", "markdown"].contains(target)
-            let label = pdfSource ? (plainText ? PDFEngine.displayName : "\(PDFEngine.displayName) + \(DocumentEngine.displayName)") : DocumentEngine.displayName
+            // No text layer means the pages are pictures; that is the only path that needs OCR.
+            let scanned = pdfSource && PDFEngine.pdfText(source)
+                .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            if scanned, resolver.path(for: .magick) == nil {
+                return Plan(engine: "None", run: nil,
+                            reason: "This PDF is a scan with no text layer. Reading it needs ImageMagick: brew install imagemagick")
+            }
+            let label = scanned
+                ? "\(PDFEngine.displayName) + \(VisionEngine.displayName) (OCR)"
+                : (pdfSource ? (plainText ? PDFEngine.displayName : "\(PDFEngine.displayName) + \(DocumentEngine.displayName)") : DocumentEngine.displayName)
             return Plan(engine: label, run: {
                 if photo {
                     return try DocumentEngine.embedImage(source: source, target: target, format: photoFormat,
                                                          output: output, pandoc: pandoc)
                 }
                 if pdfSource {
-                    return try PDFEngine.fromPDF(source: source, target: target, output: output, pandoc: pandoc)
+                    return try PDFEngine.fromPDF(source: source, target: target, output: output,
+                                                 pandoc: pandoc, magick: resolver.path(for: .magick))
                 }
                 return try DocumentEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
                                                   output: output, pandoc: pandoc)

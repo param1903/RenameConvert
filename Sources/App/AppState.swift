@@ -103,8 +103,8 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func enqueue(_ url: URL) {
-        guard !isPaused else { return }
+    func enqueue(_ url: URL, manual: Bool = false) {
+        guard manual || !isPaused else { return }
         let router = self.router
         let keep = keepOriginals
         beginWorking(url)
@@ -113,10 +113,22 @@ final class AppState: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.endWorking()
-                if outcome.record != nil || outcome.undo != nil { self.apply(outcome) }
+                if outcome.record != nil || outcome.undo != nil {
+                    self.apply(outcome)
+                } else if manual {
+                    // Picked by hand and nothing to do: say why instead of staying silent.
+                    self.insert(ConversionRecord.make(
+                        source: url, destination: nil, engine: "None", status: .success,
+                        message: "Nothing to do — this file already matches its name. Rename it to another format first, for example photo.heic → photo.jpg."
+                    ))
+                }
             }
         }
     }
+
+    /// A file the user picked explicitly. Runs exactly like a watcher event, but it works
+    /// while watching is paused and does not need the folder to be ticked.
+    func convertPicked(_ url: URL) { enqueue(url, manual: true) }
 
     // MARK: - Progress
 
@@ -156,7 +168,7 @@ final class AppState: ObservableObject {
         if record.isSuccess, !isPaused { NSSound(named: "Glass")?.play() }
     }
 
-    private func insert(_ record: ConversionRecord) {
+    func insert(_ record: ConversionRecord) {
         records.insert(record, at: 0)
         records = Array(records.prefix(Self.maxRecords))
     }
@@ -179,21 +191,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    // MARK: - Tools & clipboard
+    // MARK: - Tools
 
     func refreshTools() { tools = resolver.refresh() }
-
-    func copy(_ text: String) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents(); pasteboard.setString(text, forType: .string)
-    }
-
-    func copyErrorLog() { copy(diagnosticText()) }
-
-    func diagnosticText() -> String {
-        ConversionRecord.diagnosticReport(
-            watchedFolder: watchedFolders.isEmpty ? "none selected" : watchedFolders.map(\.path).joined(separator: ", "),
-            watcherState: watcherError.map { "error — \($0)" } ?? (isPaused ? "paused" : "active"),
-            tools: tools, records: records)
-    }
 }

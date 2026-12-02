@@ -212,6 +212,39 @@ printf '{"a": 1}\n' > "$TMP/downloaded.json"
 OUT="$("$BIN" --convert "$TMP/downloaded.json" 2>&1)"
 contains "a downloaded .json is ignored, not reported as a failure" "$OUT" "No conversion needed"
 [[ -f "$TMP/downloaded.json" ]] && ok "the .json download is left alone" || bad "the .json download was removed"
+echo "▸ 12/12 New: scanned PDF, folder audit, resize modifiers..."
+# A picture-only PDF has no text layer; Vision reads the rendered pages.
+if [[ -n "${FONT:-}" ]]; then
+    magick -size 900x300 xc:white -font "$FONT" -pointsize 64 -fill black \
+        -gravity center -annotate +0+0 'SCANNED PAGE' "$TMP/san.png" 2>/dev/null
+    magick "$TMP/san.png" "$TMP/scanpage.pdf" 2>/dev/null
+    cp "$TMP/scanpage.pdf" "$TMP/scanpage.txt"
+    OUT="$("$BIN" --convert "$TMP/scanpage.txt" 2>&1)"
+    contains "scanned PDF to text uses OCR" "$OUT" "OCR"
+    contains "scanned PDF text is extracted" "$(cat "$TMP/scanpage.txt" 2>/dev/null)" "SCANNED"
+fi
+# Folder audit: bytes disagree with the extension.
+magick -size 80x60 xc:teal "$TMP/audit-good.jpg" 2>/dev/null
+cp "$TMP/audit-good.jpg" "$TMP/audit-wrong.png"
+contains "folder audit finds a mislabelled file" "$("$BIN" --audit "$TMP" 2>&1)" "audit-wrong.png"
+# Resize modifiers: longest side, and a percentage.
+magick -size 2000x1500 xc:gray "$TMP/big.png" 2>/dev/null
+cp "$TMP/big.png" "$TMP/big+1200px.jpg"
+OUT="$("$BIN" --dry-run "$TMP/big+1200px.jpg" --keep 2>&1)"
+PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+contains "resize +1200px gives 1200x900" "$(magick identify -format '%wx%h' "$PROBE" 2>/dev/null)" "1200x900"
+rm -f "$PROBE"
+cp "$TMP/big.png" "$TMP/half+50%.jpg"
+OUT="$("$BIN" --dry-run "$TMP/half+50%.jpg" --keep 2>&1)"
+PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+contains "resize +50% gives 1000x750" "$(magick identify -format '%wx%h' "$PROBE" 2>/dev/null)" "1000x750"
+rm -f "$PROBE"
+magick -size 400x300 xc:gray "$TMP/small.png" 2>/dev/null
+cp "$TMP/small.png" "$TMP/small+1200px.jpg"
+OUT="$("$BIN" --dry-run "$TMP/small+1200px.jpg" --keep 2>&1)"
+PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+contains "resize +1200px never enlarges" "$(magick identify -format '%wx%h' "$PROBE" 2>/dev/null)" "400x300"
+rm -f "$PROBE"
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"
 if [[ $FAIL -gt 0 ]]; then

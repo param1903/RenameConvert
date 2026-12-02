@@ -13,15 +13,12 @@ struct VisionEngine {
         parsed.has("ocr") && textTargets.contains(parsed.targetExtension)
     }
 
-    static func convert(source: URL, target: String, modifiers: [String], output: URL) throws -> EngineRun {
-        var run = EngineRun()
-        run.commands.append("AppleVision VNRecognizeTextRequest: \(source.lastPathComponent) → \(output.lastPathComponent)")
-
-        guard let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
+    /// Text recognised in one image, in reading order. Throws with a plain-language reason
+    /// when the image cannot be read. Used by `convert` and by scanned-PDF OCR.
+    static func recognise(_ url: URL) throws -> String {
+        guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(imageSource, 0, nil) else {
-            run.exitCode = 1
-            run.stderr = "Could not read \(source.lastPathComponent) as an image."
-            return run
+            throw OCRError("Could not read \(url.lastPathComponent) as an image.")
         }
 
         let request = VNRecognizeTextRequest()
@@ -32,9 +29,7 @@ struct VisionEngine {
         do {
             try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         } catch {
-            run.exitCode = 1
-            run.stderr = "Vision OCR failed: \(error.localizedDescription)"
-            return run
+            throw OCRError("Vision OCR failed: \(error.localizedDescription)")
         }
 
         let observations = (request.results ?? []).sorted { left, right in
@@ -44,15 +39,27 @@ struct VisionEngine {
             return left.boundingBox.minX < right.boundingBox.minX
         }
         let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-
         guard !lines.isEmpty else {
+            throw OCRError("No readable text was found in \(url.lastPathComponent).")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static func convert(source: URL, target: String, modifiers: [String], output: URL) throws -> EngineRun {
+        var run = EngineRun()
+        run.commands.append("AppleVision VNRecognizeTextRequest: \(source.lastPathComponent) → \(output.lastPathComponent)")
+
+        let text: String
+        do {
+            text = try recognise(source)
+        } catch {
             run.exitCode = 1
-            run.stderr = "No readable text was found in \(source.lastPathComponent)."
+            run.stderr = error.localizedDescription
             return run
         }
 
         do {
-            try (lines.joined(separator: "\n") + "\n").write(to: output, atomically: true, encoding: .utf8)
+            try (text + "\n").write(to: output, atomically: true, encoding: .utf8)
         } catch {
             run.exitCode = 1
             run.stderr = "Could not write the text file: \(error.localizedDescription)"
@@ -60,3 +67,10 @@ struct VisionEngine {
         return run
     }
 }
+
+struct OCRError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+

@@ -23,6 +23,9 @@ struct ImageEngine {
     ) -> CommandInvocation {
         var arguments: [String] = ["\(source.path)[0]", "-auto-orient"]
 
+        if let resize = resizeArgument(modifiers: modifiers) {
+            arguments += ["-resize", resize]
+        }
         if let quality = quality(target: target, modifiers: modifiers) {
             arguments += ["-quality", String(quality)]
         }
@@ -49,6 +52,22 @@ struct ImageEngine {
         run.commands.append(invocation.shellCommand)
         run.absorb(try CommandRunner.run(invocation))
         return run
+    }
+
+    /// `+1200px` fits the longest side to 1200 px and never enlarges; `+50%` scales both sides.
+    /// Resizing happens before quality/`min` processing so compression applies to the result.
+    static func resizeArgument(modifiers: [String]) -> String? {
+        for modifier in modifiers {
+            if modifier.hasSuffix("px"),
+               let value = Int(modifier.dropLast(2)), value > 0 {
+                return "\(value)x\(value)>"
+            }
+            if modifier.hasSuffix("%"),
+               let value = Int(modifier.dropLast()), value > 0, value <= 400 {
+                return "\(value)%"
+            }
+        }
+        return nil
     }
 
     static func quality(target: String, modifiers: [String]) -> Int? {
