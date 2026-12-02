@@ -91,6 +91,7 @@ struct EngineRun {
     var commands: [String] = []
     var exitCode: Int32 = 0
     var stderr: String = ""
+    var message: String?
     var timedOut: Bool = false
 
     var succeeded: Bool { exitCode == 0 && !timedOut }

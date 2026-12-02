@@ -88,7 +88,7 @@ final class ConversionRouter: @unchecked Sendable {
         }
         guard report.succeeded else {
             return failure(source: source, destination: destination, engine: plan.engine,
-                           message: "\(plan.engine) failed with exit code \(report.exitCode). The original is untouched.",
+                           message: report.message ?? "\(plan.engine) failed with exit code \(report.exitCode). The original is untouched.",
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
         }
 

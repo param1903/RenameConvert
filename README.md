@@ -131,13 +131,14 @@ gets the clean name.
 
 | Modifier | Effect | Works on |
 |----------|--------|----------|
-| `+min` | strip metadata, compress hard | pictures |
+| `+min` | strip metadata, compress hard (audio: 96 kbps) | pictures, audio |
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+720p`, `+1080p` | scale to that height | video |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
+| `+128kbps` | lossy audio bitrate, 8–320 (e.g. `song+96kbps.mp3`) | MP3, M4A, AAC, OGG |
 | `+50%` | scale both sides by 50% | pictures |
 | `+keep` | leave the original in place (clean name when the format changes) | everything |
 
@@ -215,7 +216,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 79 checks, no network, no files left behind. The last group renames a file and
+messages — 83 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes

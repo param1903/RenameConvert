@@ -284,6 +284,30 @@ magick "$TMP/flat.png" "$TMP/design.psd" 2>/dev/null
 cp "$TMP/design.psd" "$TMP/design-copy.png"
 "$BIN" --convert "$TMP/design-copy.png" >/dev/null 2>&1
 contains "PSD becomes a PNG" "$(file -b "$TMP/design-copy.png")" "PNG image data"
+echo "▸ 14/14 Audio modifiers..."
+if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=2" -b:a 128k "$TMP/base128.mp3"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=2" "$TMP/basecd.wav"
+    rate() { ffprobe -v error -select_streams a:0 -show_entries stream=bit_rate -of csv=p=0 "$1" 2>/dev/null; }
+    # Upscaling must be refused, not faked.
+    cp "$TMP/base128.mp3" "$TMP/loud+256kbps.mp3"
+    contains "audio upscale is refused" "$("$BIN" --dry-run "$TMP/loud+256kbps.mp3" 2>&1)" "cannot add quality"
+    # A lower bitrate is honoured.
+    cp "$TMP/base128.mp3" "$TMP/small+96kbps.mp3"
+    OUT="$("$BIN" --dry-run "$TMP/small+96kbps.mp3" --keep 2>&1)"
+    PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+    contains "+96kbps produces a 96 kbps file" "$(rate "$PROBE")" "96000"
+    rm -f "$PROBE"
+    # +min is a 96 kbps setting for audio.
+    cp "$TMP/base128.mp3" "$TMP/tiny+min.mp3"
+    OUT="$("$BIN" --dry-run "$TMP/tiny+min.mp3" --keep 2>&1)"
+    PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
+    contains "+min compresses audio to 96 kbps" "$(rate "$PROBE")" "96000"
+    rm -f "$PROBE"
+    # Lossless targets cannot take a bitrate.
+    cp "$TMP/basecd.wav" "$TMP/cd+128kbps.wav"
+    contains "lossless targets explain themselves" "$("$BIN" --dry-run "$TMP/cd+128kbps.wav" 2>&1)" "lossless format"
+fi
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"
 if [[ $FAIL -gt 0 ]]; then

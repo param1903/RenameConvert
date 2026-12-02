@@ -4,6 +4,24 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] — 2026-12-02
+
+### Added
+
+- **Audio quality modifiers.** `song+96kbps.mp3` picks the bitrate (8–320), and `song+min.mp3`
+  compresses to 96 kbps. Before this, a `+128kbps` in the name was silently ignored and every
+  MP3 was written at 192 kbps.
+- **Upscaling is refused, not faked.** Renaming a 128 kbps file to `+256kbps` now says
+  *"This file is already 128 kbps. Re-encoding at 256 kbps cannot add quality, so nothing was
+  changed."* — the original is untouched.
+- **Lossless targets explain themselves.** `+128kbps` or `+min` on WAV, FLAC or AIFF says a
+  bitrate does not apply and points at MP3/M4A/AAC/OGG instead.
+
+### Changed
+
+- A refusal from an engine is now the headline message in the history row instead of a generic
+  "FFmpeg failed with exit code 1".
+
 ## [0.2.1] — 2026-12-02
 
 ### Added

@@ -94,13 +94,14 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, aiff** → **mp3, m4a, aac, wav, flac,
 
 | modifier | what it does | works on |
 |----------|--------------|----------|
-| `+min` | strip metadata and compress hard | pictures |
+| `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio |
 | `+NN` (1–100) | JPEG/WebP quality, e.g. `photo+80.jpg` | pictures |
 | `+ocr` | read the text in a picture into `.txt`/`.md` | pictures → text |
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+720p`, `+1080p` | scale to that height | video |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
+| `+128kbps` | lossy audio bitrate, 8–320 kbps | MP3, M4A, AAC, OGG |
 | `+50%` | scale both sides by 50% | pictures |
 | `+keep` | leave the original next to the new file (clean name when the format changes) | everything |
 
@@ -116,5 +117,5 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, aiff** → **mp3, m4a, aac, wav, flac,
 
 ## Totals
 
-420+ usable source→target pairs, plus 9 modifiers. All of it runs on this Mac with the four tools
+420+ usable source→target pairs, plus 10 modifiers. All of it runs on this Mac with the four tools
 already installed (ImageMagick, FFmpeg, Pandoc, Tectonic), plus librsvg for SVG drawings.

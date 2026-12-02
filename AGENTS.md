@@ -173,6 +173,12 @@ Rules of thumb:
 - **GIF output needs a palette pass** (`palettegen`/`paletteuse`); plain `-f gif` mutes colours.
   A video renamed `.gif` must animate, not take a still frame.
 
+- **Audio modifiers (0.2.2):** `+128kbps` / `+96k` sets a lossy bitrate (8-320) for MP3, M4A,
+  AAC and OGG; `+min` means 96 kbps. **Upscaling is refused** in `MediaEngine.audioRefusal` when
+  the requested bitrate exceeds the source (ffprobe, in bps — convert to kbps before comparing).
+  Lossless targets (WAV/FLAC/AIFF) reject a bitrate with an explanation. Refusals set
+  `EngineRun.message`, which `ConversionRouter` puts in the row instead of "exit code 1".
+
 ## Folders (multi-folder watching)
 
 - `FolderCatalog` lists Desktop, Documents, Downloads, Movies, Music, Pictures and stores the
@@ -258,6 +264,10 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
 (except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
 
 ## Progress log (newest first)
+
+- **2026-12-02 — v0.2.2** released. Audio modifiers: `+96kbps` (8-320) and `+min` (96 kbps) for
+  MP3/M4A/AAC/OGG; upscaling is refused with a plain message; WAV/FLAC/AIFF explain that a
+  bitrate does not apply. Smoke 83 checks.
 
 - **2026-12-02 — v0.2.1** released. Feedback fix: a hand-picked conversion now opens the popover
   and the row says "name (converted)" when the name does not change — converting in place used to
