@@ -193,6 +193,16 @@ Rules of thumb:
   rule. RST/Org are only *targets*: after a rename they are indistinguishable from Markdown.
 - `SettingsView` now has four tabs: Folders, Formats, Tools, About (`FormatsView.swift`).
 
+## Testing notes (2026-12-02)
+
+- **`FileSignature.alreadyMatches` now takes the source URL.** Plain text covers several real
+  formats: HTML (`<html`), RTF (`{\rtf`) and TeX (`\documentclass`) are detected from the bytes,
+  because the extension alone cannot be trusted. `txt`/`md`/`markdown` stay lenient.
+- **Ogg and Opus are the same container family** in `accepts`; writing `.ogg` produces Opus.
+- **The smoke suite owns its Trash.** It stamps the start time and deletes only `*-original*`
+  entries newer than that stamp; anything already in the Trash is left alone.
+- **Section numbering is 1/18 … 18/18**; keep it when adding sections.
+
 ## Folders (multi-folder watching)
 
 - `FolderCatalog` lists Desktop, Documents, Downloads, Movies, Music, Pictures and stores the
@@ -278,6 +288,12 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
 (except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
 
 ## Progress log (newest first)
+
+- **2026-12-02 — v0.3.2** — smoke suite 93 → 134 checks: edge cases, a full format matrix,
+  packaging and timing; the suite now leaves zero Trash entries and the numbering is fixed.
+  Two real bugs fell out of the matrix: text→HTML/RTF was silently skipped, and `.ogg` output
+  was rejected although Ogg Opus is correct. **Next:** Batch 2 leftovers (RAW needs darktable,
+  Pages/Keynote needs automation) only if the user asks.
 
 - **2026-12-02 — v0.3.0** released. Batch 2: WMV/FLV/TS as video sources, OPUS both ways, legacy
   `.doc` via textutil, RST/Org/ipynb document targets and ipynb as a source, plus a Settings →

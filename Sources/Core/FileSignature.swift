@@ -31,9 +31,10 @@ enum FileSignature {
         if actual == target { return true }
         switch target {
         case "docx", "odt", "epub": return actual == "zip"
-        case "txt", "md", "markdown", "html", "tex": return actual == "text" || actual == "rtf"
+        case "txt", "md", "markdown", "html", "tex", "rtf": return actual == "text" || actual == "rtf"
         case "mp4", "mov", "m4v", "m4a": return ["mp4", "mov", "m4v", "m4a"].contains(actual)
         case "aac": return actual == "aac" || actual == "m4a"
+        case "ogg", "opus": return actual == "ogg" || actual == "opus"
         case "heic", "avif": return actual == "heic" || actual == "avif"
         default: return false
         }
@@ -44,16 +45,37 @@ enum FileSignature {
     /// The name alone is not evidence: `scan.tiff` renamed `scan.pdf` carries `.pdf` but holds TIFF
     /// bytes, and must still be converted. So the bytes decide, except for the families the sniffer
     /// reports generically (ZIP containers, plain text, ISO-BMFF video), where the extension is.
-    static func alreadyMatches(detected: String?, target: String, extensionMatches: Bool) -> Bool {
+    static func alreadyMatches(source: URL, detected: String?, target: String, extensionMatches: Bool) -> Bool {
         guard let detected else { return extensionMatches }
         if detected == target { return true }
         guard extensionMatches else { return false }
         switch detected {
-        case "text": return ["txt", "md", "markdown", "rtf", "html", "tex"].contains(target)
+        case "text":
+            // Plain text spans several real formats. Ask the bytes whether they already are
+            // the one the new name promises, so Markdown renamed `.html` really converts.
+            switch target {
+            case "html":
+                let text = head(source).lowercased()
+                return text.contains("<html") || text.contains("<!doctype html")
+            case "rtf":
+                return head(source).hasPrefix("{\\rtf")
+            case "tex":
+                let text = head(source)
+                return text.contains("\\documentclass") || text.contains("\\begin{document}")
+            default:
+                return ["txt", "md", "markdown"].contains(target)
+            }
         case "zip": return ["docx", "odt", "epub"].contains(target)
         case "mp4", "mov", "m4v": return ["mp4", "mov", "m4v"].contains(target)
         default: return false
         }
+    }
+
+    /// The first stretch of a file as text, for the format checks above.
+    private static func head(_ url: URL, bytes: Int = 2048) -> String {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return "" }
+        defer { try? handle.close() }
+        return String(decoding: (try? handle.read(upToCount: bytes)) ?? Data(), as: UTF8.self)
     }
 
     static func detect(_ url: URL) -> String? {

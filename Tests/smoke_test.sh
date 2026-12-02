@@ -19,12 +19,14 @@ contains() {
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/renameconvert-smoke.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
-echo "▸ 1/9 Building (release)…"
+STAMP="$TMP/.started"
+touch "$STAMP"
+echo "▸ 1/18 Building (release)…"
 if ! swift build -c release > "$TMP/build.log" 2>&1; then cat "$TMP/build.log"; echo "❌ Build failed"; exit 1; fi
 BIN="$(swift build -c release --show-bin-path)/RenameConvert"
 [[ -x "$BIN" ]] || { echo "❌ Binary not found at $BIN"; exit 1; }
 ok "release binary built"
-echo "▸ 2/9 Filename parser…"
+echo "▸ 2/18 Filename parser…"
 OUT="$("$BIN" --parse "clip+mute+5mb.mp4")"
 contains "modifiers before extension" "$OUT" "stem: clip"
 contains "modifier list" "$OUT" "modifiers: mute, 5mb"
@@ -41,11 +43,11 @@ contains "keep modifier parsed" "$OUT" "modifiers: keep"
 contains "keep modifier cleaned from name" "$OUT" "output name: note.pdf"
 OUT="$("$BIN" --parse ".DS_Store" 2>&1)"
 contains "hidden files rejected" "$OUT" "is not a convertible filename"
-echo "▸ 3/9 Tool resolution (no shell PATH)…"
+echo "▸ 3/18 Tool resolution (no shell PATH)…"
 OUT="$("$BIN" --tools)"
 contains "ImageMagick resolved" "$OUT" "magick=/opt/homebrew/bin/magick"
 contains "FFmpeg resolved" "$OUT" "ffmpeg=/opt/homebrew/bin/ffmpeg"
-echo "▸ 4/9 ImageMagick dry runs…"
+echo "▸ 4/18 ImageMagick dry runs…"
 if ! magick -size 320x240 gradient:red-blue "$TMP/base.png" 2>"$TMP/magick.log"; then
     cat "$TMP/magick.log"
     echo "❌ Could not create the test image"
@@ -78,7 +80,7 @@ cp "$TMP/base.png" "$TMP/photo+80.jpg"
 OUT="$("$BIN" --dry-run "$TMP/photo+80.jpg" --keep 2>&1)"
 contains "quality modifier becomes -quality 80" "$OUT" "-quality 80"
 rm -f "$TMP/.renameconvert-dryrun.jpg"
-echo "▸ 5/9 Media engine (FFmpeg)…"
+echo "▸ 5/18 Media engine (FFmpeg)…"
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=320x240:rate=15:duration=2" \
         -f lavfi -i "sine=frequency=440:duration=2" \
@@ -104,7 +106,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
 else
     echo "  … ffmpeg missing, skipping"
 fi
-echo "▸ 6/9 Document + OCR engines…"
+echo "▸ 6/18 Document + OCR engines…"
 if command -v pandoc >/dev/null 2>&1; then
     printf '# Smoke test\n\nHello **world**.\n' > "$TMP/source.md"
     pandoc "$TMP/source.md" -o "$TMP/source.docx"
@@ -127,7 +129,7 @@ if [[ -n "$FONT" ]]; then
 else
     echo "  … no usable font, skipping OCR test"
 fi
-echo "▸ 7/9 Trash naming (originals keep their real format)..."
+echo "▸ 7/18 Trash naming (originals keep their real format)..."
 cp "$TMP/scan.png" "$TMP/trashcheck+min.png"
 OUT="$("$BIN" --convert "$TMP/trashcheck+min.png" 2>&1)"
 contains "trash: conversion ran" "$OUT" "original in Trash as trashcheck-original.png"
@@ -138,7 +140,7 @@ cp "$TMP/scan.png" "$TMP/clash-original.png"; cp "$TMP/scan.png" "$TMP/clash+min
 "$BIN" --convert "$TMP/clash+min.png" >/dev/null 2>&1
 [[ -f "$HOME/.Trash/clash-original 2.png" ]] && ok "trash: name clash gets a number" || bad "trash: clash was not renamed"
 rm -f "$HOME/.Trash/trashcheck-original.png" "$HOME/.Trash/clash-original 2.png" "$TMP/trashcheck.png" "$TMP/clash.png" "$TMP/clash-original.png" "$TMP/clash+min.png"
-echo "▸ 8/9 +keep leaves the original in place..."
+echo "▸ 8/18 +keep leaves the original in place..."
 cp "$TMP/scan.png" "$TMP/keeptest+min+keep.png"
 OUT="$("$BIN" --convert "$TMP/keeptest+min+keep.png" 2>&1)"
 contains "keep: conversion ran" "$OUT" "original kept as keeptest-original.png"
@@ -167,7 +169,7 @@ contains "pdf: the print step ran" "$OUT" "exit code: 0"
 cp "$TMP/source.docx" "$TMP/typo+pdf.docx"
 contains "format used as a modifier is explained" "$("$BIN" --convert "$TMP/typo+pdf.docx" 2>&1)" "is a file format, not a modifier"
 [[ -f "$TMP/typo+pdf.docx" ]] && ok "that mistake changes nothing" || bad "typo input was touched"
-echo "▸ 9/9 .app bundle…"
+echo "▸ 9/18 .app bundle…"
 if ./build_app.sh > "$TMP/bundle.log" 2>&1; then ok "build_app.sh completed"
 else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; fi
 [[ -x "build/RenameConvert.app/Contents/MacOS/RenameConvert" ]] && ok "app bundle contains the executable" || bad "app bundle executable missing"
@@ -175,7 +177,7 @@ else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; 
 [[ -f "build/RenameConvert.app/Contents/Resources/AppIcon.icns" ]] && ok "app icon bundled" || bad "app icon missing"
 [[ -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon.png" && -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon@2x.png" ]] && ok "menu bar icon bundled (1x + 2x)" || bad "menu bar icon missing"
 contains "tectonic is listed by --tools" "$("$BIN" --tools 2>&1)" "tectonic"
-echo "▸ 10/10 New cross-kind conversions..."
+echo "▸ 10/18 New cross-kind conversions..."
 printf '# Note\n\nHello world.\n' > "$TMP/note.md"
 cp "$TMP/note.md" "$TMP/note.png"
 contains "text → picture fits on one page" "$("$BIN" --dry-run "$TMP/note.png" 2>&1)" "exit code: 0"
@@ -190,7 +192,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
     contains "video → picture is reported as a success" "$OUT" "[SUCCESS]"
 fi
 cp "$TMP/report.pdf" "$TMP/read.pdf" 2>/dev/null; cp "$TMP/source.docx" "$TMP/read2.md"; contains "document wrapper still works" "$("$BIN" --dry-run "$TMP/read2.md" 2>&1)" "exit code: 0"
-echo "▸ 11/11 A rename goes through the real router, not just --dry-run..."
+echo "▸ 11/18 A rename goes through the real router, not just --dry-run..."
 cp "$TMP/base.png" "$TMP/renamed.jpg"
 OUT="$("$BIN" --convert "$TMP/renamed.jpg" 2>&1)"
 contains "png bytes renamed .jpg really become a JPEG" "$(file -b "$TMP/renamed.jpg")" "JPEG image data"
@@ -212,7 +214,7 @@ printf '{"a": 1}\n' > "$TMP/downloaded.json"
 OUT="$("$BIN" --convert "$TMP/downloaded.json" 2>&1)"
 contains "a downloaded .json is ignored, not reported as a failure" "$OUT" "No conversion needed"
 [[ -f "$TMP/downloaded.json" ]] && ok "the .json download is left alone" || bad "the .json download was removed"
-echo "▸ 12/12 New: scanned PDF, folder audit, resize modifiers..."
+echo "▸ 12/18 New: scanned PDF, folder audit, resize modifiers..."
 # A picture-only PDF has no text layer; Vision reads the rendered pages.
 if [[ -n "${FONT:-}" ]]; then
     magick -size 900x300 xc:white -font "$FONT" -pointsize 64 -fill black \
@@ -245,7 +247,7 @@ OUT="$("$BIN" --dry-run "$TMP/small+1200px.jpg" --keep 2>&1)"
 PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
 contains "resize +1200px never enlarges" "$(magick identify -format '%wx%h' "$PROBE" 2>/dev/null)" "400x300"
 rm -f "$PROBE"
-echo "▸ 13/13 Batch 1 formats..."
+echo "▸ 13/18 Batch 1 formats..."
 if command -v rsvg-convert >/dev/null 2>&1; then
     printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#1a73e8"/><text x="20" y="80" font-family="Helvetica" font-size="40" fill="#fff">RC</text></svg>' > "$TMP/logo.svg"
     cp "$TMP/logo.svg" "$TMP/logo.png"
@@ -284,7 +286,7 @@ magick "$TMP/flat.png" "$TMP/design.psd" 2>/dev/null
 cp "$TMP/design.psd" "$TMP/design-copy.png"
 "$BIN" --convert "$TMP/design-copy.png" >/dev/null 2>&1
 contains "PSD becomes a PNG" "$(file -b "$TMP/design-copy.png")" "PNG image data"
-echo "▸ 14/14 Audio modifiers..."
+echo "▸ 14/18 Audio modifiers..."
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=2" -b:a 128k "$TMP/base128.mp3"
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=2" "$TMP/basecd.wav"
@@ -308,7 +310,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
     cp "$TMP/basecd.wav" "$TMP/cd+128kbps.wav"
     contains "lossless targets explain themselves" "$("$BIN" --dry-run "$TMP/cd+128kbps.wav" 2>&1)" "lossless format"
 fi
-echo "▸ 15/15 Batch 2 formats..."
+echo "▸ 15/18 Batch 2 formats..."
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=160x120:rate=10:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/clip.flv" 2>/dev/null
     cp "$TMP/clip.flv" "$TMP/fromflv.mp4"
@@ -347,6 +349,104 @@ printf '%s' '{"cells":[{"cell_type":"markdown","metadata":{},"source":["# From n
 cp "$TMP/nb.md" "$TMP/notebook.md"
 "$BIN" --convert "$TMP/notebook.md" >/dev/null 2>&1
 contains "Notebook becomes Markdown" "$(head -3 "$TMP/notebook.md" 2>/dev/null)" "From notebook"
+echo "▸ 16/18 Edge cases (names, damaged files, permissions)..."
+magick -size 200x150 xc:'#2b6cb0' "$TMP/src.png" 2>/dev/null
+for name in "my photo (1)" "café ☕" "हिंदी नाम" "ગુજરાતી નામ"; do
+    cp "$TMP/src.png" "$TMP/$name.jpg"
+    "$BIN" --convert "$TMP/$name.jpg" >/dev/null 2>&1
+    contains "name accepted: $name" "$(file -b "$TMP/$name.jpg" 2>/dev/null)" "JPEG image data"
+done
+: > "$TMP/empty.jpg"
+contains "0-byte file is refused" "$("$BIN" --convert "$TMP/empty.jpg" 2>&1)" "empty (0 bytes)"
+head -c 120 "$TMP/src.png" > "$TMP/broken.jpg"
+BEFORE="$(shasum "$TMP/broken.jpg" | cut -d' ' -f1)"
+"$BIN" --convert "$TMP/broken.jpg" >/dev/null 2>&1
+contains "truncated file is left byte-for-byte alone" "$(shasum "$TMP/broken.jpg" | cut -d' ' -f1)" "$BEFORE"
+mkdir -p "$TMP/ro"; cp "$TMP/src.png" "$TMP/ro/frozen.jpg"; SIZE="$(stat -f%z "$TMP/ro/frozen.jpg")"
+chmod 555 "$TMP/ro"
+contains "read-only folder fails cleanly" "$("$BIN" --convert "$TMP/ro/frozen.jpg" 2>&1)" "FAILED"
+contains "file in a read-only folder is intact" "$(stat -f%z "$TMP/ro/frozen.jpg")" "$SIZE"
+chmod 755 "$TMP/ro"
+contains "missing path errors" "$("$BIN" --convert "$TMP/nowhere.jpg" 2>&1)" "File not found"
+VOL=0
+for i in $(seq -w 1 50); do
+    cp "$TMP/src.png" "$TMP/vol$i+keep.jpg"
+    "$BIN" --convert "$TMP/vol$i+keep.jpg" >/dev/null 2>&1 || continue
+    file -b "$TMP/vol$i.jpg" 2>/dev/null | grep -q JPEG && VOL=$((VOL + 1))
+done
+contains "50 files convert in a batch" "$VOL" "50"
+
+echo "▸ 17/18 Format matrix (every writable target)..."
+magick -size 240x180 gradient:red-blue "$TMP/m-src.png" 2>/dev/null
+for tgt in jpg webp tiff gif bmp avif ico; do
+    cp "$TMP/m-src.png" "$TMP/m.$tgt"
+    "$BIN" --convert "$TMP/m.$tgt" >/dev/null 2>&1
+    case "$tgt" in
+        jpg)  want="JPEG image data" ;;
+        webp) want="Web/P image" ;;
+        tiff) want="TIFF image data" ;;
+        gif)  want="GIF image data" ;;
+        bmp)  want="bitmap" ;;
+        avif) want="AVIF" ;;
+        ico)  want="icon resource" ;;
+    esac
+    contains "picture target .$tgt" "$(file -b "$TMP/m.$tgt" 2>/dev/null)" "$want"
+done
+if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=1" "$TMP/m-src.wav"
+    for tgt in mp3 m4a aac flac ogg opus aiff; do
+        cp "$TMP/m-src.wav" "$TMP/m.$tgt"
+        "$BIN" --convert "$TMP/m.$tgt" >/dev/null 2>&1
+        case "$tgt" in
+            mp3) codec="mp3" ;;
+            m4a|aac) codec="aac" ;;
+            flac) codec="flac" ;;
+            ogg|opus) codec="opus" ;;
+            aiff) codec="pcm_s16be" ;;
+        esac
+        contains "audio target .$tgt" "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$TMP/m.$tgt" 2>/dev/null)" "$codec"
+    done
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=160x120:rate=10:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/m-src.mp4"
+    for tgt in mov m4v mkv webm avi; do
+        cp "$TMP/m-src.mp4" "$TMP/m.$tgt"
+        "$BIN" --convert "$TMP/m.$tgt" >/dev/null 2>&1
+        if [[ "$tgt" == "webm" ]]; then want="vp9"; else want="h264"; fi
+        contains "video target .$tgt" "$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$TMP/m.$tgt" 2>/dev/null)" "$want"
+    done
+fi
+printf '# Matrix\n\nSome text.\n' > "$TMP/m-src.md"
+for tgt in txt docx odt rtf html epub pdf; do
+    cp "$TMP/m-src.md" "$TMP/m.$tgt"
+    "$BIN" --convert "$TMP/m.$tgt" >/dev/null 2>&1
+    case "$tgt" in
+        docx) want="Microsoft Word 2007+" ;;
+        odt)  want="OpenDocument Text" ;;
+        rtf)  want="Rich Text Format" ;;
+        html) want="HTML document" ;;
+        epub) want="EPUB" ;;
+        pdf)  want="PDF document" ;;
+        *)    want="text" ;;
+    esac
+    contains "document target .$tgt" "$(file -b "$TMP/m.$tgt" 2>/dev/null)" "$want"
+done
+
+echo "▸ 18/18 Release packaging and timing..."
+BUNDLE="build/RenameConvert.app"
+VERSION_IN_SCRIPT="$(sed -n 's/^VERSION="\(.*\)"$/\1/p' build_app.sh | head -1)"
+contains "bundle version matches build_app.sh" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "$VERSION_IN_SCRIPT"
+contains "bundle identifier present" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "com.param.renameconvert"
+contains "principal class is NSApplication" "$(/usr/libexec/PlistBuddy -c 'Print NSPrincipalClass' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "NSApplication"
+check "ad-hoc signature verifies" "codesign --verify --deep --strict '$BUNDLE' >/dev/null 2>&1"
+contains "bundled binary runs" "$("$BUNDLE/Contents/MacOS/RenameConvert" --tools 2>&1 | head -1)" "magick="
+magick -size 800x600 gradient:red-blue "$TMP/timed.png" 2>/dev/null
+cp "$TMP/timed.png" "$TMP/timed.jpg"
+START="$(python3 -c 'import time;print(time.time())')"
+"$BIN" --convert "$TMP/timed.jpg" >/dev/null 2>&1
+ELAPSED="$(python3 -c "import time;print(round(time.time()-$START, 2))")"
+FAST="$(awk -v e="$ELAPSED" 'BEGIN{print (e < 3) ? "yes" : "no"}')"
+contains "image conversion under 3 s (${ELAPSED}s)" "$FAST" "yes"
+# Remove only what this run put in the Trash; anything already there is left alone.
+find "$HOME/.Trash" -maxdepth 1 -type f -name '*-original*' -newer "$STAMP" -delete 2>/dev/null
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL"
 if [[ $FAIL -gt 0 ]]; then

@@ -32,7 +32,7 @@ enum FolderAudit {
                       let detected = FileSignature.detect(url),
                       detected != "zip", detected != "text" else { continue }
                 let sameExtension = url.pathExtension.lowercased() == parsed.targetExtension
-                if FileSignature.alreadyMatches(detected: detected, target: parsed.targetExtension,
+                if FileSignature.alreadyMatches(source: url, detected: detected, target: parsed.targetExtension,
                                                 extensionMatches: sameExtension) { continue }
                 found.append(Mismatch(url: url, realFormat: detected, target: parsed.targetExtension))
             }

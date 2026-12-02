@@ -51,7 +51,7 @@ final class ConversionRouter: @unchecked Sendable {
         // holds TIFF data, and must be converted.
         let sameExtension = source.pathExtension.lowercased() == target
         if !parsed.hasModifiers,
-           FileSignature.alreadyMatches(detected: detected, target: target, extensionMatches: sameExtension) {
+           FileSignature.alreadyMatches(source: source, detected: detected, target: target, extensionMatches: sameExtension) {
             // When the bytes could not be identified, "it already matches" is only a guess — and
             // the watcher only ever sees the new name. Stay quiet only for formats this app can
             // never write (a plain rename of notes.bin); anything else gets a real attempt, so a

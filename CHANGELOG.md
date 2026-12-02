@@ -4,6 +4,32 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] — 2026-12-02
+
+### Added
+
+- **The smoke suite grew from 93 to 134 checks** and now covers:
+  - **edge cases** — spaces, emoji, Hindi and Gujarati filenames, 0-byte files, truncated
+    files, read-only folders, missing paths, and a 50-file batch;
+  - **a format matrix** — every writable picture, audio, video and document target is
+    converted and checked for the right container or codec;
+  - **packaging and timing** — bundle version vs `build_app.sh`, bundle id, `NSPrincipalClass`,
+    `codesign --verify`, the bundled binary runs, and an image conversion under 3 s.
+
+### Fixed
+
+- **Markdown or plain text renamed `.html`, `.rtf` or `.tex` did nothing.** The app treated
+  every text file as already matching, so `notes.md` → `notes.html` stayed Markdown. It now
+  looks at the bytes first: a real HTML, RTF or TeX file is still left alone, anything else is
+  converted.
+- **`.ogg` output was rejected as the wrong format.** The file is Ogg Opus, which is correct
+  for `.ogg`; the validator now accepts the Ogg/Opus pair in both directions.
+
+### Changed
+
+- The suite removes only the Trash entries it created; a run now leaves **zero** behind.
+- Section headers are numbered consistently (1/18 … 18/18) instead of the old 1/9 … 15/15.
+
 ## [0.3.1] — 2026-12-02
 
 ### Added
