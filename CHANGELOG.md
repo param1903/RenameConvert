@@ -4,6 +4,24 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] — 2026-12-02
+
+### Fixed
+
+- **Excel workbooks and PowerPoint decks now get a plain answer** instead of a Pandoc error or
+  silence: *"This is an Excel workbook. RenameConvert cannot convert spreadsheets — open it in
+  Numbers or Excel and export a PDF."* Nothing is changed.
+- **A ZIP container is no longer assumed to match any document target.** `book.epub` renamed
+  `.docx` used to report "no conversion needed" and stay an EPUB; it now really becomes Word.
+  A workbook renamed `.docx` is refused instead of being left mislabelled.
+- A plain `.zip` renamed to a document target now says it is an archive, not a document.
+
+### Changed
+
+- Video height modifiers are documented for the whole range, **144p–2160p** (`+360p` and
+  `+480p` always worked, they were simply missing from the docs). The smoke suite now proves
+  both.
+
 ## [0.3.2] — 2026-12-02
 
 ### Added

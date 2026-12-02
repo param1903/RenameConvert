@@ -4,8 +4,20 @@ import Foundation
 /// Used to skip ordinary renames (`photo.jpg` → `holiday.jpg` needs no conversion).
 enum FileSignature {
     /// Plain-language refusals for pairings no engine can handle, or nil when the pair is fine.
-    static func refusal(detected: String?, target: String, stem: String, hasOCR: Bool) -> String? {
+    static func refusal(source: URL, detected: String?, target: String, stem: String, hasOCR: Bool) -> String? {
         guard let detected else { return nil }
+        if detected == "zip" {
+            switch DocumentEngine.zipFormat(source) {
+            case "xlsx":
+                return "This is an Excel workbook. RenameConvert cannot convert spreadsheets — open it in Numbers or Excel and export a PDF."
+            case "pptx":
+                return "This is a PowerPoint deck. RenameConvert cannot convert presentations — open it in Keynote or PowerPoint and export a PDF."
+            case nil:
+                return "This is a ZIP archive, not a document RenameConvert can read. Unzip it first, then rename the file inside."
+            default:
+                break
+            }
+        }
         // Text out of a photo needs the OCR modifier; everything else wraps the picture.
         if detected == "svg", (target == "txt" || target == "md") {
             return "An SVG drawing has no text layer to read. Convert it to .png or .pdf instead."
@@ -65,7 +77,7 @@ enum FileSignature {
             default:
                 return ["txt", "md", "markdown"].contains(target)
             }
-        case "zip": return ["docx", "odt", "epub"].contains(target)
+        case "zip": return DocumentEngine.zipFormat(source) == target
         case "mp4", "mov", "m4v": return ["mp4", "mov", "m4v"].contains(target)
         default: return false
         }

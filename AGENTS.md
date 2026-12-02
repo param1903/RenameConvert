@@ -205,6 +205,16 @@ Do not propose or build these again unless the user explicitly reopens them:
 The 135-check suite is considered complete. The next work is a **user-reported bug**, not more
 coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 
+## ZIP / Office notes (2026-12-02)
+
+- `DocumentEngine.zipFormat` now also returns `xlsx` (`xl/workbook.xml`) and `pptx`
+  (`ppt/presentation.xml`); `FileSignature.alreadyMatches` compares that subtype to the target
+  instead of accepting the whole ZIP family.
+- `FileSignature.refusal` takes the source URL and refuses spreadsheets, decks and plain
+  archives with a sentence the user can act on. Keep those messages specific.
+- Legacy `.xls`/`.ppt` are OLE like `.doc`, so they reach `LegacyDocEngine` and fail there with
+  "may not be a Word document". Acceptable; distinguishing OLE streams is not worth it yet.
+
 ## Testing notes (2026-12-02)
 
 - **`FileSignature.alreadyMatches` now takes the source URL.** Plain text covers several real
@@ -300,6 +310,12 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
 (except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
 
 ## Progress log (newest first)
+
+- **2026-12-02 — v0.3.3** — Office files are refused in plain language (Excel workbook /
+  PowerPoint deck) instead of Pandoc errors or silent mislabels; the ZIP family now compares the
+  real container, so EPUB renamed `.docx` converts. Video heights documented 144p–2160p and
+  `+360p`/`+480p` covered by tests. Suite 141. **Next:** nothing planned; wait for a
+  user-reported bug.
 
 - **2026-12-02 — v0.3.2** — smoke suite 93 → 135 checks (WMV added once the `asf` muxer was
   found): edge cases, a full format matrix,

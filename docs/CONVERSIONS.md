@@ -109,7 +109,7 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pai
 | `+ocr` | read the text in a picture into `.txt`/`.md` | pictures → text |
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
-| `+720p`, `+1080p` | scale to that height | video |
+| `+360p`, `+480p`, `+720p`, `+1080p` | scale to that height (any 144p–2160p) | video |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
 | `+128kbps` | lossy audio bitrate, 8–320 kbps | MP3, M4A, AAC, OGG |
 | `+50%` | scale both sides by 50% | pictures |
@@ -122,6 +122,8 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pai
 | sound → picture | a sound file has no picture in it |
 | video / sound → document | same: no text to give |
 | picture / document → video | making video from stills is a different app |
+| spreadsheet (.xlsx) → anything | needs a spreadsheet renderer; the app says so and changes nothing |
+| presentation (.pptx) → anything | same: needs PowerPoint, Keynote or LibreOffice |
 | photo → `.md` / `.txt` without `+ocr` | the app tells you to add `+ocr` — that is the text route |
 
 ## Totals

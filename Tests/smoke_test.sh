@@ -102,6 +102,15 @@ if command -v ffmpeg >/dev/null 2>&1; then
     PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
     SIZE="$(stat -f%z "$PROBE" 2>/dev/null || echo 0)"
     if (( SIZE > 0 && SIZE < 200000 )); then ok "video: 200 kB cap respected ($SIZE bytes)"; else bad "video: $SIZE bytes exceeds the 200 kB cap"; fi
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=640x360:rate=15:duration=1" \
+        -c:v libx264 -pix_fmt yuv420p "$TMP/sizesrc.mp4"
+    for p in 360 480; do
+        cp "$TMP/sizesrc.mp4" "$TMP/scale+${p}p.mp4"
+        "$BIN" --convert "$TMP/scale+${p}p.mp4" >/dev/null 2>&1
+        contains "video +${p}p sets the height" \
+            "$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$TMP/scale.mp4" 2>/dev/null)" "$p"
+        rm -f "$TMP/scale.mp4"
+    done
     rm -f "$TMP/clip.mov" "$TMP"/.renameconvert-dryrun.*
 else
     echo "  … ffmpeg missing, skipping"
@@ -353,6 +362,23 @@ printf '%s' '{"cells":[{"cell_type":"markdown","metadata":{},"source":["# From n
 cp "$TMP/nb.md" "$TMP/notebook.md"
 "$BIN" --convert "$TMP/notebook.md" >/dev/null 2>&1
 contains "Notebook becomes Markdown" "$(head -3 "$TMP/notebook.md" 2>/dev/null)" "From notebook"
+# Office files are refused in plain language, never silently mislabelled.
+mkdir -p "$TMP/xlsx/xl" "$TMP/pptx/ppt"
+printf '<Types/>' > "$TMP/xlsx/[Content_Types].xml"; printf '<workbook/>' > "$TMP/xlsx/xl/workbook.xml"
+printf '<Types/>' > "$TMP/pptx/[Content_Types].xml"; printf '<presentation/>' > "$TMP/pptx/ppt/presentation.xml"
+(cd "$TMP/xlsx" && zip -qr "$TMP/book.xlsx" .)
+(cd "$TMP/pptx" && zip -qr "$TMP/deck.pptx" .)
+cp "$TMP/book.xlsx" "$TMP/sheet.pdf"
+contains "an Excel workbook is refused with a plain message" "$("$BIN" --convert "$TMP/sheet.pdf" 2>&1)" "Excel workbook"
+cp "$TMP/deck.pptx" "$TMP/slides.pdf"
+contains "a PowerPoint deck is refused with a plain message" "$("$BIN" --convert "$TMP/slides.pdf" 2>&1)" "PowerPoint deck"
+cp "$TMP/book.xlsx" "$TMP/sheet.docx"
+"$BIN" --convert "$TMP/sheet.docx" >/dev/null 2>&1
+contains "a workbook renamed .docx is left as a workbook" "$(file -b "$TMP/sheet.docx")" "Microsoft Excel 2007+"
+pandoc "$TMP/plain.md" -o "$TMP/book.epub" 2>/dev/null
+cp "$TMP/book.epub" "$TMP/novel.docx"
+"$BIN" --convert "$TMP/novel.docx" >/dev/null 2>&1
+contains "an EPUB renamed .docx really becomes Word" "$(file -b "$TMP/novel.docx")" "Microsoft Word 2007+"
 echo "▸ 16/18 Edge cases (names, damaged files, permissions)..."
 magick -size 200x150 xc:'#2b6cb0' "$TMP/src.png" 2>/dev/null
 for name in "my photo (1)" "café ☕" "हिंदी नाम" "ગુજરાતી નામ"; do

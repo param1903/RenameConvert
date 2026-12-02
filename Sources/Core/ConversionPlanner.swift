@@ -18,7 +18,7 @@ struct ConversionPlanner {
         let target = parsed.targetExtension
 
         // Pairs no engine can handle are refused in plain language, before any engine runs.
-        if let why = FileSignature.refusal(detected: detected, target: target,
+        if let why = FileSignature.refusal(source: source, detected: detected, target: target,
                                            stem: parsed.stem, hasOCR: parsed.has("ocr")) {
             return Plan(engine: "None", run: nil, reason: why)
         }

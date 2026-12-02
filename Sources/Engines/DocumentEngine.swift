@@ -121,6 +121,9 @@ struct DocumentEngine {
         if text.contains("word/document.xml") { return "docx" }
         if text.contains("application/vnd.oasis.opendocument.text") { return "odt" }
         if text.contains("application/epub+zip") { return "epub" }
+        // Office files this app cannot read: named so the refusal can be specific.
+        if text.contains("xl/workbook.xml") || text.contains("xl/sharedStrings.xml") { return "xlsx" }
+        if text.contains("ppt/presentation.xml") { return "pptx" }
         return nil
     }
 

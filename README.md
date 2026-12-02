@@ -160,7 +160,7 @@ Add them after a `+` in the filename, before the extension. The converted file g
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
-| `+720p`, `+1080p` | scale to that height | video |
+| `+360p`, `+480p`, `+720p`, `+1080p` (any 144p–2160p) | scale to that height | video |
 | `+128kbps` | lossy audio bitrate, 8–320 (e.g. `song+96kbps.mp3`) | MP3, M4A, AAC, OGG, OPUS |
 | `+keep` | leave the original in place (clean name when the format changes) | everything |
 
@@ -241,7 +241,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 135 checks, no network, no files left behind. The last group renames a file and
+messages — 141 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes
