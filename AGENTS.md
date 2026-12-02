@@ -343,6 +343,10 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
 
 ## Testing / QA workflow
 
+- **The global app rules apply here.** Result-based assertions, no network, no destructive
+  cleanup, a check for every fixed bug — see `~/.config/opencode/AGENTS.md` →
+  "App projects — smoke suite & QA discipline". `Tests/smoke_test.sh` is that suite.
+
 - `swift build` and `./build_app.sh` must finish with **zero warnings and zero errors**.
 - **Never trust `--dry-run` alone.** It builds a plan, so it skips the router's ignore rule,
   destination checks, Trash naming and output verification. Every routing change needs a
