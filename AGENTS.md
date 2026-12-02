@@ -205,6 +205,16 @@ Do not propose or build these again unless the user explicitly reopens them:
 The 135-check suite is considered complete. The next work is a **user-reported bug**, not more
 coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 
+## Video upscaling policy (2026-12-02)
+
+- `MediaEngine.videoHeight` (ffprobe) feeds a guard in `MediaEngine.convert`: a requested height
+  greater than the source is refused unless `modifiers.contains("force")`. The refusal sets
+  `EngineRun.message`, so the row explains itself.
+- **`+force` is the only override.** Do not remove the guard or make it silent: the whole point
+  is that a bigger file must be asked for deliberately.
+- Images still clamp silently (`+1200px` never enlarges); audio refuses without an override.
+  Keep those three behaviours distinct and documented.
+
 ## ZIP / Office notes (2026-12-02)
 
 - `DocumentEngine.zipFormat` now also returns `xlsx` (`xl/workbook.xml`) and `pptx`
@@ -310,6 +320,12 @@ Do not start these unattended; the user will ask. Keep the standing rules: no ne
 (except the approved `librsvg`) or engines, files under 200 lines, one smoke check per behaviour.
 
 ## Progress log (newest first)
+
+- **2026-12-02 — v0.3.5** — video heights scale down only; upscaling is refused with a message
+  that points at the new `+force` override (for devices that require a bigger frame). Images
+  clamp, audio refuses, video refuses-with-override — the three policies are now deliberate and
+  documented in README, CONVERSIONS and the Formats tab. Suite 143. **Next:** nothing planned;
+  wait for a user-reported bug.
 
 - **2026-12-02 — v0.3.4** — modifier table harmonised: `+480p` (144–2160) and `+128kbps`
   (8–320) share the `+80` (1–100) shape, with one line saying they are examples. README,

@@ -4,6 +4,20 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] — 2026-12-02
+
+### Added
+
+- **`+force`** — with a video height, it allows scaling up. For the real case where a device,
+  player or platform insists on a larger frame, e.g. `clip+720p+force.mp4`.
+
+### Changed
+
+- **Video heights now scale down only.** Asking for a bigger size on a smaller video is refused
+  with an actionable message instead of silently producing a larger file with no extra detail:
+  *"This video is 360p. Scaling up to 720p cannot add detail. If you need a 720p file for a
+  device, add +force to the name."* Downscaling is unchanged.
+
 ## [0.3.4] — 2026-12-02
 
 ### Changed

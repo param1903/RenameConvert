@@ -52,4 +52,17 @@ extension MediaEngine {
         }
     }
 
+    /// Height of the first video stream, used to refuse upscaling.
+    static func videoHeight(_ source: URL, ffmpeg: String) -> Int? {
+        let ffprobe = (ffmpeg as NSString).deletingLastPathComponent + "/ffprobe"
+        guard FileManager.default.isExecutableFile(atPath: ffprobe) else { return nil }
+        let invocation = CommandInvocation(executable: ffprobe, arguments: [
+            "-v", "error", "-select_streams", "v:0",
+            "-show_entries", "stream=height",
+            "-of", "csv=p=0", source.path
+        ])
+        guard let result = try? CommandRunner.run(invocation, timeout: 20),
+              result.exitCode == 0 else { return nil }
+        return Int(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
 }

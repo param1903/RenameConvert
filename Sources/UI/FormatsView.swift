@@ -139,7 +139,8 @@ private struct ModifierHelp {
         ModifierHelp(name: "+ocr", effect: "read the text in a picture into .txt or .md"),
         ModifierHelp(name: "+mute", effect: "drop the sound track from a video"),
         ModifierHelp(name: "+5mb", effect: "keep the file under that size (mb, kb, gb)"),
-        ModifierHelp(name: "+480p (144–2160)", effect: "scale the video to that height"),
+        ModifierHelp(name: "+480p (144–2160)", effect: "scale the video down to that height"),
+        ModifierHelp(name: "+force", effect: "with a video height, allow scaling up (adds no detail)"),
         ModifierHelp(name: "+128kbps (8–320)", effect: "lossy audio bitrate"),
         ModifierHelp(name: "+keep", effect: "leave the original next to the converted file")
     ]

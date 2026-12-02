@@ -102,8 +102,10 @@ if command -v ffmpeg >/dev/null 2>&1; then
     PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
     SIZE="$(stat -f%z "$PROBE" 2>/dev/null || echo 0)"
     if (( SIZE > 0 && SIZE < 200000 )); then ok "video: 200 kB cap respected ($SIZE bytes)"; else bad "video: $SIZE bytes exceeds the 200 kB cap"; fi
-    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=640x360:rate=15:duration=1" \
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=1280x720:rate=15:duration=1" \
         -c:v libx264 -pix_fmt yuv420p "$TMP/sizesrc.mp4"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=640x360:rate=15:duration=1" \
+        -c:v libx264 -pix_fmt yuv420p "$TMP/smallsrc.mp4"
     for p in 360 480; do
         cp "$TMP/sizesrc.mp4" "$TMP/scale+${p}p.mp4"
         "$BIN" --convert "$TMP/scale+${p}p.mp4" >/dev/null 2>&1
@@ -111,6 +113,13 @@ if command -v ffmpeg >/dev/null 2>&1; then
             "$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$TMP/scale.mp4" 2>/dev/null)" "$p"
         rm -f "$TMP/scale.mp4"
     done
+    # Upscaling is refused by default; +force is the explicit override.
+    cp "$TMP/smallsrc.mp4" "$TMP/up+720p.mp4"
+    contains "video upscaling is refused" "$("$BIN" --convert "$TMP/up+720p.mp4" 2>&1)" "cannot add detail"
+    cp "$TMP/smallsrc.mp4" "$TMP/up+720p+force.mp4"
+    "$BIN" --convert "$TMP/up+720p+force.mp4" >/dev/null 2>&1
+    contains "+force allows the upscale" \
+        "$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$TMP/up.mp4" 2>/dev/null)" "720"
     rm -f "$TMP/clip.mov" "$TMP"/.renameconvert-dryrun.*
 else
     echo "  … ffmpeg missing, skipping"

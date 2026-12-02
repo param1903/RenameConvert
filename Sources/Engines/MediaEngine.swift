@@ -37,6 +37,16 @@ struct MediaEngine {
             return run
         }
 
+        // Scaling up cannot add detail. Refuse by default, and say how to override.
+        if let scale, !modifiers.contains("force"),
+           let height = videoHeight(source, ffmpeg: ffmpeg), scale > height {
+            let message = "This video is \(height)p. Scaling up to \(scale)p cannot add detail. If you need a \(scale)p file for a device, add +force to the name, e.g. clip+\(scale)p+force.mp4."
+            run.exitCode = 1
+            run.stderr = message
+            run.message = message
+            return run
+        }
+
         if target == "gif" {
             let invocation = gifCommand(source: source, output: output, scale: scale, ffmpeg: ffmpeg)
             run.commands.append(invocation.shellCommand)

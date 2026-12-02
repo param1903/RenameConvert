@@ -109,7 +109,8 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pai
 | `+ocr` | read the text in a picture into `.txt`/`.md` | pictures → text |
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
-| `+480p` (144–2160) | scale the video to that height | video |
+| `+480p` (144–2160) | scale the video down to that height | video |
+| `+force` | with a video height, allow scaling up (adds no detail) | video |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
 | `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
 | `+50%` | scale both sides by 50% | pictures |
