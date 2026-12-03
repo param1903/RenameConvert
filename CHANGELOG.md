@@ -21,6 +21,9 @@ All notable changes to RenameConvert. The format follows
 
 - The built-in list is only offered while the setting has never been saved; an explicitly emptied
   box stays empty. Tests use `RENAMECONVERT_PRESETS` so they never read or write the user's list.
+- Inside the app the store uses `UserDefaults.standard`; naming the app's own bundle id as a
+  *suite* made macOS log a warning. The bare CLI binary has no bundle id, so it uses the suite
+  name to reach the same file.
 - 12 new checks (section 21); suite 213.
 
 ## [0.6.0] — 2026-12-03
