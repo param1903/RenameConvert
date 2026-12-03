@@ -369,8 +369,9 @@ smoke-suite rules: reproduce it, add the failing check, fix, re-run.
   `+min`, `+80`, `+50%`, `+2mb`) runs that modifier over every picture directly inside, then
   renames the folder back. New `FolderPlan`/`FolderJob`, watcher `onNewFolder`, `--folder` CLI;
   non-pictures and already-modified files skipped, 100-file cap, a watched root is never renamed.
-  Suite 183. **Next:** the presets proposal (a local library of named modifier sets), or the
-  user's next bug.
+  Suite 183 locally and on CI. CI now installs poppler so the font check really runs; a missing
+  optional tool reports `skip` instead of vanishing (that is how 182 vs 183 was caught).
+  **Next:** the presets proposal (a local library of named modifier sets), or the user's next bug.
 
 - **2026-12-03 — v0.4.1** — DMG installer (`Scripts/make_dmg.sh`) that mounts, runs and
   signature-checks its own image; CI builds it every push; README install points at it. Suite 169.

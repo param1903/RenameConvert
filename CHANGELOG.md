@@ -26,6 +26,9 @@ All notable changes to RenameConvert. The format follows
 - A watched folder is never renamed back: that would break its own watcher's path. The pictures
   are still converted. This is the one place where the modifier is not consumed.
 - 14 new smoke checks (section 20); suite 183.
+- CI installs **poppler**, so the font check runs there too; a missing `pdffonts` is now reported
+  as *skipped* with the install command instead of silently dropping out of the count (the runner
+  said 182 checks, 0 skipped, which is how it was noticed).
 
 ## [0.4.1] — 2026-12-03
 
