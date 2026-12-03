@@ -19,8 +19,10 @@ final class BackupManager: @unchecked Sendable {
     private let fm = FileManager.default
 
     static func fileSize(_ url: URL) -> Int64 {
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey])
-        return Int64(values?.fileSize ?? 0)
+        // A real stat, not URL.resourceValues: those are cached per URL and a file that is
+        // rewritten in place (the size loop) would keep reporting its first size.
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
     }
 
     static func humanSize(_ bytes: Int64) -> String {

@@ -135,6 +135,7 @@ private struct ModifierHelp {
         ModifierHelp(name: "+min", effect: "strip metadata and compress hard; 96 kbps for audio"),
         ModifierHelp(name: "+80 (1–100)", effect: "JPEG / WebP quality"),
         ModifierHelp(name: "+1200px", effect: "fit the longest side, never enlarging"),
+        ModifierHelp(name: "+2mb", effect: "keep the picture under that size (quality first, then pixels)"),
         ModifierHelp(name: "+50%", effect: "scale both sides by 50%"),
         ModifierHelp(name: "+ocr", effect: "read the text in a picture into .txt or .md"),
         ModifierHelp(name: "+mute", effect: "drop the sound track from a video"),

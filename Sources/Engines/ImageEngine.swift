@@ -24,7 +24,9 @@ struct ImageEngine {
         modifiers: [String],
         output: URL,
         magick: String,
-        sourceFormat: String? = nil
+        sourceFormat: String? = nil,
+        qualityOverride: Int? = nil,
+        extraResizePercent: Int? = nil
     ) -> CommandInvocation {
         var arguments: [String] = [inputArgument(source: source, detected: sourceFormat), "-auto-orient"]
         if sourceFormat == "psd" { arguments.append("-flatten") }
@@ -32,11 +34,14 @@ struct ImageEngine {
         if let resize = resizeArgument(modifiers: modifiers) {
             arguments += ["-resize", resize]
         }
+        if let extraResizePercent {
+            arguments += ["-resize", "\(extraResizePercent)%"]
+        }
         if target == "ico" {
             // An icon is never larger than 256 px; large sources are scaled down, never up.
             arguments += ["-resize", "256x256>"]
         }
-        if let quality = quality(target: target, modifiers: modifiers) {
+        if let quality = qualityOverride ?? quality(target: target, modifiers: modifiers) {
             arguments += ["-quality", String(quality)]
         }
         if modifiers.contains("min") {
@@ -58,12 +63,69 @@ struct ImageEngine {
 
     static func convert(source: URL, target: String, modifiers: [String], output: URL, magick: String,
                         sourceFormat: String? = nil) throws -> EngineRun {
+        if let limit = targetBytes(modifiers) {
+            return try convert(under: limit, source: source, target: target, modifiers: modifiers,
+                               output: output, magick: magick, sourceFormat: sourceFormat)
+        }
         let invocation = command(source: source, target: target, modifiers: modifiers, output: output,
                                  magick: magick, sourceFormat: sourceFormat)
         var run = EngineRun()
         run.commands.append(invocation.shellCommand)
         run.absorb(try CommandRunner.run(invocation))
         return run
+    }
+
+    /// `photo+300kb.jpg` is a promise, not a setting: write it, measure it, try again.
+    /// Quality is spent first; only when that is not enough does the picture get smaller.
+    private static func convert(under limit: Int64, source: URL, target: String, modifiers: [String],
+                                output: URL, magick: String, sourceFormat: String?) throws -> EngineRun {
+        var run = EngineRun()
+        let adjustable = ["jpg", "webp", "heic", "avif"].contains(target)
+        var quality = 92
+        var percent: Int?
+
+        for _ in 0 ..< 16 {
+            let invocation = command(source: source, target: target, modifiers: modifiers, output: output,
+                                     magick: magick, sourceFormat: sourceFormat,
+                                     qualityOverride: adjustable ? quality : nil,
+                                     extraResizePercent: percent)
+            run.commands.append(invocation.shellCommand)
+            run.absorb(try CommandRunner.run(invocation))
+            guard run.succeeded else { return run }
+
+            let size = BackupManager.fileSize(output)
+            if size > 0, size <= limit {
+                run.message = "fits in \(BackupManager.humanSize(limit))"
+                return run
+            }
+            if adjustable, quality > 40 {
+                quality = max(40, quality - 8)
+            } else if percent == nil {
+                percent = 80
+            } else if let current = percent, current > 15 {
+                percent = max(15, current - 10)
+            } else {
+                break
+            }
+        }
+        let message = "Could not get the picture under \(BackupManager.humanSize(limit)) without making it unusable."
+        run.exitCode = 1
+        run.stderr = message
+        run.message = message
+        return run
+    }
+
+    /// `300kb`, `2mb`, `1.5gb` -> bytes.
+    static func targetBytes(_ modifiers: [String]) -> Int64? {
+        for modifier in modifiers {
+            for (suffix, multiplier) in [("mb", 1_000_000.0), ("kb", 1_000.0), ("gb", 1_000_000_000.0)] {
+                guard modifier.hasSuffix(suffix) else { continue }
+                if let value = Double(String(modifier.dropLast(suffix.count))), value > 0 {
+                    return Int64(value * multiplier)
+                }
+            }
+        }
+        return nil
     }
 
     /// SVG is drawn by librsvg first (ImageMagick's own SVG coder cannot handle text),

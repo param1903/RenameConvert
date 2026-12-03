@@ -225,6 +225,20 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - Legacy `.xls`/`.ppt` are OLE like `.doc`, so they reach `LegacyDocEngine` and fail there with
   "may not be a Word document". Acceptable; distinguishing OLE streams is not worth it yet.
 
+## Gotchas from the Forge comparison (2026-12-03)
+
+- **`URL.resourceValues(forKeys: [.fileSizeKey])` is cached per URL.** Anything that rewrites a
+  file in place and re-measures it must use `FileManager.attributesOfItem`. `BackupManager.fileSize`
+  now does.
+- **The smoke suite's `check()` helper must exist.** It was called twice without ever being
+  defined; the shell printed nothing and the assertions vanished. If a check seems to pass
+  suspiciously quietly, verify the helper exists.
+- **CI** (`.github/workflows/build.yml`) installs the five engines with Homebrew and runs the
+  suite. macOS runner minutes are expensive on a private repo, so it runs on `main`, pull
+  requests and manual dispatch, with concurrency cancellation.
+- **DiskSpace**: refuses when free space < max(64 MB, 4× source). Deliberately generous; the
+  failure message names both numbers.
+
 ## Testing notes (2026-12-02)
 
 - **`FileSignature.alreadyMatches` now takes the source URL.** Plain text covers several real
@@ -297,6 +311,12 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.3.6** — image size promises (`+300kb`), a free-space guard (`--space`), and
+  CI. Two bugs found while building them: `URL.resourceValues` caches file size (the size loop
+  kept reading the first attempt), and the smoke suite called a `check()` helper that was never
+  defined, so two assertions silently never ran. Suite 147. **Next:** privacy modifier, DMG,
+  folder-level conversion (the user's 4, 5, 8 from the Forge comparison).
 
 - **2026-12-02 — docs** — removed the finished 2026-12-02 roadmap (all 11 items shipped in
   0.2.0–0.3.5) and the third-party menu bar app named in the README troubleshooting.

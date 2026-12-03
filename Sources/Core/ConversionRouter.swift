@@ -29,6 +29,15 @@ final class ConversionRouter: @unchecked Sendable {
         // failure for every stray download; real mistakes still get their own explanations below.
         guard Self.allFormats.contains(target) else { return .ignored }
         let detected = FileSignature.detect(source)
+        // A full disk is how converters lose originals. Check before writing anything.
+        if let free = DiskSpace.freeBytes(at: folder) {
+            let needed = DiskSpace.requiredBytes(for: source)
+            if free < needed {
+                return failure(source: source, destination: destination, engine: "None",
+                               message: "Not enough free space to convert safely: about \(BackupManager.humanSize(needed)) needed, \(BackupManager.humanSize(free)) available. Nothing was changed.")
+            }
+        }
+
         // The real format, used for the Trash name and the "DOCX → PDF" label.
         let realFormat = DocumentEngine.contentExtension(source, detected: detected)
 

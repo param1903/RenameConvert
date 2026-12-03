@@ -1,0 +1,48 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # macOS runner minutes are the expensive ones and this is a private repo, so
+    # the job stays on main + pull requests and stale runs are cancelled above.
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Build
+        run: swift build -c release
+
+      - name: Install the engines the suite exercises
+        run: brew install imagemagick ffmpeg pandoc tectonic librsvg
+
+      - name: Smoke suite
+        run: ./Tests/smoke_test.sh
+
+      - name: Build the app bundle
+        run: ./build_app.sh
+
+      - name: Bundle checks
+        run: |
+          test -x build/RenameConvert.app/Contents/MacOS/RenameConvert
+          plutil -lint build/RenameConvert.app/Contents/Info.plist
+          codesign --verify --verbose=2 build/RenameConvert.app
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: RenameConvert-app
+          path: build/RenameConvert.app

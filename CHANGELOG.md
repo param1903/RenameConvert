@@ -4,6 +4,27 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.6] — 2026-12-03
+
+### Added
+
+- **A size in the name is a promise.** `photo+300kb.jpg` or `photo+2mb.jpg` writes the picture,
+  measures it, and tries again — spending quality first and pixels only after that — until it
+  fits. If it cannot, it says so and changes nothing.
+- **A free-space check before every conversion.** A nearly full disk is refused up front with a
+  plain message instead of risking a half-written file. `--space <path>` shows what the guard
+  sees.
+- **Continuous integration** (`.github/workflows/build.yml`): build, the full smoke suite, the
+  app bundle and `codesign --verify`, on every push to `main` and every pull request.
+
+### Fixed
+
+- **The size loop measured the previous file.** `BackupManager.fileSize` used `URL.resourceValues`,
+  which caches: every retry reported the first attempt's size. It now uses a real `stat`.
+- **Two smoke checks never ran.** They called a `check()` helper that did not exist, so the shell
+  reported nothing and the suite counted one fewer assertion. The helper is defined now and both
+  run (one of them is the ad-hoc signature check).
+
 ## [0.3.5] — 2026-12-02
 
 ### Added

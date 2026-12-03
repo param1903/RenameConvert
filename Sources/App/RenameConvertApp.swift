@@ -43,6 +43,8 @@ enum CLI {
             return AuditCommand.run(rest.first)
         case "--picked":
             return PickedCommand.run(rest.first)
+        case "--space":
+            return SpaceCommand.run(rest.first)
         case "--login":
             return login(rest.first)
         case "--render-pdf":

@@ -9,6 +9,8 @@ PASS=0
 FAIL=0
 ok()  { PASS=$((PASS + 1)); echo "  ✅ $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "  ❌ $1"; }
+# Run a shell condition; used where the assertion is not a string match.
+check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 contains() {
     local label="$1" haystack="$2" needle="$3"
     if [[ "$haystack" == *"$needle"* ]]; then ok "$label"; else
@@ -21,6 +23,8 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/renameconvert-smoke.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 STAMP="$TMP/.started"
 touch "$STAMP"
+# CI runners start without a Trash; the app needs one to move originals there.
+mkdir -p "$HOME/.Trash" 2>/dev/null
 echo "▸ 1/18 Building (release)…"
 if ! swift build -c release > "$TMP/build.log" 2>&1; then cat "$TMP/build.log"; echo "❌ Build failed"; exit 1; fi
 BIN="$(swift build -c release --show-bin-path)/RenameConvert"
@@ -468,6 +472,15 @@ for tgt in txt docx odt rtf html epub pdf; do
     esac
     contains "document target .$tgt" "$(file -b "$TMP/m.$tgt" 2>/dev/null)" "$want"
 done
+
+# A size in the name is a promise, not a setting.
+magick -size 900x700 plasma:fractal "$TMP/noisy.png" 2>/dev/null
+cp "$TMP/noisy.png" "$TMP/fit+40kb.jpg"
+"$BIN" --convert "$TMP/fit+40kb.jpg" >/dev/null 2>&1
+FITSIZE="$(stat -f%z "$TMP/fit.jpg" 2>/dev/null || echo 99999999)"
+check "image +40kb lands under 40 KB ($FITSIZE bytes)" "[[ $FITSIZE -gt 0 && $FITSIZE -le 40000 ]]"
+contains "the size promise keeps a real JPEG" "$(file -b "$TMP/fit.jpg" 2>/dev/null)" "JPEG image data"
+contains "free space is reported" "$("$BIN" --space "$TMP" 2>&1)" "free:"
 
 echo "▸ 18/18 Release packaging and timing..."
 BUNDLE="build/RenameConvert.app"

@@ -156,6 +156,7 @@ Add them after a `+` in the filename, before the extension. The converted file g
 | `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio |
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
+| `+2mb`, `+300kb` | keep the picture under that size — quality first, then pixels | pictures |
 | `+50%` | scale both sides by 50% | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+mute` | drop the sound track | video |
