@@ -53,9 +53,10 @@ handled correctly each time.
 
 ### Download
 
-1. Get the latest `RenameConvert-<version>-macos-arm64.zip` from
+1. Get the latest `RenameConvert-<version>.dmg` from
    [Releases](https://github.com/param1903/RenameConvert/releases/latest).
-2. Unzip it and drag **RenameConvert.app** into **Applications**.
+2. Open it and drag **RenameConvert.app** onto the **Applications** shortcut in the
+   same window. (A `.zip` is published beside it for anyone who prefers one.)
 3. The app is signed locally, not notarised by Apple. On first launch, if macOS
    objects, open **System Settings → Privacy & Security** and choose
    **Open Anyway**, or run:
@@ -84,9 +85,11 @@ with a single click (Homebrew required).
 | Pandoc | documents | `brew install pandoc` |
 | Tectonic | PDF output | `brew install tectonic` |
 | librsvg | SVG drawings (logos, icons) | `brew install librsvg` |
+| Ghostscript | PDF pages (used by ImageMagick) | `brew install ghostscript` |
 
 OCR uses Apple's built-in Vision framework, so reading text out of a picture
-needs no download at all. Converted output is never produced by a web service;
+needs no download at all. Ghostscript is not shown in the Tools tab; when a PDF
+conversion needs it and it is missing, the row says so and gives the command. Converted output is never produced by a web service;
 nothing leaves the Mac.
 
 ### From source

@@ -4,6 +4,15 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] — 2026-12-03
+
+### Added
+
+- **A disk image for installation** (`Scripts/make_dmg.sh`): the app, an Applications shortcut
+  and an "Open Me First" note. The script mounts what it built, runs the app from inside,
+  checks the signature and detaches — so a broken image fails the build instead of shipping.
+  CI builds and verifies it on every push. The zip is still published beside it.
+
 ## [0.4.0] — 2026-12-03
 
 ### Added

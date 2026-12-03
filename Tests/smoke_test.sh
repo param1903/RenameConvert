@@ -505,6 +505,17 @@ contains "bundle identifier present" "$(/usr/libexec/PlistBuddy -c 'Print CFBund
 contains "principal class is NSApplication" "$(/usr/libexec/PlistBuddy -c 'Print NSPrincipalClass' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "NSApplication"
 check "ad-hoc signature verifies" "codesign --verify --deep --strict '$BUNDLE' >/dev/null 2>&1"
 contains "bundled binary runs" "$("$BUNDLE/Contents/MacOS/RenameConvert" --tools 2>&1 | head -1)" "magick="
+# The disk image is the thing people download; build it and inspect the result.
+DMG="build/RenameConvert-${VERSION_IN_SCRIPT}.dmg"
+if ./Scripts/make_dmg.sh > "$TMP/dmg.log" 2>&1; then
+    ok "the disk image builds and mounts"
+else
+    bad "the disk image builds and mounts"
+    tail -5 "$TMP/dmg.log" | sed 's/^/      /'
+fi
+check "the disk image exists ($(du -h "$DMG" 2>/dev/null | cut -f1 | tr -d ' '))" "[[ -s '$DMG' ]]"
+contains "the disk image is compressed" "$(hdiutil imageinfo "$DMG" 2>/dev/null | grep -c 'UDZO')" "1"
+contains "the disk image is not left mounted" "$(hdiutil info | grep -c "RenameConvert ${VERSION_IN_SCRIPT}")" "0"
 magick -size 800x600 gradient:red-blue "$TMP/timed.png" 2>/dev/null
 cp "$TMP/timed.png" "$TMP/timed.jpg"
 START="$(python3 -c 'import time;print(time.time())')"

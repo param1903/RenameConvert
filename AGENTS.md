@@ -239,6 +239,17 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **DiskSpace**: refuses when free space < max(64 MB, 4× source). Deliberately generous; the
   failure message names both numbers.
 
+## Packaging (2026-12-03)
+
+- `Scripts/make_dmg.sh` builds `build/RenameConvert-<version>.dmg` from `build/RenameConvert.app`
+  (run `./build_app.sh` first). Staging: app, `Applications` symlink, `Open Me First.txt`.
+  `hdiutil create -fs HFS+ -format UDZO`.
+- The script **verifies its own output**: mounts it read-only, checks the executable, the symlink
+  and the note, runs the app's `--tools` from inside the image, verifies the signature, detaches.
+  A failure stops the build. The suite and CI both run it.
+- No custom Finder background or icon positions: that needs AppleScript automation of Finder,
+  which is not reliable on CI. The plain layout is deliberate.
+
 ## Privacy metadata (2026-12-03)
 
 - `MetadataScrubber` runs after ImageMagick, because ImageMagick cannot delete one EXIF tag —
@@ -333,6 +344,10 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.4.1** — DMG installer (`Scripts/make_dmg.sh`) that mounts, runs and
+  signature-checks its own image; CI builds it every push; README install points at it. Suite 169.
+  **Next:** folder-level conversion (item 8), then the presets proposal.
 
 - **2026-12-03 — v0.4.0** — `+privacy`: GPS/camera/serials/dates/author/XMP-IPTC removed, exposure
   kept, losslessly on JPEG/TIFF/HEIC (PNG by chunk surgery; AVIF/WebP/GIF/video refused). Also
