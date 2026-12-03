@@ -4,6 +4,29 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] — 2026-12-03
+
+### Added
+
+- **Folder conversion.** Rename a folder with picture modifiers and the app applies them to every
+  picture directly inside it: `holiday+1200px` resizes each photo, `delivery+privacy` cleans each
+  one, `archive+min` shrinks and strips them. The folder is renamed back to its clean name when
+  that name is free, so the modifier is consumed exactly like it is on a file.
+  Non-pictures and files that already carry modifiers are skipped and counted; subfolders are
+  never entered; at most 100 files are processed per folder, and the row says how many were left.
+  A format name in a folder (e.g. `holiday+jpg`) is refused — a folder holds mixed kinds.
+- **`--folder <path>`** — the same batch from the terminal, which is how it is tested without the
+  menu bar. Prints one row per picture, a summary, and any rename.
+- A note in Settings → Formats that folder names accept the picture modifiers.
+
+### Notes
+
+- The watcher now tracks folders as well as files (`FolderWatcher.onNewFolder`); a folder rename
+  is queued on the same serial queue as a file conversion, so batches can never overlap.
+- A watched folder is never renamed back: that would break its own watcher's path. The pictures
+  are still converted. This is the one place where the modifier is not consumed.
+- 14 new smoke checks (section 20); suite 183.
+
 ## [0.4.1] — 2026-12-03
 
 ### Added

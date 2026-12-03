@@ -108,6 +108,8 @@ struct FormatsView: View {
             }
             Text("Combine them: holiday+min+1200px.jpg")
                 .font(.caption2).foregroundStyle(.tertiary)
+            Text("On a folder name the picture modifiers apply to every picture inside: holiday+1200px.")
+                .font(.caption2).foregroundStyle(.tertiary)
             Text("Re-encoding at a higher bitrate than the original is refused: it cannot add quality.")
                 .font(.caption2).foregroundStyle(.tertiary)
         }

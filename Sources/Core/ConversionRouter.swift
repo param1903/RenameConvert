@@ -19,8 +19,10 @@ final class ConversionRouter: @unchecked Sendable {
 
     // MARK: - Running
 
-    func process(_ source: URL, keepOriginals: Bool = false) -> ConversionOutcome {
-        guard let parsed = ParsedFilename.parse(source.lastPathComponent) else { return .ignored }
+    func process(_ source: URL, keepOriginals: Bool = false,
+                 extraModifiers: [String] = []) -> ConversionOutcome {
+        guard var parsed = ParsedFilename.parse(source.lastPathComponent) else { return .ignored }
+        if !extraModifiers.isEmpty { parsed = parsed.adding(extraModifiers) }
         let folder = source.deletingLastPathComponent()
         let destination = folder.appendingPathComponent(parsed.destinationName)
         let target = parsed.targetExtension

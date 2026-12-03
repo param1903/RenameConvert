@@ -47,6 +47,8 @@ enum CLI {
             return SpaceCommand.run(rest.first)
         case "--explain":
             return explain(rest.first)
+        case "--folder":
+            return FolderCommand.run(rest.first)
         case "--login":
             return login(rest.first)
         case "--render-pdf":

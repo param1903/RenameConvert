@@ -49,6 +49,29 @@ be opened. The app reads the file's **actual bytes**, not the name it currently
 carries, so a `.png` that is really a scan, a video frame, or a page of text is
 handled correctly each time.
 
+### A whole folder at once
+
+Rename a **folder** with picture modifiers and the app applies them to every
+picture inside it:
+
+```
+holiday         →  holiday+1200px      every photo fitted to 1200 px
+delivery        →  delivery+privacy   GPS and camera details removed
+archive         →  archive+min         everything shrunk and cleaned
+```
+
+The pictures are converted, their originals go to the Trash, and the folder is
+renamed back to its clean name (`holiday`) when that name is free. Files that
+are not pictures are left alone, as are files whose names already carry their
+own modifiers. A folder is never searched recursively: only the files directly
+inside it are touched. Up to 100 files per folder are processed, and the row says
+how many were skipped.
+
+Folder modifiers describe a **picture**, so only picture modifiers are accepted:
+`+min`, `+privacy`, a quality number (`+80`), a size (`+1200px`, `+50%`,
+`+300kb`, `+2mb`). A format name such as `holiday+jpg` is refused — a folder
+holds mixed kinds, and one extension cannot be right for all of them.
+
 ## Install
 
 ### Download
@@ -188,7 +211,8 @@ keeps the pixels and loses the settings. `.avif` and `.webp` cannot be rewritten
 refused with a message rather than silently left dirty. `+privacy` is for pictures only; a video
 keeps its own metadata, so that is refused too.
 
-Modifiers combine: `holiday+min+720p.mp4`.
+Modifiers combine: `holiday+min+720p.mp4`. The picture modifiers also work on a **folder** name,
+applying to every picture inside it — see [A whole folder at once](#a-whole-folder-at-once).
 
 ## Safety
 
@@ -233,6 +257,7 @@ RenameConvert --tools                 # where each engine was found
 RenameConvert --parse "photo+80.jpg"  # how a name is interpreted
 RenameConvert --dry-run photo.png     # convert to a temp file, touch nothing
 RenameConvert --convert photo.png     # full pipeline, original goes to Trash
+RenameConvert --folder "trip+1200px"  # apply a folder's modifiers to the pictures inside
 RenameConvert --login status          # is it set to open at login?
 RenameConvert --help
 ```
@@ -262,7 +287,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 165 checks, no network, no files left behind. The last group renames a file and
+messages — 183 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes

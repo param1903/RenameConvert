@@ -118,6 +118,15 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pai
 | `+50%` | scale both sides by 50% | pictures |
 | `+keep` | leave the original next to the new file (clean name when the format changes) | everything |
 
+### The same modifiers on a folder
+
+A folder renamed with picture modifiers applies them to every picture directly inside it:
+`holiday+1200px` resizes each photo; `delivery+privacy` cleans each one. The folder returns to its
+clean name when that name is free. Non-pictures and files that already carry modifiers are left
+alone; subfolders are never entered; at most 100 files are processed. Only the picture modifiers
+(`min`, `privacy`, a quality number, `px`, `%`, `kb`, `mb`) are accepted in a folder name — a
+format name such as `+jpg` is refused because a folder holds mixed kinds.
+
 ## Still not possible (and why)
 
 | pair | reason |

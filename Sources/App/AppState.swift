@@ -87,6 +87,9 @@ final class AppState: ObservableObject {
             watcher.onNewFile = { [weak self] file in
                 Task { @MainActor in self?.enqueue(file) }
             }
+            watcher.onNewFolder = { [weak self] folder in
+                Task { @MainActor in self?.enqueueFolder(folder) }
+            }
             watcher.onError = { [weak self] message in
                 Task { @MainActor in self?.folderErrors[path] = message }
             }
@@ -125,6 +128,37 @@ final class AppState: ObservableObject {
                 if reveal {
                     NotificationCenter.default.post(name: .renameConvertShowPopover, object: nil)
                 }
+            }
+        }
+    }
+
+    /// A folder renamed to `name+1200px`: apply those modifiers to the pictures inside it.
+    /// Runs on the same serial queue as single files, so it can never overlap a conversion.
+    func enqueueFolder(_ folder: URL) {
+        guard !isPaused, let plan = FolderPlan.parse(folder.lastPathComponent) else { return }
+        let router = self.router
+        let keep = keepOriginals
+        beginWorking(folder)
+        workQueue.async { [weak self] in
+            let summary = FolderJob.run(folder: folder, modifiers: plan.modifiers,
+                                        router: router, keepOriginals: keep) { record in
+                Task { @MainActor in self?.insert(record) }
+            }
+            Task { @MainActor in
+                guard let self else { return }
+                self.endWorking()
+                if summary.converted > 0 { NSSound(named: "Glass")?.play() }
+                // The modifier is consumed like it is on a file — but never rename a folder
+                // that is itself being watched: that would break its watcher's path.
+                let isWatchedRoot = self.watchedFolders.contains { $0.path == folder.path }
+                if summary.converted > 0, !isWatchedRoot {
+                    _ = FolderJob.renameToCleanName(folder, stem: plan.stem)
+                }
+                self.insert(ConversionRecord.make(
+                    source: folder, destination: nil, engine: "Folder",
+                    status: summary.failed > 0 ? .failed : .success,
+                    message: "\(summary.converted) converted, \(summary.failed) failed, \(summary.skipped) skipped. Originals are in the Trash."
+                ))
             }
         }
     }

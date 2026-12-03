@@ -25,6 +25,18 @@ struct ParsedFilename {
 
     func has(_ flag: String) -> Bool { modifiers.contains(flag) }
 
+    /// The same file with extra instructions appended (a folder's modifiers).
+    func adding(_ extra: [String]) -> ParsedFilename {
+        let merged = modifiers + extra.filter { !modifiers.contains($0) }
+        return ParsedFilename(
+            originalName: originalName,
+            stem: stem,
+            modifiers: merged,
+            typedExtension: typedExtension,
+            targetExtension: targetExtension
+        )
+    }
+
     /// Parses a single filename. Returns nil for names that are not convertible files.
     static func parse(_ filename: String) -> ParsedFilename? {
         guard !filename.isEmpty, !filename.hasPrefix(".") else { return nil }

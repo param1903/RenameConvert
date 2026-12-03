@@ -26,10 +26,11 @@ QA tester. Keep explanations plain, give copy-paste commands, and never require 
 AGENTS.md
 Package.swift
 build_app.sh
-Sources/App/      RenameConvertApp.swift (@main launcher + CLI), AppState.swift,
+Sources/App/      RenameConvertApp.swift (@main launcher + CLI), FolderCommand.swift, AppState.swift,
                   StatusItemController.swift (NSStatusItem + tooltip + AppDelegate + SettingsWindow),
                   RenderPDFCommand.swift (hidden `--render-pdf` helper used by the rich-text engine)
-Sources/Core/     FolderWatcher.swift (+ OutputGuard), FilenameParser.swift (+ FileSignature),
+Sources/Core/     FolderWatcher.swift (+ OutputGuard), FolderPlan.swift, FolderJob.swift,
+                  FilenameParser.swift (+ FileSignature),
                   LaunchAtLogin.swift (SMAppService login item + its Settings view model),
                   ConversionPlanner.swift (which engine for which pair), ConversionRouter.swift
                   (runs it, then trashes the original), ConversionRecord.swift (+ AppInfo,
@@ -239,6 +240,25 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **DiskSpace**: refuses when free space < max(64 MB, 4× source). Deliberately generous; the
   failure message names both numbers.
 
+## Folder conversion (2026-12-03)
+
+- `FolderPlan.parse` accepts only picture modifiers in a folder name (`min`, `privacy`, quality
+  1–100, `px`, `%`, `kb`, `mb`). A format token such as `jpg` is refused: folders hold mixed kinds.
+- `FolderJob.run` walks the files directly inside (never subfolders), skips hidden, skips names
+  that already carry modifiers, skips anything `FileSignature.detect`/`ImageEngine.readable` does
+  not call a picture, and caps at **100** files (the rest are counted in a `note:` line).
+  A failed picture is counted, never stops the batch.
+- `ConversionRouter.process(..., extraModifiers:)` and `ParsedFilename.adding(_:)` merge the
+  folder's instructions onto each file, so every existing long-format rule still applies.
+- The folder is renamed to its clean stem only when `converted > 0` and the target name is free.
+  **A watched root is never renamed** — that would invalidate its watcher path; the pictures are
+  still converted. This is the only case where the modifier is not consumed.
+- `FolderWatcher` tracks subfolders separately (`knownFolders`, `listFolders`), so an ordinary
+  new folder (no `+`) is ignored and a package (`*.app`, `*.photoslibrary`) is never treated as
+  one. `AppState.enqueueFolder` runs on the same serial `workQueue` as single files.
+- `--folder <path>` is the headless path used by the suite. Watcher path verified by hand on the
+  built bundle (folder renamed → image resized → original in Trash → folder renamed back).
+
 ## Packaging (2026-12-03)
 
 - `Scripts/make_dmg.sh` builds `build/RenameConvert-<version>.dmg` from `build/RenameConvert.app`
@@ -280,7 +300,7 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **Ogg and Opus are the same container family** in `accepts`; writing `.ogg` produces Opus.
 - **The smoke suite owns its Trash.** It stamps the start time and deletes only `*-original*`
   entries newer than that stamp; anything already in the Trash is left alone.
-- **Section numbering is 1/18 … 18/18**; keep it when adding sections.
+- **Section numbering is 1/20 … 20/20**; keep it when adding sections.
 
 ## Folders (multi-folder watching)
 
@@ -344,6 +364,13 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.5.0** — folder conversion: a folder renamed `name+1200px` (or `+privacy`,
+  `+min`, `+80`, `+50%`, `+2mb`) runs that modifier over every picture directly inside, then
+  renames the folder back. New `FolderPlan`/`FolderJob`, watcher `onNewFolder`, `--folder` CLI;
+  non-pictures and already-modified files skipped, 100-file cap, a watched root is never renamed.
+  Suite 183. **Next:** the presets proposal (a local library of named modifier sets), or the
+  user's next bug.
 
 - **2026-12-03 — v0.4.1** — DMG installer (`Scripts/make_dmg.sh`) that mounts, runs and
   signature-checks its own image; CI builds it every push; README install points at it. Suite 169.
