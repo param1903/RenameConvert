@@ -7,8 +7,10 @@ cd "$(dirname "$0")/.."
 
 PASS=0
 FAIL=0
-ok()  { PASS=$((PASS + 1)); echo "  ✅ $1"; }
-bad() { FAIL=$((FAIL + 1)); echo "  ❌ $1"; }
+SKIP=0
+ok()   { PASS=$((PASS + 1)); echo "  ✅ $1"; }
+bad()  { FAIL=$((FAIL + 1)); echo "  ❌ $1"; }
+skip() { SKIP=$((SKIP + 1)); echo "  ⏭ $1"; }
 # Run a shell condition; used where the assertion is not a string match.
 check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 contains() {
@@ -203,6 +205,14 @@ echo "▸ 10/18 New cross-kind conversions..."
 printf '# Note\n\nHello world.\n' > "$TMP/note.md"
 cp "$TMP/note.md" "$TMP/note.png"
 contains "text → picture fits on one page" "$("$BIN" --dry-run "$TMP/note.png" 2>&1)" "exit code: 0"
+# ImageMagick reads PDF pages through Ghostscript. When it is missing the row must name
+# it — CommandRunner pins PATH, so a missing gs cannot be simulated against the real tool.
+contains "a missing Ghostscript is named" \
+    "$("$BIN" --explain "magick: FailedToExecuteCommand \`'gs' -sstdout=%stderr -dQUIET' (32512)" 2>&1)" \
+    "brew install ghostscript"
+contains "unrelated errors get no false hint" \
+    "$("$BIN" --explain "magick: unable to open image" 2>&1)" \
+    "No specific guidance"
 # This used to reuse $TMP/clip.mov after section 5 had already deleted it, so the check
 # silently never ran. Build its own clip and inspect the bytes that come out.
 if command -v ffmpeg >/dev/null 2>&1; then
@@ -245,7 +255,12 @@ if [[ -n "${FONT:-}" ]]; then
     cp "$TMP/scanpage.pdf" "$TMP/scanpage.txt"
     OUT="$("$BIN" --convert "$TMP/scanpage.txt" 2>&1)"
     contains "scanned PDF to text uses OCR" "$OUT" "OCR"
+    # The old check only looked for the word OCR, so a failure that mentioned the engine
+    # passed while the file still held PDF bytes. Assert the conversion itself.
+    contains "scanned PDF conversion succeeded" "$OUT" "[SUCCESS]"
     contains "scanned PDF text is extracted" "$(cat "$TMP/scanpage.txt" 2>/dev/null)" "SCANNED"
+else
+    skip "scanned PDF OCR (no usable font on this machine)"
 fi
 # Folder audit: bytes disagree with the extension.
 magick -size 80x60 xc:teal "$TMP/audit-good.jpg" 2>/dev/null
@@ -500,7 +515,7 @@ contains "image conversion under 3 s (${ELAPSED}s)" "$FAST" "yes"
 # Remove only what this run put in the Trash; anything already there is left alone.
 find "$HOME/.Trash" -maxdepth 1 -type f -name '*-original*' -newer "$STAMP" -delete 2>/dev/null
 echo "──────────────────────────────"
-echo "Passed: $PASS   Failed: $FAIL"
+echo "Passed: $PASS   Failed: $FAIL   Skipped: $SKIP"
 if [[ $FAIL -gt 0 ]]; then
     echo "❌ Smoke test failed"
     exit 1

@@ -17,6 +17,7 @@ enum CLIUsage {
                                   (name it ...+keep.ext to leave the original in place)
           --audit <folder>        List files whose contents disagree with their extension
           --space <path>          Show free space as the conversion guard sees it
+          --explain <error>       Show the guidance a failed conversion would give
           --login status|on|off   Show or set "open at login"
 
         Supported now:

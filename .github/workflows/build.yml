@@ -26,7 +26,7 @@ jobs:
         run: swift build -c release
 
       - name: Install the engines the suite exercises
-        run: brew install imagemagick ffmpeg pandoc tectonic librsvg
+        run: brew install imagemagick ffmpeg pandoc tectonic librsvg ghostscript
 
       - name: Smoke suite
         run: ./Tests/smoke_test.sh

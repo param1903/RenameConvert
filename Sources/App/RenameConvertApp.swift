@@ -45,6 +45,8 @@ enum CLI {
             return PickedCommand.run(rest.first)
         case "--space":
             return SpaceCommand.run(rest.first)
+        case "--explain":
+            return explain(rest.first)
         case "--login":
             return login(rest.first)
         case "--render-pdf":
@@ -78,6 +80,16 @@ enum CLI {
         print("extension: \(parsed.typedExtension)")
         print("canonical: \(parsed.targetExtension)")
         print("output name: \(parsed.destinationName)")
+        return 0
+    }
+
+    /// `--explain "<engine error>"` — the guidance a failure row would show, for QA.
+    private static func explain(_ text: String?) -> Int32 {
+        guard let text, !text.isEmpty else {
+            print("✗ Usage: RenameConvert --explain \"<engine error>\"")
+            return 2
+        }
+        print(EngineHints.describe(text))
         return 0
     }
 

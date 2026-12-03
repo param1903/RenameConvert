@@ -96,8 +96,10 @@ final class ConversionRouter: @unchecked Sendable {
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
         }
         guard report.succeeded else {
+            // A known missing helper beats "exit code 1": name it and say how to fix it.
+            let hint = EngineHints.message(stderr: report.stderr, engine: plan.engine)
             return failure(source: source, destination: destination, engine: plan.engine,
-                           message: report.message ?? "\(plan.engine) failed with exit code \(report.exitCode). The original is untouched.",
+                           message: report.message ?? hint ?? "\(plan.engine) failed with exit code \(report.exitCode). The original is untouched.",
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
         }
 
