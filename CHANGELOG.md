@@ -4,6 +4,23 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] — 2026-12-03
+
+### Fixed
+
+- **BMP and ICO are no longer refused.** They have nowhere to keep EXIF, XMP or IPTC — a BMP is a
+  header of sizes and colour info followed by pixels, an ICO is a directory of such pictures — so
+  `photo+privacy.bmp` and `photo+privacy.ico` are now accepted. Nothing is rewritten; the result is
+  *checked* with ImageIO, so if a writer ever smuggled metadata into an icon's payload the row
+  refuses it rather than calling it clean. (A BMP may carry a colour profile; that is not identity
+  information and is kept.) Every picture target this app writes can now take `+privacy`.
+- The refusal messages now name the real list (including WebP, AVIF, GIF, BMP and ICO) instead of
+  the older four.
+
+### Notes
+
+- 5 new checks; suite 296.
+
 ## [0.8.0] — 2026-12-03
 
 ### Added

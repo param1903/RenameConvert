@@ -129,7 +129,7 @@ minute. One recognition runs at a time; a batch is queued. A recording with no s
 | `+force` | with a video height, allow scaling up (adds no detail) | video |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size (quality first, then pixels) | pictures |
-| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details | .jpg, .png, .tiff, .heic, .webp, .avif, .gif; .pdf, .docx, .odt, .epub, .rtf, .html |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details | every picture target (.bmp/.ico have none to remove, so they are only checked); .pdf, .docx, .odt, .epub, .rtf, .html |
 | `+transcribe` | turn a recording or a video's sound into text (the `.txt` name alone already does this) | audio, video |
 | `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
 | `+50%` | scale both sides by 50% | pictures |
@@ -169,8 +169,10 @@ picture the document carries:
 Pictures whose format macOS cannot rewrite are cleaned through their container instead:
 WebP (`EXIF`/`XMP` chunks renamed and zeroed, `VP8X` flags cleared), AVIF (the `Exif` item's bytes
 zeroed and its type unlabelled, so no profile is reported) and GIF (XMP block and comment
-extensions emptied). Pixels stay byte-identical; the suite compares them. `.bmp` and `.ico` remain
-the only uncleanable picture results.
+extensions emptied). Pixels stay byte-identical; the suite compares them. BMP and ICO have no
+metadata fields at all (a header of sizes and colour info, then pixels), so a conversion to one is
+accepted and only *checked* with ImageIO — nothing is rewritten. A BMP's optional colour profile is
+not identity information and is kept.
 
 The PDF rewrite keeps the file's byte length: metadata objects become `null`, their references and
 values become spaces, so every cross-reference offset stays valid and the old bytes are gone from

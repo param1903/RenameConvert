@@ -97,12 +97,12 @@ final class ConversionRouter: @unchecked Sendable {
             case .picture:
                 guard cleanPicture || cleanDocument else {
                     return failure(source: source, destination: destination, engine: "None",
-                                   message: "A .\(written) file cannot keep a cleaned picture, so the GPS and camera details could remain. +privacy needs the result to be .jpg, .png, .tiff, .heic, or a document such as .pdf or .docx. Nothing was changed.")
+                                   message: "A .\(written) file cannot keep a cleaned picture, so the GPS and camera details could remain. +privacy needs the result to be a picture (.jpg, .png, .tiff, .heic, .webp, .avif, .gif, .bmp, .ico) or a document such as .pdf or .docx. Nothing was changed.")
                 }
             case .document, .pdf:
                 guard cleanDocument || cleanPicture || DocumentScrubber.textTargets.contains(written) else {
                     return failure(source: source, destination: destination, engine: "None",
-                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on .pdf, .docx, .odt, .epub, .rtf and .html documents, or a result picture (.jpg, .png, .tiff, .heic). Nothing was changed.")
+                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on .pdf, .docx, .odt, .epub, .rtf and .html documents, or on a picture result. Nothing was changed.")
                 }
             default:
                 break // Sound and video are refused by ModifierRules with a clearer message.

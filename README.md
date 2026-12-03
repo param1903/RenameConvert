@@ -208,7 +208,7 @@ Add them after a `+` in the filename, before the extension. The converted file g
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size — quality first, then pixels | pictures |
-| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and picture details | .jpg, .png, .tiff, .heic, .webp, .avif, .gif; and .pdf, .docx, .odt, .epub, .rtf, .html |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure (·bmp/ico have none to remove and are only checked). Documents: remove author, company, software and picture details | every picture target; and .pdf, .docx, .odt, .epub, .rtf, .html |
 | `+50%` | scale both sides by 50% | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+transcribe` | turn a recording or a video's sound into `.txt` / `.md` (not needed — `name.txt` alone does it) | audio, video |
@@ -241,6 +241,12 @@ cleared), an AVIF's `Exif` item and any XMP item are zeroed and unlabelled, and 
 and comment extensions are emptied. The pixels are byte-identical in every case — the test suite
 compares them.
 
+**BMP and ICO have nowhere to put that metadata**: a BMP is a header of sizes and colour
+information followed by pixels, and an ICO is a directory of such pictures. There is nothing to
+remove, so they are *checked* rather than rewritten — a conversion to one of them is accepted, and
+if a writer ever smuggled something into an icon's payload the check refuses it instead of calling
+it clean. (A BMP can carry a colour profile; that is not identity information and is kept.)
+
 On a **document** it removes the author, company, title, dates and software fields, and the
 details inside any picture the document carries:
 
@@ -259,9 +265,9 @@ merely unreferenced. A cleaned PDF, Word, OpenDocument or eBook is then reopened
 loads — a file that would not open is never kept.
 
 **Privacy is a promise about the result.** It is refused whenever the result could still carry the
-details — a picture saved as `.bmp` or `.ico`, a video or audio file's own metadata, a document
-format with no place to remove them — and the row says why instead of labelling an untouched file
-"privacy". A plain-text file has nowhere to hide a name, and `+privacy` on one says so.
+details — a video or audio file's own metadata, a result with no place to remove them — and the
+row says why instead of labelling an untouched file "privacy". A plain-text file has nowhere to
+hide a name, and `+privacy` on one says so, as does a BMP or an ICO.
 
 Modifiers combine: `holiday+min+720p.mp4`. The picture modifiers also work on a **folder** name,
 applying to every picture inside it — see [A whole folder at once](#a-whole-folder-at-once).
@@ -363,7 +369,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 291 checks, no network, no files left behind (one is skipped until Speech
+messages — 296 checks, no network, no files left behind (one is skipped until Speech
 Recognition is granted to the app). The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains

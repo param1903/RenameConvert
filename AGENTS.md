@@ -354,8 +354,14 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   - **GIF**: walk the block stream; zero the `XMP DataXMP` app identifier and any comment extension
     payload. **`NETSCAPE2.0` must be left alone** or the animation stops looping.
   - Every container scrub writes a neighbour copy, proves it still opens
-    (`CGImageSourceGetCount`/properties), then swaps it in. `supported` = jpg, jpeg, png, tiff, tif,
+    (`CGImageSourceGetCount`/properties), then swaps it in. `rewritten` = jpg, jpeg, png, tiff, tif,
     heic, webp, avif, gif. `heif` stays out (ImageIO cannot open a `public.heif` destination).
+  - **`noMetadata` = bmp, ico** — formats with no field for EXIF/XMP/IPTC/comment at all (a BMP
+    header is sizes and colour info; an ICO is a directory of such pictures). `supported` is
+    `rewritten ∪ noMetadata`. For these `scrub` rewrites nothing and only runs `verify` (decode +
+    `leak`), so `+privacy` is accepted and still checked. **Do not add them to `rewritten`** —
+    ImageIO cannot create a `.bmp`/`.ico` destination here. A BMP may carry an ICC profile under a
+    V5 header; that is colour, not identity, and stays.
 
 ## Document privacy (2026-12-03)
 
@@ -528,6 +534,11 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.8.1** — BMP and ICO are accepted for `+privacy` (they cannot carry EXIF/XMP/
+  IPTC at all, so the result is checked rather than rewritten); refusal messages name the real
+  list. Suite 296. **Next:** wait for the user's next bug; video/audio metadata removal via a
+  lossless `ffmpeg -map_metadata -1` remux is the one candidate left if asked.
 
 - **2026-12-03 — v0.8.0** — `+privacy` reaches the remaining formats and the rest of the containers:
   WebP/AVIF/GIF cleaned through their wrappers (pixels byte-identical), PDF also loses copied

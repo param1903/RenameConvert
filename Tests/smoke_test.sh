@@ -587,6 +587,15 @@ if [[ -f "$PRIVACY_FIXTURE" ]]; then
     contains "privacy: a GIF is cleaned" "$("$BIN" --convert "$TMP/map+privacy.gif" 2>&1)" "[SUCCESS]"
     contains "privacy: the GIF still decodes" "$(magick identify -format '%m' "$TMP/map.gif" 2>/dev/null)" "GIF"
 
+    # BMP and ICO have nowhere to keep EXIF at all, so they are checked rather than rewritten.
+    cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.bmp"
+    contains "privacy: a BMP is accepted" "$("$BIN" --convert "$TMP/map+privacy.bmp" 2>&1)" "[SUCCESS]"
+    contains "privacy: the BMP carries no camera text" "$(python3 -c "d=open('$TMP/map.bmp','rb').read(); print(1 if b'NIKON' not in d and b'Exif' not in d and b'GPS' not in d else 0)")" "1"
+    cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.ico"
+    contains "privacy: an ICO is accepted" "$("$BIN" --convert "$TMP/map+privacy.ico" 2>&1)" "[SUCCESS]"
+    contains "privacy: the ICO carries no camera text" "$(python3 -c "d=open('$TMP/map.ico','rb').read(); print(1 if b'NIKON' not in d and b'Exif' not in d and b'GPS' not in d else 0)")" "1"
+    contains "privacy: the ICO still decodes" "$(magick identify -format '%m' "$TMP/map.ico" 2>/dev/null)" "ICO"
+
     # A photo saved as a document embeds the picture inside it. The document scrubber removes
     # that picture's GPS too, so these now succeed — and must really be clean.
     if command -v pdfimages >/dev/null 2>&1; then
@@ -901,8 +910,8 @@ fi
 printf 'plain notes\n' > "$TMP/notes+privacy.txt"
 contains "docs: a text file has no hidden properties" "$("$BIN" --convert "$TMP/notes+privacy.txt" 2>&1)" "no hidden properties"
 # A result that can hold neither the picture nor the document properties is refused.
-cp "$TMP/source.md" "$TMP/paper+privacy.bmp" 2>/dev/null || printf 'x\n' > "$TMP/paper+privacy.bmp"
-contains "docs: an uncleanable result is refused" "$("$BIN" --convert "$TMP/paper+privacy.bmp" 2>&1)" "cannot be cleaned"
+cp "$TMP/source.md" "$TMP/paper+privacy.mp4" 2>/dev/null || printf 'x\n' > "$TMP/paper+privacy.mp4"
+contains "docs: an uncleanable result is refused" "$("$BIN" --convert "$TMP/paper+privacy.mp4" 2>&1)" "cannot be cleaned"
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -f lavfi -i "testsrc=size=160x120:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/tinyclip.mp4" -loglevel error -y >/dev/null 2>&1
     cp "$TMP/tinyclip.mp4" "$TMP/movie+privacy.mp4"

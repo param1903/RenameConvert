@@ -22,16 +22,24 @@ enum MetadataScrubber {
         var errorDescription: String? { message }
     }
 
-    /// Formats this can clean. Three routes:
+    /// Formats that need a rewrite. Three routes:
     ///
     /// - ImageIO lossless rewrite: jpg, tiff, heic (pixels copied, only metadata changes).
     /// - PNG chunk surgery (`exif`, text chunks), then the rewrite.
     /// - Container surgery, because macOS cannot rewrite these at all: WebP (RIFF chunks), AVIF
     ///   (ISO-BMFF metadata items) and GIF (application/comment extensions). The wrapper's
     ///   metadata is emptied in place, so the pixels are byte-identical.
-    static let supported: Set<String> = [
+    static let rewritten: Set<String> = [
         "jpg", "jpeg", "png", "tiff", "tif", "heic", "webp", "avif", "gif"
     ]
+
+    /// Formats with **nowhere** to keep EXIF, XMP, IPTC or a comment: a BMP is a header of sizes
+    /// and colour info followed by pixels, and an ICO is a directory of such pictures. A
+    /// conversion to one of these is already clean, so it is not rewritten — it is only *checked*
+    /// (`leak`), in case a writer smuggled something into a PNG payload inside the icon.
+    static let noMetadata: Set<String> = ["bmp", "ico"]
+
+    static let supported: Set<String> = rewritten.union(noMetadata)
 
     /// What describes the photograph rather than the photographer. Everything not here is
     /// dropped — dates, camera, serials, author, software, and all of XMP/IPTC.
@@ -93,6 +101,9 @@ enum MetadataScrubber {
         case "gif":
             try scrubGIF(url)
             return try verify(url, format: "GIF")
+        case "bmp", "ico":
+            // Nothing to remove; prove it and leave the bytes alone.
+            return try verify(url, format: url.pathExtension.uppercased())
         default:
             break
         }

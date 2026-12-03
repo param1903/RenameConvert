@@ -69,7 +69,7 @@ struct ImageEngine {
            !MetadataScrubber.supported.contains(target.lowercased()) {
             var refusal = EngineRun()
             refusal.exitCode = 1
-            refusal.message = "+privacy works on .jpg, .png, .tiff and .heic pictures. .\(target) cannot be rewritten safely, so nothing was changed."
+            refusal.message = "+privacy cannot clean a .\(target) picture: its metadata cannot be removed safely, so nothing was changed."
             return refusal
         }
 
