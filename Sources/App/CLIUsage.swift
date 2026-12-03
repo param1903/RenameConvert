@@ -19,6 +19,7 @@ enum CLIUsage {
           --space <path>          Show free space as the conversion guard sees it
           --explain <error>       Show the guidance a failed conversion would give
           --folder <path>         Apply a folder's +modifiers to the pictures inside it
+          --presets [defaults]    Show the active shortcuts (or the built-in list)
           --login status|on|off   Show or set "open at login"
 
         Supported now:

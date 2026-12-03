@@ -4,6 +4,25 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] — 2026-12-03
+
+### Added
+
+- **Four default shortcuts**, ready on first launch: `web-ready` (`+1200px`), `share`
+  (`+1200px+privacy`), `email` (`+2mb`) and `podcast` (`+128kbps`). They are ordinary lines in
+  Settings → Formats, so they can be edited, deleted or added to.
+- **Restore defaults** in the shortcut editor.
+- **Line-by-line feedback**: a shortcut line that is malformed, misspells a modifier, or reuses a
+  real modifier/format name is shown in orange with the reason instead of being ignored.
+  Deleting every line really means "no shortcuts" — the defaults do not creep back until you ask.
+- `--presets [defaults]` — show the active shortcuts (or the built-in list) and any skipped line.
+
+### Notes
+
+- The built-in list is only offered while the setting has never been saved; an explicitly emptied
+  box stays empty. Tests use `RENAMECONVERT_PRESETS` so they never read or write the user's list.
+- 12 new checks (section 21); suite 213.
+
 ## [0.6.0] — 2026-12-03
 
 ### Added

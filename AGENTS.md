@@ -259,6 +259,17 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   `com.param.renameconvert` key `modifierPresets`, expands up to four nested levels and stops on a
   cycle. `RENAMECONVERT_PRESETS` overrides the text for QA so the suite never touches the user's
   saved shortcuts.
+- **Defaults are fallback, not fill-in**: if the key is absent, `defaultText` is shown
+  (`web-ready = +1200px`, `share = +1200px+privacy`, `email = +2mb`, `podcast = +128kbps`).
+  If the key exists but is empty, the user deleted them on purpose and nothing is offered.
+  **Restore defaults** removes the key, so future default changes flow through.
+- The editor validates every line (`PresetStore.problems`): missing `=`, bad name characters,
+  reserved modifier names, format names, and misspelt modifiers (via `ModifierRules.isKnown`).
+  A duplicate name is reported; the later line wins. **Do not turn these into silent skips** —
+  the whole point is that the box shows what will actually work.
+- `--presets` prints the active list plus skipped lines (exit 1 when any line is bad);
+  `--presets defaults` prints the built-ins deterministically, so the suite is unaffected by a
+  user's edits.
 - Shortcut names cannot be a built-in modifier or any `ConversionRouter.allFormats` entry — that
   keeps `+pdf` meaning "wrong place for a format" instead of silently becoming a resize.
 - Expansion happens in `ConversionRouter.process` before the same-extension/ignore rule, in
@@ -391,6 +402,11 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.6.1** — four default shortcuts (`web-ready`, `share`, `email`, `podcast`),
+  editable/deletable in Settings → Formats with **Restore defaults**; malformed lines are shown
+  with a reason instead of silently skipped; `--presets [defaults]` for inspection. Suite 213.
+  **Next:** wait for the user's next bug; no gallery or sharing.
 
 - **2026-12-03 — v0.6.0** — local modifier shortcuts (`web-ready = +1200px+privacy`, edited in
   Settings → Formats, expanded before every rule); wrong-kind and unknown modifiers are now

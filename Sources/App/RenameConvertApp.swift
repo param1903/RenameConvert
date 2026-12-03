@@ -49,6 +49,8 @@ enum CLI {
             return explain(rest.first)
         case "--folder":
             return FolderCommand.run(rest.first)
+        case "--presets":
+            return presets(rest.first)
         case "--login":
             return login(rest.first)
         case "--render-pdf":
@@ -87,6 +89,24 @@ enum CLI {
         print("canonical: \(parsed.targetExtension)")
         print("output name: \(parsed.destinationName)")
         return 0
+    }
+
+    /// `--presets [defaults]` — the active shortcuts (or the built-in list), plus any line that
+    /// will be skipped. `defaults` is deterministic, so the suite is not affected by the user's
+    /// own edits.
+    private static func presets(_ which: String?) -> Int32 {
+        let text = which == "defaults" ? PresetStore.defaultText : PresetStore.text()
+        let definitions = PresetStore.definitions(text)
+        let problems = PresetStore.problems(text)
+
+        if definitions.isEmpty { print("no shortcuts defined") }
+        for (name, modifiers) in definitions.sorted(by: { $0.key < $1.key }) {
+            print("\(name) = +\(modifiers.joined(separator: "+"))")
+        }
+        for problem in problems {
+            print("line \(problem.line) skipped: \(problem.reason)")
+        }
+        return problems.isEmpty ? 0 : 1
     }
 
     /// `--explain "<engine error>"` — the guidance a failure row would show, for QA.

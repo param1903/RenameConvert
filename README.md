@@ -219,18 +219,23 @@ sound; `+privacyy` is answered with "Did you mean +privacy?". Nothing is rewritt
 
 ### Your own shortcuts
 
-If you type the same few modifiers often, name them in **Settings → Formats**:
+If you type the same few modifiers often, name them in **Settings → Formats**. Four are filled in
+already:
 
-```
-web-ready = +1200px+privacy
-email      = +1mb
-podcast    = +128kbps
-```
+| Shortcut | Expands to | Use it for |
+|----------|-----------|------------|
+| `web-ready` | `+1200px` | a photo for a page, chat or slide |
+| `share` | `+1200px+privacy` | a phone photo shared without location or camera details |
+| `email` | `+2mb` | any picture, video or audio file under an email limit |
+| `podcast` | `+128kbps` | voice audio for a message or podcast |
 
-Then `photo+web-ready.jpg` means `photo+1200px+privacy.jpg`, and `holiday+web-ready` does the same
-to a whole folder. Shortcuts are expanded before the normal rules run, so every check still applies.
-They live in the app's own settings on this Mac — no account, no sync, no shared list. A shortcut
-cannot take the name of a real modifier or a format.
+So `photo+share.jpg` means `photo+1200px+privacy.jpg`, and `holiday+share` does the same to a whole
+folder. Edit them line by line, delete a line, or add your own; **Restore defaults** brings the four
+back. A line the app cannot use is marked with the reason instead of being dropped silently.
+
+Shortcuts are expanded before the normal rules run, so every check still applies. They live in the
+app's own settings on this Mac — no account, no sync, no shared list. A shortcut cannot take the
+name of a real modifier or a format.
 
 ## Safety
 
@@ -305,7 +310,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 201 checks, no network, no files left behind. The last group renames a file and
+messages — 213 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes

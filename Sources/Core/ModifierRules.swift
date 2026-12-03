@@ -28,6 +28,11 @@ enum ModifierRules {
         return nil
     }
 
+    /// Whether this is a real modifier at all (any kind). Used by the shortcut editor.
+    static func isKnown(_ raw: String) -> Bool {
+        token(raw) != .unknown
+    }
+
     /// The first problem, as a sentence the row can show; nil when the name is sound.
     static func refusal(_ parsed: ParsedFilename, detected: String?, target: String) -> String? {
         guard let kind = kind(detected: detected) else { return nil }

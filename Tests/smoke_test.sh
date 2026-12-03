@@ -661,6 +661,30 @@ magick -size 400x300 xc:navy "$TMP/folders/album+shrink/a.jpg" 2>/dev/null
 contains "preset: a shortcut works on a folder" "$(RENAMECONVERT_PRESETS='shrink = +200px' "$BIN" --folder "$TMP/folders/album+shrink" 2>&1 | grep '^summary:')" "1 converted"
 contains "preset: the folder shortcut resizes" "$(magick identify -format '%wx%h' "$TMP/folders/album/a.jpg" 2>/dev/null)" "200x150"
 
+# The built-in shortcuts are real, usable, and replaceable.
+DEFAULTS="$("$BIN" --presets defaults 2>&1)"
+contains "preset: web-ready is built in" "$DEFAULTS" "web-ready = +1200px"
+contains "preset: share is built in" "$DEFAULTS" "share = +1200px+privacy"
+contains "preset: email is built in" "$DEFAULTS" "email = +2mb"
+contains "preset: podcast is built in" "$DEFAULTS" "podcast = +128kbps"
+
+magick -size 2000x1500 xc:teal "$TMP/big+web-ready.jpg" 2>/dev/null
+contains "preset: a built-in converts without configuration" "$("$BIN" --convert "$TMP/big+web-ready.jpg" 2>&1)" "[SUCCESS]"
+contains "preset: the built-in resizes" "$(magick identify -format '%wx%h' "$TMP/big.jpg" 2>/dev/null)" "1200x900"
+
+# Saving a list replaces the defaults; saving nothing removes every shortcut.
+ONLY="$(RENAMECONVERT_PRESETS='only = +2mb' "$BIN" --presets 2>&1)"
+contains "preset: an edited list replaces the defaults" "$ONLY" "only = +2mb"
+contains "preset: the replaced default is gone" "$(printf '%s' "$ONLY" | grep -c 'web-ready')" "0"
+contains "preset: an empty list means no shortcuts" "$(RENAMECONVERT_PRESETS='' "$BIN" --presets 2>&1)" "no shortcuts defined"
+cp "$PRIVACY_FIXTURE" "$TMP/gone+web-ready.jpg"
+contains "preset: a deleted shortcut is unknown" "$(RENAMECONVERT_PRESETS='' "$BIN" --convert "$TMP/gone+web-ready.jpg" 2>&1)" "not a modifier I know"
+
+# The editor explains a line it cannot use instead of dropping it silently.
+BAD="$(RENAMECONVERT_PRESETS=$'oops\ntypo = +privacyy' "$BIN" --presets 2>&1)"
+contains "preset: a malformed line is reported" "$BAD" "line 1 skipped"
+contains "preset: a misspelt modifier is reported in the editor" "$BAD" "not a modifier I know"
+
 # Remove only what this run put in the Trash; anything already there is left alone.
 find "$HOME/.Trash" -maxdepth 1 -type f -name '*-original*' -newer "$STAMP" -delete 2>/dev/null
 echo "──────────────────────────────"

@@ -122,19 +122,32 @@ struct FormatsView: View {
     private var shortcuts: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Your shortcuts").font(.headline)
-            Text("One per line: a name, =, then the modifiers. Type the name after a + in a filename — photo+web-ready.jpg is the same as photo+1200px+privacy.jpg. Stored on this Mac only.")
+            Text("One per line: a name, =, then the modifiers. Type the name after a + in a filename — photo+share.jpg is the same as photo+1200px+privacy.jpg. Works on folder names too. Stored on this Mac only.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $presets.text)
                 .font(.caption.monospaced())
-                .frame(minHeight: 64, maxHeight: 96)
+                .frame(minHeight: 104, maxHeight: 150)
                 .padding(4)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
-            Text(presets.text.isEmpty
-                 ? "Example:  web-ready = +1200px+privacy"
-                 : "In use: +" + PresetStore.names(presets.text).joined(separator: ", +"))
-                .font(.caption2).foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
+
+            ForEach(PresetStore.problems(presets.text).prefix(3), id: \.line) { issue in
+                Text("Line \(issue.line) will be skipped: \(issue.reason).")
+                    .font(.caption2).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                Text(presets.text.isEmpty
+                     ? "No shortcuts yet. Add a line above."
+                     : "In use: +" + PresetStore.names(presets.text).joined(separator: ", +"))
+                    .font(.caption2).foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button("Restore defaults") { presets.restoreDefaults() }
+                    .controlSize(.small)
+                    .help("Put back web-ready, share, email and podcast")
+            }
         }
     }
 
@@ -153,11 +166,20 @@ struct FormatsView: View {
 
 /// Saves as you type; @StateObject because the command-line toolchain has no @State macro.
 private final class PresetEditor: ObservableObject {
+    private var isRestoring = false
+
     @Published var text: String {
-        didSet { PresetStore.save(text) }
+        didSet { if !isRestoring { PresetStore.save(text) } }
     }
 
     init() { text = PresetStore.text() }
+
+    func restoreDefaults() {
+        isRestoring = true
+        text = PresetStore.defaultText
+        isRestoring = false
+        PresetStore.reset()   // absent means "show the built-ins", so updates reach it too
+    }
 }
 
 /// One row of the modifier table.

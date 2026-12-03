@@ -137,17 +137,20 @@ name to use instead.
 
 ### Your own shortcuts (local only)
 
-Settings → Formats holds a short text list:
+Settings → Formats holds a short text list. Built in:
 
-```
-web-ready = +1200px+privacy
-email      = +1mb
-podcast    = +128kbps
-```
+| Shortcut | Expands to |
+|----------|-----------|
+| `web-ready` | `+1200px` |
+| `share` | `+1200px+privacy` |
+| `email` | `+2mb` |
+| `podcast` | `+128kbps` |
 
-`photo+web-ready.jpg` is expanded to `photo+1200px+privacy.jpg` before any rule runs; the same
-works in a folder name. Shortcuts are stored in the app's own settings on this Mac, cannot shadow a
-real modifier or a format name, and are not synced or shared.
+`photo+share.jpg` is expanded to `photo+1200px+privacy.jpg` before any rule runs; the same works in
+a folder name. Lines can be edited, deleted or added; **Restore defaults** brings the built-ins
+back, and a line that cannot be used is reported with its reason. Shortcuts are stored in the app's
+own settings on this Mac, cannot shadow a real modifier or a format name, and are not synced or
+shared. `RenameConvert --presets` shows the active list, `--presets defaults` the built-ins.
 
 ## Still not possible (and why)
 
