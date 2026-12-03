@@ -178,6 +178,8 @@ contains "keep: a format change keeps the clean original name" "$OUT" "original 
 if command -v pdffonts >/dev/null 2>&1; then
     FONTS="$(pdffonts "$TMP/keepdoc.pdf" 2>/dev/null)"
     [[ "$FONTS" != *"LMRoman"* ]] && ok "pdf: LaTeX no longer replaces the document's fonts" || bad "pdf: LaTeX fonts still used"
+else
+    skip "pdf: font inspection (pdffonts is missing — brew install poppler)"
 fi
 rm -f "$TMP/keepdoc.docx" "$TMP/keepdoc.pdf"
 cp "$TMP/scan.png" "$TMP/photo.pdf"
