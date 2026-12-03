@@ -89,6 +89,6 @@ struct AboutView: View {
 
     private var toolSummary: String {
         let missing = state.tools.filter { !$0.isAvailable }.map { $0.tool.displayName }
-        return missing.isEmpty ? "All four installed" : "Missing: " + missing.joined(separator: ", ")
+        return missing.isEmpty ? "All installed" : "Missing: " + missing.joined(separator: ", ")
     }
 }

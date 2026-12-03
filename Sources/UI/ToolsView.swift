@@ -7,7 +7,7 @@ private final class ToolFeedback: ObservableObject {
     @Published var message: String?
 }
 
-/// The Tools tab: health of the four command-line tools, plus one-click downloads.
+/// The Tools tab: health of the six command-line tools, plus one-click downloads.
 struct ToolsView: View {
     @EnvironmentObject private var state: AppState
     @StateObject private var installer = ToolInstaller()

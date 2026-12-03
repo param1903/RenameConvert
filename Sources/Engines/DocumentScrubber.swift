@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 
 /// `+privacy` for documents: removes the author, company, software and timestamps that word
 /// processors and PDF writers leave behind — and the GPS still hiding in the pictures an office
@@ -62,14 +63,32 @@ enum DocumentScrubber {
         var objectNumbers: Set<Int> = []
         objectNumbers.formUnion(blankReferences(&bytes, key: "/Info"))
         objectNumbers.formUnion(blankReferences(&bytes, key: "/Metadata"))
+        // Application-private data (which often carries a name or a thumbnail) and page
+        // thumbnails: the reference goes and the object itself is emptied.
+        objectNumbers.formUnion(blankReferences(&bytes, key: "/PieceInfo"))
+        objectNumbers.formUnion(blankReferences(&bytes, key: "/Thumb"))
         blankArrayValue(&bytes, key: "/ID")
+        // Anything an editor left in a dictionary that is not the one /Info points at, and an
+        // uncompressed XMP packet that no /Metadata reference reaches.
+        blankStringValues(&bytes, keys: ["/Author", "/Creator", "/Producer", "/Title",
+                                         "/Subject", "/Keywords", "/CreationDate", "/ModDate",
+                                         "/LastModified", "/GTS_PDFXVersion", "/Trapped"])
+        blankXMPPackets(&bytes)
         scrubEmbeddedJPEGs(&bytes)
 
         for number in objectNumbers {
             blankObject(&bytes, number: number)
         }
 
-        try Data(bytes).write(to: url, options: .atomic)
+        // Byte surgery must not leave a file that no longer opens: refuse rather than keep it.
+        let staged = url.deletingLastPathComponent()
+            .appendingPathComponent(".rc-pdf-\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: staged) }
+        try Data(bytes).write(to: staged)
+        guard PDFDocument(url: staged) != nil else {
+            throw ScrubError(message: "Cleaning the PDF left a file that no longer opens, so nothing was changed.")
+        }
+        _ = try FileManager.default.replaceItemAt(url, withItemAt: staged)
     }
 
     /// Replaces `/Key 12 0 R` with spaces and returns the object numbers it referred to.
@@ -81,6 +100,25 @@ enum DocumentScrubber {
             guard let start = firstIndex(of: needle, in: bytes, from: index) else { break }
             var cursor = start + needle.count
             skipWhitespace(bytes, &cursor)
+            // An inline dictionary value (`/PieceInfo << ... >>`) is blanked with its key.
+            if cursor + 1 < bytes.count, bytes[cursor] == UInt8(ascii: "<"), bytes[cursor + 1] == UInt8(ascii: "<") {
+                var depth = 0
+                var scan = cursor
+                while scan + 1 < bytes.count {
+                    if bytes[scan] == UInt8(ascii: "<"), bytes[scan + 1] == UInt8(ascii: "<") { depth += 1; scan += 2; continue }
+                    if bytes[scan] == UInt8(ascii: ">"), bytes[scan + 1] == UInt8(ascii: ">") {
+                        depth -= 1
+                        scan += 2
+                        if depth == 0 { break }
+                        continue
+                    }
+                    scan += 1
+                }
+                guard depth == 0, scan > cursor else { index = start + needle.count; continue }
+                for position in start ..< scan { bytes[position] = 0x20 }
+                index = scan
+                continue
+            }
             guard let number = readInt(bytes, &cursor), number > 0 else {
                 index = start + needle.count
                 continue
@@ -150,6 +188,106 @@ enum DocumentScrubber {
         }
     }
 
+    /// Empties the *value* of a personal key wherever a dictionary holds one, keeping the key and
+    /// every byte count the same. Catches a copy of the Info fields that `/Info` does not point
+    /// at (a leftover object, a page-level dictionary, `/PieceInfo` data).
+    private static func blankStringValues(_ bytes: inout [UInt8], keys: [String]) {
+        for key in keys {
+            let needle = Array(key.utf8)
+            var index = 0
+            while index < bytes.count {
+                guard let start = firstIndex(of: needle, in: bytes, from: index) else { break }
+                let before = start == 0 ? 0x20 : bytes[start - 1]
+                let after = start + needle.count < bytes.count ? bytes[start + needle.count] : 0x20
+                guard !isNameByte(before), !isNameByte(after) else {
+                    index = start + needle.count
+                    continue
+                }
+                var cursor = start + needle.count
+                skipWhitespace(bytes, &cursor)
+                guard cursor < bytes.count else { break }
+                switch bytes[cursor] {
+                case UInt8(ascii: "("):
+                    var depth = 0
+                    var scan = cursor
+                    var escaped = false
+                    while scan < bytes.count {
+                        let byte = bytes[scan]
+                        if escaped { escaped = false }
+                        else if byte == UInt8(ascii: "\\") { escaped = true }
+                        else if byte == UInt8(ascii: "(") { depth += 1 }
+                        else if byte == UInt8(ascii: ")") {
+                            depth -= 1
+                            if depth == 0 { break }
+                        }
+                        scan += 1
+                    }
+                    guard depth == 0, scan < bytes.count else { index = cursor; continue }
+                    if cursor + 1 < scan { for position in (cursor + 1) ..< scan { bytes[position] = 0x20 } }
+                    index = scan
+                case UInt8(ascii: "<"):
+                    // A hex string (`<...>`) is zeroed as hex; a dictionary (`<<...>>`) is skipped.
+                    if cursor + 1 < bytes.count, bytes[cursor + 1] == UInt8(ascii: "<") {
+                        index = cursor + 1
+                        continue
+                    }
+                    guard let end = firstIndex(of: Array(">".utf8), in: bytes, from: cursor + 1) else {
+                        index = cursor
+                        continue
+                    }
+                    if cursor + 1 < end { for position in (cursor + 1) ..< end { bytes[position] = 0x30 } }
+                    index = end
+                case UInt8(ascii: "/"):
+                    var scan = cursor + 1
+                    while scan < bytes.count, isNameByte(bytes[scan]) { scan += 1 }
+                    for position in (cursor + 1) ..< scan { bytes[position] = 0x20 }
+                    index = scan
+                default:
+                    index = cursor
+                }
+            }
+        }
+    }
+
+    /// Blanks an XMP packet that no `/Metadata` reference reaches, unless it sits inside a
+    /// compressed stream (blanking that would corrupt it). The `<?xpacket ... ?>` wrapper is
+    /// kept so the surrounding XML stays well-formed.
+    private static func blankXMPPackets(_ bytes: inout [UInt8]) {
+        let begin = Array("<?xpacket begin".utf8)
+        let end = Array("<?xpacket end".utf8)
+        var index = 0
+        while index < bytes.count {
+            guard let start = firstIndex(of: begin, in: bytes, from: index) else { return }
+            let context = max(0, start - 2048)
+            let before = String(decoding: bytes[context ..< start], as: UTF8.self)
+            if before.contains("/FlateDecode") {
+                index = start + begin.count
+                continue
+            }
+            guard let endmark = firstIndex(of: end, in: bytes, from: start) else { return }
+            var scan = endmark
+            var steps = 0
+            while scan + 1 < bytes.count, steps < 200 {
+                if bytes[scan] == UInt8(ascii: "?"), bytes[scan + 1] == UInt8(ascii: ">") { scan += 2; break }
+                scan += 1
+                steps += 1
+            }
+            guard scan > start else { return }
+            for position in start ..< min(scan, bytes.count) { bytes[position] = 0x20 }
+            index = scan
+        }
+    }
+
+    /// A byte that can be part of a PDF name (`/Author`), used to avoid matching `/Authors`.
+    private static func isNameByte(_ byte: UInt8) -> Bool {
+        let delimiters: [UInt8] = [0x20, 0x09, 0x0A, 0x0D, 0x0C, 0x00,
+                                   UInt8(ascii: "("), UInt8(ascii: ")"), UInt8(ascii: "<"),
+                                   UInt8(ascii: ">"), UInt8(ascii: "["), UInt8(ascii: "]"),
+                                   UInt8(ascii: "{"), UInt8(ascii: "}"), UInt8(ascii: "/"),
+                                   UInt8(ascii: "%")]
+        return !delimiters.contains(byte)
+    }
+
     /// Finds every JPEG stream in the file and turns its EXIF, XMP and IPTC segment markers into
     /// comments. A decoder then skips them, and the bytes — including a GPS location — are gone.
     private static func scrubEmbeddedJPEGs(_ bytes: inout [UInt8]) {
@@ -194,6 +332,7 @@ enum DocumentScrubber {
             try? FileManager.default.removeItem(at: root.appendingPathComponent("word/people.xml"))
             try removeReferences(root, partPrefix: "docProps/")
             try blankAuthors(in: root)
+            try stripTemplatePaths(in: root)
             try scrubImages(in: root)
         }
     }
@@ -209,6 +348,15 @@ enum DocumentScrubber {
             // `settings.xml` is optional and can name the printer the document was last sent to.
             try? FileManager.default.removeItem(at: root.appendingPathComponent("settings.xml"))
             try? FileManager.default.removeItem(at: root.appendingPathComponent("Thumbnails"))
+            // Tracked changes and comments name their author in content.xml.
+            let content = root.appendingPathComponent("content.xml")
+            if var text = try? String(contentsOf: content, encoding: .utf8) {
+                text = text.replacingOccurrences(of: "<dc:creator>[^<]*</dc:creator>",
+                                                 with: "<dc:creator></dc:creator>", options: .regularExpression)
+                text = text.replacingOccurrences(of: "<dc:date>[^<]*</dc:date>",
+                                                 with: "<dc:date></dc:date>", options: .regularExpression)
+                try text.write(to: content, atomically: true, encoding: .utf8)
+            }
             try scrubImages(in: root)
         }
     }
@@ -299,6 +447,28 @@ enum DocumentScrubber {
         }
     }
 
+    /// `w:attachedTemplate` and `file:` relationships can carry a full path, and a path can carry
+    /// a user name. The document does not need either to open.
+    private static func stripTemplatePaths(in root: URL) throws {
+        for file in try files(in: root) where file.pathExtension.lowercased() == "xml" {
+            guard var text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            let before = text
+            for pattern in ["<w:attachedTemplate[^>]*/>",
+                            "<w:template[^>]*>[^<]*</w:template>",
+                            "<w:template[^>]*/>"] {
+                text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+            }
+            if text != before { try text.write(to: file, atomically: true, encoding: .utf8) }
+        }
+        for file in try files(in: root) where file.lastPathComponent.hasSuffix(".rels") {
+            guard var text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            let before = text
+            text = text.replacingOccurrences(of: "<Relationship[^>]*Target=\"file:[^\"]*\"[^>]*/?>",
+                                             with: "", options: .regularExpression)
+            if text != before { try text.write(to: file, atomically: true, encoding: .utf8) }
+        }
+    }
+
     /// Cleans every picture the document carries, losslessly, with the picture scrubber.
     private static func scrubImages(in root: URL) throws {
         for file in try files(in: root) {
@@ -355,7 +525,7 @@ enum DocumentScrubber {
             word.unicodeScalars.append(scalars[index])
             index += 1
         }
-        return word == "info" || word == "revtbl" || word == "generator"
+        return word == "info" || word == "revtbl" || word == "generator" || word == "template"
     }
 
     /// The index just past the group's closing brace, ignoring `\{`, `\}` and `\'hh`.
@@ -389,7 +559,9 @@ enum DocumentScrubber {
         }
         let patterns = [
             "<meta[^>]*(?:name|property)\\s*=\\s*[\"']?[^\"'>]*(author|generator|creator)[^\"'>]*[\"']?[^>]*/?>",
-            "<meta[^>]*name\\s*=\\s*[\"']?dcterms\\.[^\"'>]*[\"']?[^>]*/?>"
+            "<meta[^>]*name\\s*=\\s*[\"']?dcterms\\.[^\"'>]*[\"']?[^>]*/?>",
+            "<!--\\s*saved from url[^>]*-->",
+            "<!--\\s*Generator:[^>]*-->"
         ]
         for pattern in patterns {
             text = text.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])

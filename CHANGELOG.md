@@ -4,6 +4,37 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] — 2026-12-03
+
+### Added
+
+- **`+privacy` for WebP, AVIF and GIF.** macOS cannot rewrite these at all, so their metadata is
+  removed through the container instead, with the pixels left byte-identical (the suite compares
+  them): a WebP's `EXIF`/`XMP` chunks are renamed to an unknown chunk and zeroed, with its `VP8X`
+  flags cleared; an AVIF's `Exif` item bytes are zeroed and its type unlabelled, so readers report
+  no EXIF profile at all; a GIF's `XMP DataXMP` block and comment extensions are emptied. `.bmp`
+  and `.ico` are now the only picture results that cannot be cleaned.
+- **A more thorough PDF clean.** Besides the Info dictionary and the XMP stream: any other copy of
+  `Author`/`Creator`/`Producer`/`Title`/`Subject`/`Keywords`/dates wherever a dictionary holds one,
+  an inline `/PieceInfo`, page thumbnails (`/Thumb`), the trailer `/ID`, and an uncompressed XMP
+  packet that no `/Metadata` reference reaches.
+- **Office extras:** a Word file's `w:attachedTemplate` and any `file:` relationship target (a path
+  can carry a user name), a tracked change's author in an OpenDocument `content.xml`, an RTF
+  `\\*\\template` path, and an HTML "saved from url" comment.
+
+### Changed
+
+- A cleaned PDF is reopened with PDFKit, and a repacked package with `unzip -t`, before it replaces
+  the original; a file that would no longer open is refused instead of kept.
+- **Settings → About** says **"All installed"** rather than "All four installed" — the number was
+  wrong once there were six tools.
+
+### Notes
+
+- 30 new checks (sections 19 and 22); suite 291.
+- `MetadataScrubber.supported` now covers the container formats; `heif` is still excluded (ImageIO
+  cannot open a `public.heif` destination).
+
 ## [0.7.0] — 2026-12-03
 
 ### Added

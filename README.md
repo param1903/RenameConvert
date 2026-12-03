@@ -208,7 +208,7 @@ Add them after a `+` in the filename, before the extension. The converted file g
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size — quality first, then pixels | pictures |
-| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and picture details | .jpg, .png, .tiff, .heic; and .pdf, .docx, .odt, .epub, .rtf, .html |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and picture details | .jpg, .png, .tiff, .heic, .webp, .avif, .gif; and .pdf, .docx, .odt, .epub, .rtf, .html |
 | `+50%` | scale both sides by 50% | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+transcribe` | turn a recording or a video's sound into `.txt` / `.md` (not needed — `name.txt` alone does it) | audio, video |
@@ -233,29 +233,35 @@ make and model, serial numbers, the dates taken, the author and any software not
 the photograph's own settings (exposure, aperture, ISO, focal length, lens, orientation). The
 picture is not re-encoded on JPEG, TIFF and HEIC: only its metadata is rewritten, so quality is
 untouched. PNG is the one exception; PNG has nowhere to keep the camera settings that macOS will
-honour, so a cleaned PNG keeps the pixels and loses the settings. `.avif` and `.webp` cannot be
-rewritten safely and are refused with a message rather than silently left dirty.
+honour, so a cleaned PNG keeps the pixels and loses the settings.
+
+**WebP, AVIF and GIF** are cleaned by emptying the wrapper's metadata instead, because macOS cannot
+rewrite them at all: a WebP's `EXIF`/`XMP` chunks are renamed and zeroed (and its `VP8X` flags
+cleared), an AVIF's `Exif` item and any XMP item are zeroed and unlabelled, and a GIF's XMP block
+and comment extensions are emptied. The pixels are byte-identical in every case — the test suite
+compares them.
 
 On a **document** it removes the author, company, title, dates and software fields, and the
 details inside any picture the document carries:
 
 | Format | What is removed |
 |--------|-----------------|
-| PDF | the Info dictionary (author, creator, producer, dates) and the XMP metadata stream; EXIF/IPTC in embedded JPEGs |
-| docx | `docProps/` (author, company, software), comment and tracked-change authors, EXIF in `word/media/` pictures |
-| odt | `meta.xml`, `settings.xml` (can hold a printer name), thumbnails, EXIF in `Pictures/` |
+| PDF | the Info dictionary (author, creator, producer, dates) and the XMP stream; any *other* copy of those keys (an unreferenced object, an inline `/PieceInfo`), page thumbnails, the file `/ID`, an unreferenced XMP packet, and EXIF/IPTC in embedded JPEGs |
+| docx | `docProps/` (author, company, software), comment and tracked-change authors, `w:attachedTemplate` and `file:` relationship targets (a path can carry a name), EXIF in `word/media/` pictures |
+| odt | `meta.xml`, `settings.xml` (can hold a printer name), thumbnails, tracked-change authors in `content.xml`, EXIF in `Pictures/` |
 | epub | `dc:creator`, `dc:contributor`, `dc:date`, iTunes/Calibre leftovers, EXIF in the book's pictures |
-| rtf | the `{\info ...}` group (author, company, dates) and the revision-author table |
-| html | `<meta>` tags naming the author or the generator |
+| rtf | the `{\info ...}` group (author, company, dates), the revision-author table and the template path |
+| html | `<meta>` tags naming the author or the generator, and a "saved from url" comment |
 
-The PDF rewrite is byte-for-byte in length: metadata objects are replaced by `null` and their
-references by spaces, so the cross-reference table stays valid and the old values are gone from the
-file, not merely unreferenced.
+The PDF rewrite keeps the file's byte length: metadata objects become `null` and their references
+spaces, so the cross-reference table stays valid and the old values are gone from the file, not
+merely unreferenced. A cleaned PDF, Word, OpenDocument or eBook is then reopened to prove it still
+loads — a file that would not open is never kept.
 
 **Privacy is a promise about the result.** It is refused whenever the result could still carry the
-details — a picture saved as `.gif`, a video or audio file's own metadata, a document format with
-no place to remove them — and the row says why instead of labelling an untouched file "privacy". A
-plain-text file has nowhere to hide a name, and `+privacy` on one says so.
+details — a picture saved as `.bmp` or `.ico`, a video or audio file's own metadata, a document
+format with no place to remove them — and the row says why instead of labelling an untouched file
+"privacy". A plain-text file has nowhere to hide a name, and `+privacy` on one says so.
 
 Modifiers combine: `holiday+min+720p.mp4`. The picture modifiers also work on a **folder** name,
 applying to every picture inside it — see [A whole folder at once](#a-whole-folder-at-once).
@@ -357,7 +363,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 261 checks, no network, no files left behind (one is skipped until Speech
+messages — 291 checks, no network, no files left behind (one is skipped until Speech
 Recognition is granted to the app). The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains

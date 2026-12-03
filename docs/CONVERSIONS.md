@@ -129,7 +129,7 @@ minute. One recognition runs at a time; a batch is queued. A recording with no s
 | `+force` | with a video height, allow scaling up (adds no detail) | video |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size (quality first, then pixels) | pictures |
-| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details | .jpg, .png, .tiff, .heic; .pdf, .docx, .odt, .epub, .rtf, .html |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details | .jpg, .png, .tiff, .heic, .webp, .avif, .gif; .pdf, .docx, .odt, .epub, .rtf, .html |
 | `+transcribe` | turn a recording or a video's sound into text (the `.txt` name alone already does this) | audio, video |
 | `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
 | `+50%` | scale both sides by 50% | pictures |
@@ -159,16 +159,23 @@ picture the document carries:
 
 | format | what is removed |
 |--------|-----------------|
-| pdf | the Info dictionary (author, creator, producer, dates), the XMP stream, EXIF/IPTC in embedded JPEGs |
-| docx | `docProps/` (author, company, software), comment and tracked-change authors, EXIF in `word/media/` |
-| odt | `meta.xml`, `settings.xml` (a printer name can live there), `Thumbnails/`, EXIF in `Pictures/` |
+| pdf | the Info dictionary (author, creator, producer, dates), the XMP stream, any other copy of those keys wherever a dictionary holds one, an inline `/PieceInfo`, page thumbnails, the file `/ID`, an unreferenced XMP packet, EXIF/IPTC in embedded JPEGs |
+| docx | `docProps/` (author, company, software), comment and tracked-change authors, `w:attachedTemplate` and `file:` relationship targets, EXIF in `word/media/` |
+| odt | `meta.xml`, `settings.xml` (a printer name can live there), `Thumbnails/`, tracked-change authors in `content.xml`, EXIF in `Pictures/` |
 | epub | `dc:creator`, `dc:contributor`, `dc:date`, iTunes/Calibre leftovers, EXIF in the book's pictures |
-| rtf | the `{\info ...}` group and the revision-author table |
-| html | `<meta>` tags naming the author or the generator |
+| rtf | the `{\info ...}` group, the revision-author table and the template path |
+| html | `<meta>` tags naming the author or the generator, and a "saved from url" comment |
 
-The PDF rewrite keeps the file's byte length: metadata objects become `null` and their references
-become spaces, so every cross-reference offset stays valid and the old bytes are gone from the file
-rather than merely unreferenced. ZIP-backed documents are unpacked, edited and repacked with the
+Pictures whose format macOS cannot rewrite are cleaned through their container instead:
+WebP (`EXIF`/`XMP` chunks renamed and zeroed, `VP8X` flags cleared), AVIF (the `Exif` item's bytes
+zeroed and its type unlabelled, so no profile is reported) and GIF (XMP block and comment
+extensions emptied). Pixels stay byte-identical; the suite compares them. `.bmp` and `.ico` remain
+the only uncleanable picture results.
+
+The PDF rewrite keeps the file's byte length: metadata objects become `null`, their references and
+values become spaces, so every cross-reference offset stays valid and the old bytes are gone from
+the file rather than merely unreferenced. A cleaned PDF is reopened with PDFKit, and a repacked
+package is checked with `unzip -t`, before it replaces the original. ZIP-backed documents are unpacked, edited and repacked with the
 `mimetype` still first for ODF and EPUB, then checked with `unzip -t` before they replace the
 original.
 
@@ -211,6 +218,6 @@ shared. `RenameConvert --presets` shows the active list, `--presets defaults` th
 
 ## Totals
 
-480+ usable source→target pairs, plus 11 modifiers. All of it runs on this Mac with the four tools
-already installed (ImageMagick, FFmpeg, Pandoc, Tectonic), plus librsvg for SVG drawings, plus the
-macOS frameworks (Vision for OCR, Speech for transcription, PDFKit for PDF, ImageIO for privacy).
+480+ usable source→target pairs, plus 12 modifiers. All of it runs on this Mac with the six tools
+already installed (ImageMagick, FFmpeg, Pandoc, Tectonic, librsvg, Ghostscript), plus the macOS
+frameworks (Vision for OCR, Speech for transcription, PDFKit for PDF, ImageIO for privacy).

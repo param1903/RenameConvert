@@ -566,9 +566,26 @@ if [[ -f "$PRIVACY_FIXTURE" ]]; then
     "$BIN" --convert "$TMP/map-ref.png" >/dev/null 2>&1
     contains "privacy: PNG pixels are untouched" "$(magick compare -metric AE "$TMP/map-ref.png" "$TMP/map.png" null: 2>&1)" "0"
 
-    # A format that cannot be rewritten is refused before any work is done.
+    # WebP, AVIF and GIF have no ImageIO rewrite, so their metadata containers are emptied in
+    # place instead. Each is a real format carrying real metadata, so each result is inspected.
+    cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.webp"
+    contains "privacy: a WebP is cleaned" "$("$BIN" --convert "$TMP/map+privacy.webp" 2>&1)" "[SUCCESS]"
+    contains "privacy: the WebP keeps no GPS" "$(magick identify -verbose "$TMP/map.webp" 2>/dev/null | grep -c 'exif:GPS')" "0"
+    contains "privacy: the WebP EXIF chunk is gone" "$(python3 -c "d=open('$TMP/map.webp','rb').read(); print(1 if b'EXIF' not in d and b'NIKON' not in d else 0)")" "1"
+    contains "privacy: the WebP still decodes" "$(magick identify -format '%m' "$TMP/map.webp" 2>/dev/null)" "WEBP"
+    cp "$PRIVACY_FIXTURE" "$TMP/plain.webp"; "$BIN" --convert "$TMP/plain.webp" >/dev/null 2>&1
+    contains "privacy: the WebP pixels are untouched" "$(magick compare -metric AE "$TMP/plain.webp" "$TMP/map.webp" null: 2>&1)" "0"
+
+    cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.avif"
+    contains "privacy: an AVIF is cleaned" "$("$BIN" --convert "$TMP/map+privacy.avif" 2>&1)" "[SUCCESS]"
+    contains "privacy: the AVIF keeps no GPS" "$(magick identify -verbose "$TMP/map.avif" 2>/dev/null | grep -c 'exif:GPS')" "0"
+    contains "privacy: the AVIF reports no EXIF profile" "$(magick identify -verbose "$TMP/map.avif" 2>/dev/null | grep -ci 'profile-exif')" "0"
+    contains "privacy: the AVIF still decodes" "$(magick identify -format '%m' "$TMP/map.avif" 2>/dev/null)" "AVIF"
+    contains "privacy: no camera text is left in the AVIF" "$(python3 -c "d=open('$TMP/map.avif','rb').read(); print(1 if b'NIKON' not in d and b'GPS' not in d and b'COOLPIX' not in d else 0)")" "1"
+
     cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.gif"
-    contains "privacy: an unsafe format is refused" "$("$BIN" --convert "$TMP/map+privacy.gif" 2>&1)" "cannot keep a cleaned picture"
+    contains "privacy: a GIF is cleaned" "$("$BIN" --convert "$TMP/map+privacy.gif" 2>&1)" "[SUCCESS]"
+    contains "privacy: the GIF still decodes" "$(magick identify -format '%m' "$TMP/map.gif" 2>/dev/null)" "GIF"
 
     # A photo saved as a document embeds the picture inside it. The document scrubber removes
     # that picture's GPS too, so these now succeed — and must really be clean.
@@ -759,6 +776,24 @@ if command -v pandoc >/dev/null 2>&1; then
     contains "docs: docProps is removed" "$(unzip -Z1 "$DOC/comment.docx" | grep -c docProps)" "0"
     contains "docs: the comment author is removed" "$(unzip -p "$DOC/comment.docx" word/comments.xml 2>/dev/null | grep -c 'Reviewer Name')" "0"
     contains "docs: the Word package is still valid" "$(unzip -t "$DOC/comment.docx" 2>/dev/null | grep -c 'No errors detected')" "1"
+
+    # A Word file can name its template, and that path often contains the user's name.
+    pandoc -o "$DOC/tpl.docx" <<< "Hello"
+    mkdir -p "$DOC/tpl-src"
+    unzip -q "$DOC/tpl.docx" -d "$DOC/tpl-src"
+    python3 - "$DOC/tpl-src/word/settings.xml" <<'PYEOF'
+import sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+text = text.replace("</w:settings>", '<w:attachedTemplate xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></w:settings>')
+open(path, "w", encoding="utf-8").write(text)
+PYEOF
+    printf '%s' '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="file:///Users/janedoe/x.dotm" TargetMode="External"/></Relationships>' > "$DOC/tpl-src/word/_rels/settings.xml.rels"
+    (cd "$DOC/tpl-src" && zip -q -r -X "$DOC/tpl+privacy.docx" .)
+    rm -f "$DOC/tpl.docx" # free the name the conversion will produce
+    contains "docs: a Word file with a template is cleaned" "$("$BIN" --convert "$DOC/tpl+privacy.docx" 2>&1)" "[SUCCESS]"
+    contains "docs: the attached-template element is removed" "$(unzip -p "$DOC/tpl.docx" word/settings.xml | grep -c 'attachedTemplate')" "0"
+    contains "docs: the file: relationship is removed" "$(unzip -p "$DOC/tpl.docx" word/_rels/settings.xml.rels 2>/dev/null | grep -c 'file:')" "0"
     mkdir -p "$DOC/final"; unzip -o -q "$DOC/comment.docx" -d "$DOC/final"
     contains "docs: [Content_Types] no longer points at docProps" "$(grep -c docProps "$DOC/final/[Content_Types].xml")" "0"
 
@@ -771,6 +806,22 @@ if command -v pandoc >/dev/null 2>&1; then
     contains "docs: the ODT still has a meta document" "$(unzip -p "$DOC/report.odt" meta.xml | grep -c 'document-meta')" "1"
     contains "docs: ODT settings are removed" "$(unzip -Z1 "$DOC/report.odt" | grep -c 'settings.xml')" "0"
 
+    # Tracked changes and comments name their author inside content.xml.
+    pandoc -o "$DOC/tracked.odt" <<< "Hello"
+    mkdir -p "$DOC/odt-src"
+    unzip -q "$DOC/tracked.odt" -d "$DOC/odt-src"
+    python3 - "$DOC/odt-src/content.xml" <<'PYEOF'
+import sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+text = text.replace("</office:body>", "<dc:creator>Change Author</dc:creator></office:body>")
+open(path, "w", encoding="utf-8").write(text)
+PYEOF
+    (cd "$DOC/odt-src" && zip -q -r -X "$DOC/tracked+privacy.odt" .)
+    rm -f "$DOC/tracked.odt" # free the name the conversion will produce
+    contains "docs: an ODT with a tracked change is cleaned" "$("$BIN" --convert "$DOC/tracked+privacy.odt" 2>&1)" "[SUCCESS]"
+    contains "docs: the tracked-change author is blanked" "$(unzip -p "$DOC/tracked.odt" content.xml | grep -c 'Change Author')" "0"
+
     # EPUB: the author is in the package document; mimetype must stay the first entry.
     pandoc -o "$DOC/book.epub" --metadata author="$AUTHOR" <<< "Hello"
     contains "docs: the EPUB starts with an author" "$(unzip -p "$DOC/book.epub" "$(unzip -Z1 "$DOC/book.epub" | grep '.opf$')" | grep -c "$AUTHOR")" "1"
@@ -781,27 +832,77 @@ if command -v pandoc >/dev/null 2>&1; then
 
     # HTML: the author is a meta tag.
     pandoc -s -o "$DOC/page.html" --metadata author="$AUTHOR" <<< "Hello"
+    printf '%s' '<!-- saved from url=(0014)about:internet -->' >> "$DOC/page.html"
     contains "docs: the HTML starts with an author meta tag" "$(grep -ic 'name="author"' "$DOC/page.html")" "1"
+    contains "docs: the HTML starts with a saved-from comment" "$(grep -c 'saved from' "$DOC/page.html")" "1"
     mv "$DOC/page.html" "$DOC/page+privacy.html"
     contains "docs: an HTML page is cleaned" "$("$BIN" --convert "$DOC/page+privacy.html" 2>&1)" "[SUCCESS]"
     contains "docs: the HTML author meta tag is gone" "$(grep -ic 'name="author"' "$DOC/page.html")" "0"
+    contains "docs: the saved-from comment is gone" "$(grep -c 'saved from' "$DOC/page.html")" "0"
 
     # RTF: the author is in the {\info} group.
-    printf '{\\rtf1\\ansi{\\info{\\author %s}{\\company Acme}}{\\*\\generator Test;}Hello}' "$AUTHOR" > "$DOC/note+privacy.rtf"
+    printf '{\\rtf1\\ansi{\\info{\\author %s}{\\company Acme}}{\\*\\generator Test;}{\\*\\template C:\\\\Users\\\\janedoe\\\\x.dot}Hello}' "$AUTHOR" > "$DOC/note+privacy.rtf"
     contains "docs: the RTF starts with an author" "$(grep -c "$AUTHOR" "$DOC/note+privacy.rtf")" "1"
     contains "docs: an RTF is cleaned" "$("$BIN" --convert "$DOC/note+privacy.rtf" 2>&1)" "[SUCCESS]"
-    contains "docs: the RTF author and company are gone" "$(grep -c -e "$AUTHOR" -e Acme "$DOC/note.rtf")" "0"
+    contains "docs: the RTF author, company and template are gone" "$(grep -c -e "$AUTHOR" -e Acme -e janedoe "$DOC/note.rtf")" "0"
     contains "docs: the RTF still starts correctly" "$(head -c 12 "$DOC/note.rtf")" "{\\rtf1\\ansi"
 else
     skip "document privacy (pandoc is missing)"
+fi
+
+# Every place a PDF name can hide, in one hand-built file: the referenced Info dictionary, an
+# unreferenced object that still holds one, an inline /PieceInfo, a /Thumb, the file /ID and an
+# uncompressed XMP packet. This needs only python3.
+if command -v python3 >/dev/null 2>&1; then
+    python3 - "$TMP/rich+privacy.pdf" <<'PYEOF'
+import sys
+objects = {
+    1: b"<< /Type /Catalog /Pages 2 0 R /Metadata 6 0 R >>",
+    2: b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R /Thumb 7 0 R "
+       b"/PieceInfo << /App << /LastModified (D:20080101000000Z) /Private (Private Person) >> >> >>",
+    4: b"<< /Length 0 >>\nstream\n\nendstream",
+    5: b"<< /Author (Leftover Person) /Producer (Some Tool 1.0) /Creator (Jane Q Doe) "
+       b"/CreationDate (D:20080101000000Z) >>",
+    6: b"<< /Type /Metadata /Subtype /XML /Length 96 >>\nstream\n"
+       b'<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><!-- XMP Person --><?xpacket end="w"?>'
+       b"\nendstream",
+    7: b"<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray "
+       b"/BitsPerComponent 8 /Length 1 >>\nstream\n\x00\nendstream",
+}
+out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+offsets = {}
+for number in sorted(objects):
+    offsets[number] = len(out)
+    out += ("%d 0 obj\n" % number).encode() + objects[number] + b"\nendobj\n"
+xref = len(out)
+out += ("xref\n0 %d\n" % (len(objects) + 1)).encode() + b"0000000000 65535 f \n"
+for number in sorted(objects):
+    out += ("%010d 00000 n \n" % offsets[number]).encode()
+out += ("trailer\n<< /Size %d /Root 1 0 R /Info 5 0 R /ID [<0123456789abcdef><0123456789abcdef>] >>\n"
+        "startxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)).encode()
+open(sys.argv[1], "wb").write(out)
+PYEOF
+    contains "docs: the rich PDF is cleaned" "$("$BIN" --convert "$TMP/rich+privacy.pdf" 2>&1)" "[SUCCESS]"
+    for MARKER in "Jane Q Doe" "Leftover Person" "Private Person" "XMP Person" "Some Tool" "/Info " "/Metadata" "/PieceInfo" "/Thumb" "/ID " "xpacket"; do
+        contains "docs: the rich PDF has no $MARKER" "$(grep -ac "$MARKER" "$TMP/rich.pdf")" "0"
+    done
+    if command -v pdfinfo >/dev/null 2>&1; then
+        pdfinfo "$TMP/rich.pdf" >/dev/null 2>&1
+        contains "docs: the cleaned rich PDF still opens" "$?" "0"
+    else
+        skip "docs: rich PDF opens (pdfinfo is missing)"
+    fi
+else
+    skip "docs: rich PDF metadata (python3 is missing)"
 fi
 
 # A plain text file has nowhere to hide a name, and the row says so.
 printf 'plain notes\n' > "$TMP/notes+privacy.txt"
 contains "docs: a text file has no hidden properties" "$("$BIN" --convert "$TMP/notes+privacy.txt" 2>&1)" "no hidden properties"
 # A result that can hold neither the picture nor the document properties is refused.
-cp "$TMP/source.md" "$TMP/paper+privacy.gif" 2>/dev/null || printf 'x\n' > "$TMP/paper+privacy.gif"
-contains "docs: an uncleanable result is refused" "$("$BIN" --convert "$TMP/paper+privacy.gif" 2>&1)" "cannot be cleaned"
+cp "$TMP/source.md" "$TMP/paper+privacy.bmp" 2>/dev/null || printf 'x\n' > "$TMP/paper+privacy.bmp"
+contains "docs: an uncleanable result is refused" "$("$BIN" --convert "$TMP/paper+privacy.bmp" 2>&1)" "cannot be cleaned"
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -f lavfi -i "testsrc=size=160x120:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/tinyclip.mp4" -loglevel error -y >/dev/null 2>&1
     cp "$TMP/tinyclip.mp4" "$TMP/movie+privacy.mp4"

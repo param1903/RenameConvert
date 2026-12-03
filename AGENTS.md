@@ -341,6 +341,21 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - Test fixture: `Tests/fixtures/gps.jpg` (63 KB Nikon COOLPIX photo with GPS, from the public
   `ianare/exif-samples` set, resized). Assertions use `magick identify -verbose`, so the check is
   independent of the code that wrote the file.
+- **Container formats (2026-12-03, second pass).** WebP, AVIF and GIF cannot be rewritten by
+  ImageIO at all, so `MetadataScrubber` does wrapper surgery and the pixels are byte-identical
+  (asserted with `magick compare -metric AE` = 0):
+  - **WebP**: RIFF walk; `EXIF`/`XMP ` chunk ids → `JUNK` with the payload zeroed, and the matching
+    `VP8X` flag bits (`0x08`/`0x04`) cleared. Chunks pad to an even length — keep that when walking.
+  - **AVIF**: the Exif data is an ISO-BMFF *item* in `mdat`; its ID comes from `iinf`/`infe` and its
+    bytes from `iloc` (version-aware: item_ID 2 or 4 bytes, optional construction method, sizes from
+    the two size nibbles). Zeroing the bytes alone leaves readers reporting an empty Exif profile,
+    so the `infe` item **type** is also renamed to `zzzz`. `uuid` Exif/XMP boxes (other writers) are
+    emptied too. Never resize a box — every offset in the file depends on them.
+  - **GIF**: walk the block stream; zero the `XMP DataXMP` app identifier and any comment extension
+    payload. **`NETSCAPE2.0` must be left alone** or the animation stops looping.
+  - Every container scrub writes a neighbour copy, proves it still opens
+    (`CGImageSourceGetCount`/properties), then swaps it in. `supported` = jpg, jpeg, png, tiff, tif,
+    heic, webp, avif, gif. `heif` stays out (ImageIO cannot open a `public.heif` destination).
 
 ## Document privacy (2026-12-03)
 
@@ -375,6 +390,20 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   from a PDF, a document written by pandoc). `plan.engine != ImageEngine/DocumentScrubber` is the
   guard against doing it twice.
 - A picture that is *becoming* a document is allowed and verified: PDF/JPEG markers, docx media.
+- **Second pass (2026-12-03).** PDFs also lose a *copy* of a personal key that `/Info` does not
+  point at: `blankStringValues` walks for `/Author`, `/Creator`, `/Producer`, `/Title`, `/Subject`,
+  `/Keywords`, `/CreationDate`, `/ModDate` and blanks the value only (string, hex string or name),
+  same length. `blankReferences` now also handles an **inline** dictionary value
+  (`/PieceInfo << ... >>`), which the object-reference path missed. Also blanked: `/PieceInfo` and
+  `/Thumb` references **and** their objects, the trailer `/ID`, and an uncompressed XMP packet no
+  `/Metadata` points at (`blankXMPPackets` skips a packet with `/FlateDecode` in the 2 KB before it,
+  because blanking a compressed stream would corrupt it). `scrubPDF` now reopens the result with
+  PDFKit and refuses if it will not load.
+- docx also drops `w:attachedTemplate`, `w:template` and any `Target="file:..."` relationship;
+  odt blanks `dc:creator`/`dc:date` inside `content.xml` (tracked changes); rtf's scanner also
+  removes the `template` group; html removes a "saved from url" comment.
+- Test fixture for all of it: the suite builds a hand-written PDF (python3, real xref) that holds a
+  name in every one of those places, and asserts each marker is gone and `pdfinfo` still opens it.
 
 ## Speech to text (2026-12-03)
 
@@ -499,6 +528,13 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.8.0** — `+privacy` reaches the remaining formats and the rest of the containers:
+  WebP/AVIF/GIF cleaned through their wrappers (pixels byte-identical), PDF also loses copied
+  personal keys, inline `/PieceInfo`, `/Thumb`, `/ID` and unreferenced XMP, and office files lose
+  template paths, tracked-change authors and save-from comments. Cleaned PDFs are reopened with
+  PDFKit, repacked packages with `unzip -t`. Settings → About now says "All installed", not a wrong
+  count. Suite 291. **Next:** wait for the user's next bug.
 
 - **2026-12-03 — v0.7.0** — two features. **Speech to text**: a recording or a video's sound renamed
   to `.txt`/`.md` is transcribed by Apple's Speech framework, forced on-device; the first use asks
