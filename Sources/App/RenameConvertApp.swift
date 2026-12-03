@@ -79,6 +79,10 @@ enum CLI {
         print("input: \(parsed.originalName)")
         print("stem: \(parsed.stem)")
         print("modifiers: \(parsed.modifierSummary)")
+        let expanded = PresetStore.expand(parsed.modifiers)
+        if expanded != parsed.modifiers {
+            print("presets: \(parsed.modifiers.joined(separator: ", ")) → \(expanded.joined(separator: ", "))")
+        }
         print("extension: \(parsed.typedExtension)")
         print("canonical: \(parsed.targetExtension)")
         print("output name: \(parsed.destinationName)")

@@ -127,6 +127,28 @@ alone; subfolders are never entered; at most 100 files are processed. Only the p
 (`min`, `privacy`, a quality number, `px`, `%`, `kb`, `mb`) are accepted in a folder name — a
 format name such as `+jpg` is refused because a folder holds mixed kinds.
 
+### A modifier that does not fit is refused
+
+The name is the instruction, so a modifier the file cannot honour is an error, not a no-op:
+`+1080p` on a photo (a video height) names `+1200px`; `+1200px` on a video names `+720p`; `+mute`
+on a picture says it has no sound; `+privacyy` is answered with "Did you mean +privacy?". The file
+is left completely untouched. `+ocr` on a picture that is not becoming `.txt`/`.md` explains the
+name to use instead.
+
+### Your own shortcuts (local only)
+
+Settings → Formats holds a short text list:
+
+```
+web-ready = +1200px+privacy
+email      = +1mb
+podcast    = +128kbps
+```
+
+`photo+web-ready.jpg` is expanded to `photo+1200px+privacy.jpg` before any rule runs; the same
+works in a folder name. Shortcuts are stored in the app's own settings on this Mac, cannot shadow a
+real modifier or a format name, and are not synced or shared.
+
 ## Still not possible (and why)
 
 | pair | reason |

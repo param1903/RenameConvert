@@ -17,7 +17,7 @@ struct ToolsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Conversion Tools").font(.headline)
-                Text("Five free command-line tools handle the heavy formats; macOS supplies the PDF and OCR engines. This list is checked every time you open it — anything Missing can be downloaded here.")
+                Text("Six free command-line tools handle the heavy formats; macOS supplies the PDF and OCR engines. This list is checked every time you open it — anything Missing can be downloaded here.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -128,6 +128,8 @@ struct ToolsView: View {
             return "Missing — SVG logos and icons cannot become PNG, JPEG or PDF yet. Everything else still works."
         case .tectonic:
             return "Missing — Markdown, plain text and documents with pictures cannot become PDF yet. Simple Word/ODT/RTF/HTML PDFs still work."
+        case .ghostscript:
+            return "Missing — a PDF cannot become a picture yet. ImageMagick uses it to render PDF pages."
         default:
             return "Missing on this Mac — conversions that need it will not work yet."
         }

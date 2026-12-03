@@ -4,6 +4,37 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] — 2026-12-03
+
+### Added
+
+- **Your own shortcuts.** Name a few modifier sets once in Settings → Formats
+  (`web-ready = +1200px+privacy`) and type `photo+web-ready.jpg` instead. Works on folder names
+  too, is expanded before every rule runs, and is stored locally in the app's settings — no
+  account, no sync, no shared gallery. A shortcut cannot take a real modifier or format name.
+- **Ghostscript is a first-class tool.** It now appears in Settings → Tools with its path, version
+  and a Download button, instead of only being named in an error when a PDF needed it.
+- `--parse` shows a shortcut's expansion, so the mapping is visible from the terminal.
+
+### Fixed
+
+- **A modifier the file cannot honour is refused instead of silently ignored.** `photo+1080p.jpg`
+  used to re-encode the picture at the same size and report success; it now says 1080p is a video
+  height and suggests `+1200px`. Same for `+1200px` on a video (`+720p`), `+mute` on a picture,
+  `+privacy` on a video, a picture quality on audio, and `+ocr` on a picture that is not becoming
+  text. A typo such as `+privacyy` is answered with "Did you mean +privacy?". Nothing is written
+  in any of these cases.
+- **CI action versions** moved off Node 20 (`checkout@v7`, `upload-artifact@v7`), clearing the
+  deprecation warning.
+
+### Notes
+
+- New `ModifierRules` classifies each modifier, knows which family of file can honour it, and
+  suggests a close spelling with a small Levenshtein distance. `PresetStore` parses the shortcut
+  text, expands up to four nested levels, and stops on a cycle.
+- 18 new checks (section 21), including a refused typo, a refused video height, a refused picture
+  size on video, and a shortcut that resizes **and** cleans metadata. Suite 201.
+
 ## [0.5.0] — 2026-12-03
 
 ### Added

@@ -1,0 +1,218 @@
+import Foundation
+
+/// Checks that every modifier can actually be carried out on this kind of file.
+///
+/// The app's promise is that a name is an instruction. Silently ignoring one breaks that
+/// promise: a typo like `+privacyy`, or a video height like `+1080p` on a photo, used to
+/// re-encode the file and report success without doing what was asked. This refuses instead,
+/// names the mistake and suggests the modifier that was probably meant.
+enum ModifierRules {
+    enum Kind {
+        case picture, video, audio, document, pdf
+    }
+
+    /// Modifiers that are real words. Used to catch typos and to stop a preset from
+    /// taking the name of a built-in.
+    static let reserved: Set<String> = ["min", "privacy", "ocr", "keep", "mute", "force"]
+
+    static func kind(detected: String?) -> Kind? {
+        guard let detected else { return nil }
+        if detected == "pdf" { return .pdf }
+        if detected == "doc" || detected == "ipynb" { return .document }
+        if detected == "text" || detected == "zip" { return .document }
+        if ImageEngine.readable.contains(detected) { return .picture }
+        if MediaEngine.videoTargets.contains(detected) || MediaEngine.readableVideo.contains(detected) {
+            return .video
+        }
+        if MediaEngine.audioTargets.contains(detected) || detected == "opus" { return .audio }
+        return nil
+    }
+
+    /// The first problem, as a sentence the row can show; nil when the name is sound.
+    static func refusal(_ parsed: ParsedFilename, detected: String?, target: String) -> String? {
+        guard let kind = kind(detected: detected) else { return nil }
+        for raw in parsed.modifiers {
+            if let problem = refusal(raw, kind: kind, target: target, stem: parsed.stem) {
+                return problem
+            }
+        }
+        return nil
+    }
+
+    // MARK: - Tokens
+
+    private enum Token: Equatable {
+        case keep, min, privacy, ocr, mute, force
+        case quality(Int)
+        case pixels(Double)
+        case percent(Double)
+        case height(Int)
+        case size(Double, String)
+        case bitrate(Int)
+        case unknown
+    }
+
+    private static func token(_ raw: String) -> Token {
+        switch raw {
+        case "keep": return .keep
+        case "min": return .min
+        case "privacy": return .privacy
+        case "ocr": return .ocr
+        case "mute": return .mute
+        case "force": return .force
+        default: break
+        }
+
+        if raw.hasSuffix("%"), let value = Double(raw.dropLast()), (1 ... 200).contains(value) {
+            return .percent(value)
+        }
+        if raw.hasSuffix("kbps"), let value = Double(raw.dropLast(4)), (8 ... 320).contains(value) {
+            return .bitrate(Int(value))
+        }
+        if raw.hasSuffix("k"), let value = Double(raw.dropLast()), (8 ... 320).contains(value) {
+            return .bitrate(Int(value))
+        }
+        if raw.hasSuffix("px"), let value = Double(raw.dropLast(2)), (1 ... 10_000).contains(value) {
+            return .pixels(value)
+        }
+        for (suffix, limits) in [("kb", 0.001 ... 1_000_000.0), ("mb", 0.001 ... 1_000.0),
+                                 ("gb", 0.001 ... 10.0)] {
+            if raw.hasSuffix(suffix), let value = Double(raw.dropLast(suffix.count)),
+               limits.contains(value) {
+                return .size(value, suffix)
+            }
+        }
+        if raw.hasSuffix("p"), let value = Int(raw.dropLast()), (144 ... 2160).contains(value) {
+            return .height(value)
+        }
+        if raw.count <= 3, let value = Int(raw), (1 ... 100).contains(value) {
+            return .quality(value)
+        }
+        return .unknown
+    }
+
+    private static func refusal(_ raw: String, kind: Kind, target: String, stem: String) -> String? {
+        let parsed = token(raw)
+
+        if parsed == .keep { return nil }
+
+        if case .unknown = parsed {
+            return unknownMessage(raw)
+        }
+
+        switch kind {
+        case .picture:
+            switch parsed {
+            case .min, .privacy, .pixels, .percent, .size, .quality, .keep:
+                return nil
+            case .ocr:
+                guard ["txt", "md", "markdown"].contains(target) else {
+                    return "“+ocr” writes the text into a .txt or .md file. Rename it to \(stem)+ocr.txt."
+                }
+                return nil
+            case .height(let value):
+                return "“+\(raw)” is a video height (\(value) px tall). For a picture, use +1200px for the longest side, or +50% to scale both sides."
+            case .mute:
+                return "“+mute” drops a video's sound track; a picture has no sound."
+            case .force:
+                return "“+force” only applies to a video height, like +720p+force."
+            case .bitrate:
+                return "“+\(raw)” is an audio bitrate. For a picture, use +80 (quality) or +2mb (size)."
+            case .unknown:
+                return nil
+            }
+
+        case .video:
+            switch parsed {
+            case .mute, .force, .height, .size, .keep:
+                return nil
+            case .min:
+                return "“+min” is for pictures and audio. For a video, use +5mb (size) or +720p (height)."
+            case .privacy:
+                return "“+privacy” cleans photo metadata; a video keeps its own metadata and cannot be cleaned this way. Nothing was changed."
+            case .ocr:
+                return "“+ocr” reads text from a picture; it does not transcribe sound."
+            case .quality(let value):
+                return "“+\(value)” is a picture quality setting. For a video, use +720p or +5mb."
+            case .pixels, .percent:
+                return "“+\(raw)” is for pictures. For a video, use +720p (height) instead."
+            case .bitrate:
+                return "“+\(raw)” is an audio bitrate. To make a video smaller, use +5mb or +720p."
+            case .unknown:
+                return nil
+            }
+
+        case .audio:
+            switch parsed {
+            case .min, .bitrate, .size, .keep:
+                return nil
+            case .quality(let value):
+                return "“+\(value)” is a picture quality setting. For audio, use +128kbps."
+            case .pixels, .percent, .height:
+                return "Audio has no picture size. For audio, use +128kbps (bitrate) or +2mb (file size)."
+            case .mute:
+                return "“+mute” drops a video's sound track; an audio file is already only sound."
+            case .force:
+                return "“+force” only applies to a video height, like +720p+force."
+            case .privacy:
+                return "“+privacy” cleans photo metadata. An audio file has none of that."
+            case .ocr:
+                return "“+ocr” reads text from a picture; it does not transcribe sound."
+            case .unknown:
+                return nil
+            }
+
+        case .document, .pdf:
+            switch parsed {
+            case .keep:
+                return nil
+            case .min, .privacy, .ocr, .quality, .pixels, .percent, .height, .size, .bitrate,
+                 .mute, .force:
+                let what = kind == .pdf ? "PDF pages" : "Documents"
+                return "\(what) do not take picture, video or audio settings. The modifier “+\(raw)” was not applied. Nothing was changed."
+            case .unknown:
+                return nil
+            }
+        }
+    }
+
+    // MARK: - Typos
+
+    private static func unknownMessage(_ raw: String) -> String {
+        if let suggestion = suggestion(for: raw) {
+            return "“+\(raw)” is not a modifier I know. Did you mean +\(suggestion)? Nothing was changed."
+        }
+        return "“+\(raw)” is not a modifier I know. Nothing was changed. The modifiers are listed in Settings → Formats."
+    }
+
+    /// A close real modifier or a close spelling of a shaped one (`1200pm` → `1200px`).
+    static func suggestion(for raw: String) -> String? {
+        var candidates = Array(reserved)
+        candidates += ["80", "1200px", "50%", "720p", "300kb", "2mb", "1.5gb", "128kbps"]
+
+        var best: (String, Int)?
+        for candidate in candidates {
+            let distance = editDistance(raw, candidate)
+            if best == nil || distance < best!.1 { best = (candidate, distance) }
+        }
+        guard let best, best.1 <= 2 else { return nil }
+        return best.0
+    }
+
+    /// Classic Levenshtein, small enough to run on a filename without a library.
+    static func editDistance(_ a: String, _ b: String) -> Int {
+        let left = Array(a), right = Array(b)
+        if left.isEmpty { return right.count }
+        if right.isEmpty { return left.count }
+        var previous = Array(0 ... right.count)
+        for i in 1 ... left.count {
+            var current = [i] + Array(repeating: 0, count: right.count)
+            for j in 1 ... right.count {
+                let cost = left[i - 1] == right[j - 1] ? 0 : 1
+                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            }
+            previous = current
+        }
+        return previous[right.count]
+    }
+}

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Settings → Formats: what can be converted, and every modifier, in the app itself.
 struct FormatsView: View {
+    @StateObject private var presets = PresetEditor()
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -14,6 +16,8 @@ struct FormatsView: View {
                 media
                 Divider()
                 modifiers
+                Divider()
+                shortcuts
                 Divider()
                 limits
             }
@@ -115,6 +119,25 @@ struct FormatsView: View {
         }
     }
 
+    private var shortcuts: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Your shortcuts").font(.headline)
+            Text("One per line: a name, =, then the modifiers. Type the name after a + in a filename — photo+web-ready.jpg is the same as photo+1200px+privacy.jpg. Stored on this Mac only.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextEditor(text: $presets.text)
+                .font(.caption.monospaced())
+                .frame(minHeight: 64, maxHeight: 96)
+                .padding(4)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
+            Text(presets.text.isEmpty
+                 ? "Example:  web-ready = +1200px+privacy"
+                 : "In use: +" + PresetStore.names(presets.text).joined(separator: ", +"))
+                .font(.caption2).foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private var limits: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Not supported").font(.headline)
@@ -126,6 +149,15 @@ struct FormatsView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
+}
+
+/// Saves as you type; @StateObject because the command-line toolchain has no @State macro.
+private final class PresetEditor: ObservableObject {
+    @Published var text: String {
+        didSet { PresetStore.save(text) }
+    }
+
+    init() { text = PresetStore.text() }
 }
 
 /// One row of the modifier table.

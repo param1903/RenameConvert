@@ -1,7 +1,7 @@
 import Foundation
 
 enum ExternalTool: String, CaseIterable, Identifiable {
-    case magick, ffmpeg, pandoc, tectonic, rsvg
+    case magick, ffmpeg, pandoc, tectonic, rsvg, ghostscript
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .pandoc: return "Pandoc"
         case .tectonic: return "Tectonic"
         case .rsvg: return "librsvg"
+        case .ghostscript: return "Ghostscript"
         }
     }
 
@@ -22,11 +23,19 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .pandoc: return "pandoc"
         case .tectonic: return "tectonic"
         case .rsvg: return "librsvg"
+        case .ghostscript: return "ghostscript"
         }
     }
 
-    /// The executable on disk. librsvg ships `rsvg-convert`, not `librsvg`.
-    var binaryName: String { self == .rsvg ? "rsvg-convert" : rawValue }
+    /// The executable on disk. librsvg ships `rsvg-convert`, not `librsvg`;
+    /// Ghostscript ships `gs`.
+    var binaryName: String {
+        switch self {
+        case .rsvg: return "rsvg-convert"
+        case .ghostscript: return "gs"
+        default: return rawValue
+        }
+    }
 
     var versionArguments: [String] { self == .magick || self == .ffmpeg ? ["-version"] : ["--version"] }
 
@@ -38,6 +47,7 @@ enum ExternalTool: String, CaseIterable, Identifiable {
         case .pandoc: return "Turns Word, Markdown, RTF, HTML and EPUB files into each other"
         case .tectonic: return "PDF for Markdown, plain text, and documents with pictures or footnotes"
         case .rsvg: return "Draws SVG logos and icons into PNG, JPEG or PDF"
+        case .ghostscript: return "Renders PDF pages so a PDF can become a picture"
         }
     }
 

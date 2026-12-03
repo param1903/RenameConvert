@@ -18,8 +18,11 @@ struct FolderPlan {
         let stem = pieces.removeFirst().trimmingCharacters(in: .whitespaces)
         guard !stem.isEmpty, !pieces.isEmpty, pieces.count <= limit else { return nil }
 
-        let modifiers = pieces.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
-        guard modifiers.allSatisfy(isPictureModifier) else { return nil }
+        let typed = pieces.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        // A preset name in a folder is the same shortcut it is in a filename.
+        let modifiers = PresetStore.expand(typed)
+        guard !modifiers.isEmpty, modifiers.count <= 6,
+              modifiers.allSatisfy(isPictureModifier) else { return nil }
         return FolderPlan(stem: stem, modifiers: modifiers)
     }
 

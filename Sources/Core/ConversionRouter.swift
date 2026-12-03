@@ -23,6 +23,13 @@ final class ConversionRouter: @unchecked Sendable {
                  extraModifiers: [String] = []) -> ConversionOutcome {
         guard var parsed = ParsedFilename.parse(source.lastPathComponent) else { return .ignored }
         if !extraModifiers.isEmpty { parsed = parsed.adding(extraModifiers) }
+        // Presets are typing shortcuts: expand them before any rule looks at the modifiers.
+        let expanded = PresetStore.expand(parsed.modifiers)
+        if expanded != parsed.modifiers {
+            parsed = ParsedFilename(originalName: parsed.originalName, stem: parsed.stem,
+                                    modifiers: expanded, typedExtension: parsed.typedExtension,
+                                    targetExtension: parsed.targetExtension)
+        }
         let folder = source.deletingLastPathComponent()
         let destination = folder.appendingPathComponent(parsed.destinationName)
         let target = parsed.targetExtension

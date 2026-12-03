@@ -97,7 +97,7 @@ watched.
 
 ### Engines
 
-RenameConvert is the brain; the actual work is done by five well-known tools.
+RenameConvert is the brain; the actual work is done by six well-known tools.
 **Settings → Tools** shows which are present and can install any missing one
 with a single click (Homebrew required).
 
@@ -111,8 +111,7 @@ with a single click (Homebrew required).
 | Ghostscript | PDF pages (used by ImageMagick) | `brew install ghostscript` |
 
 OCR uses Apple's built-in Vision framework, so reading text out of a picture
-needs no download at all. Ghostscript is not shown in the Tools tab; when a PDF
-conversion needs it and it is missing, the row says so and gives the command. Converted output is never produced by a web service;
+needs no download at all. Converted output is never produced by a web service;
 nothing leaves the Mac.
 
 ### From source
@@ -214,6 +213,25 @@ keeps its own metadata, so that is refused too.
 Modifiers combine: `holiday+min+720p.mp4`. The picture modifiers also work on a **folder** name,
 applying to every picture inside it — see [A whole folder at once](#a-whole-folder-at-once).
 
+A modifier is an instruction, so a wrong one is refused instead of quietly ignored. `photo+1080p.jpg`
+says that 1080p is a video height and suggests `+1200px`; `+mute` on a picture says a picture has no
+sound; `+privacyy` is answered with "Did you mean +privacy?". Nothing is rewritten in those cases.
+
+### Your own shortcuts
+
+If you type the same few modifiers often, name them in **Settings → Formats**:
+
+```
+web-ready = +1200px+privacy
+email      = +1mb
+podcast    = +128kbps
+```
+
+Then `photo+web-ready.jpg` means `photo+1200px+privacy.jpg`, and `holiday+web-ready` does the same
+to a whole folder. Shortcuts are expanded before the normal rules run, so every check still applies.
+They live in the app's own settings on this Mac — no account, no sync, no shared list. A shortcut
+cannot take the name of a real modifier or a format.
+
 ## Safety
 
 Converting should never cost you a file.
@@ -287,7 +305,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 183 checks, no network, no files left behind. The last group renames a file and
+messages — 201 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes

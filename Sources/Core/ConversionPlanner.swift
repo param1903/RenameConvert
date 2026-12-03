@@ -23,6 +23,11 @@ struct ConversionPlanner {
             return Plan(engine: "None", run: nil, reason: why)
         }
 
+        // A modifier the file cannot honour is a mistake, not a no-op. Refuse it by name.
+        if let why = ModifierRules.refusal(parsed, detected: detected, target: target) {
+            return Plan(engine: "None", run: nil, reason: why)
+        }
+
         let isPhoto = detected.map(ImageEngine.readable.contains) == true
         let isVideo = detected.map { MediaEngine.videoTargets.contains($0) || MediaEngine.readableVideo.contains($0) } == true
         let isDocument = detected == "text" || detected == "zip" || detected == "ipynb"

@@ -30,6 +30,7 @@ Sources/App/      RenameConvertApp.swift (@main launcher + CLI), FolderCommand.s
                   StatusItemController.swift (NSStatusItem + tooltip + AppDelegate + SettingsWindow),
                   RenderPDFCommand.swift (hidden `--render-pdf` helper used by the rich-text engine)
 Sources/Core/     FolderWatcher.swift (+ OutputGuard), FolderPlan.swift, FolderJob.swift,
+                  ModifierRules.swift, PresetStore.swift,
                   FilenameParser.swift (+ FileSignature),
                   LaunchAtLogin.swift (SMAppService login item + its Settings view model),
                   ConversionPlanner.swift (which engine for which pair), ConversionRouter.swift
@@ -240,6 +241,30 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **DiskSpace**: refuses when free space < max(64 MB, 4× source). Deliberately generous; the
   failure message names both numbers.
 
+## Modifiers: validation and shortcuts (2026-12-03)
+
+- **A modifier is an instruction.** `ModifierRules.refusal` runs in `ConversionPlanner.makePlan`
+  right after `FileSignature.refusal`, so a wrong-kind or unknown modifier is refused as a row and
+  nothing is written. It classifies tokens into quality (1–100), pixels (`px`), percent (`%`),
+  height (`NNNp`), size (`kb`/`mb`/`gb`), bitrate (`kbps`/`k`) and the named words, then checks
+  them against `picture` / `video` / `audio` / `document` / `pdf`.
+- Messages name the alternative: `+1080p` → `+1200px` or `+50%`; `+1200px` on video → `+720p`;
+  `+mute` on a picture → "a picture has no sound"; quality on audio → `+128kbps`.
+- Typos use Levenshtein distance ≤ 2 against real names and sample shaped tokens; `+privacyy`
+  suggests `+privacy`, `+1200pm` suggests `+1200px`. **Do not loosen this to a silent pass**: the
+  old behaviour re-encoded the file and reported success while doing nothing asked.
+- `+ocr` is only valid when the target is `txt`/`md`; otherwise the message gives the exact name
+  (`name+ocr.txt`). `+privacy` still has its earlier router guard for unknown source kinds.
+- **`PresetStore`** reads `name = +mod+mod` lines from `UserDefaults` suite
+  `com.param.renameconvert` key `modifierPresets`, expands up to four nested levels and stops on a
+  cycle. `RENAMECONVERT_PRESETS` overrides the text for QA so the suite never touches the user's
+  saved shortcuts.
+- Shortcut names cannot be a built-in modifier or any `ConversionRouter.allFormats` entry — that
+  keeps `+pdf` meaning "wrong place for a format" instead of silently becoming a resize.
+- Expansion happens in `ConversionRouter.process` before the same-extension/ignore rule, in
+  `FolderPlan.parse` for folders, and is printed by `--parse`.
+- UI: `FormatsView` has a small text editor (`PresetEditor`, a `@StateObject` — still no `@State`).
+
 ## Folder conversion (2026-12-03)
 
 - `FolderPlan.parse` accepts only picture modifiers in a folder name (`min`, `privacy`, quality
@@ -261,6 +286,8 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 
 ## Packaging (2026-12-03)
 
+- Settings → Tools lists **six** tools: magick, ffmpeg, pandoc, tectonic, librsvg, ghostscript.
+  `ExternalTool.ghostscript` uses the binary name `gs`; its row has a Download button like the rest.
 - `Scripts/make_dmg.sh` builds `build/RenameConvert-<version>.dmg` from `build/RenameConvert.app`
   (run `./build_app.sh` first). Staging: app, `Applications` symlink, `Open Me First.txt`.
   `hdiutil create -fs HFS+ -format UDZO`.
@@ -300,7 +327,7 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **Ogg and Opus are the same container family** in `accepts`; writing `.ogg` produces Opus.
 - **The smoke suite owns its Trash.** It stamps the start time and deletes only `*-original*`
   entries newer than that stamp; anything already in the Trash is left alone.
-- **Section numbering is 1/20 … 20/20**; keep it when adding sections.
+- **Section numbering is 1/21 … 21/21**; keep it when adding sections.
 
 ## Folders (multi-folder watching)
 
@@ -364,6 +391,13 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.6.0** — local modifier shortcuts (`web-ready = +1200px+privacy`, edited in
+  Settings → Formats, expanded before every rule); wrong-kind and unknown modifiers are now
+  **refused with a suggestion** instead of silently ignored (`+1080p` on a photo, `+privacyy`,
+  `+1200px` on video, `+mute` on a picture); Ghostscript is a Tools-tab row with Download; CI
+  actions moved to v7 (Node 20 warning gone). Suite 201. **Next:** wait for the user's next bug;
+  the preset gallery is explicitly out of scope.
 
 - **2026-12-03 — v0.5.0** — folder conversion: a folder renamed `name+1200px` (or `+privacy`,
   `+min`, `+80`, `+50%`, `+2mb`) runs that modifier over every picture directly inside, then
