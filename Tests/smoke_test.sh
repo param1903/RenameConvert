@@ -555,7 +555,28 @@ if [[ -f "$PRIVACY_FIXTURE" ]]; then
 
     # A format that cannot be rewritten is refused before any work is done.
     cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.gif"
-    contains "privacy: an unsafe format is refused" "$("$BIN" --convert "$TMP/map+privacy.gif" 2>&1)" "cannot be rewritten safely"
+    contains "privacy: an unsafe format is refused" "$("$BIN" --convert "$TMP/map+privacy.gif" 2>&1)" "cannot be cleaned the same way"
+
+    # A photo turned into a PDF or Word embeds the original bytes. Refuse, never label it clean.
+    cp "$PRIVACY_FIXTURE" "$TMP/embed+privacy.pdf"
+    OUT="$("$BIN" --convert "$TMP/embed+privacy.pdf" 2>&1)"
+    contains "privacy: a photo becoming a PDF is refused" "$OUT" "cannot be cleaned the same way"
+    check "privacy: the refused PDF is not written" "[[ ! -e '$TMP/embed.pdf' ]]"
+    cp "$PRIVACY_FIXTURE" "$TMP/embed+privacy.docx"
+    contains "privacy: a photo becoming Word is refused" "$("$BIN" --convert "$TMP/embed+privacy.docx" 2>&1)" "cannot be cleaned the same way"
+    check "privacy: the refused Word file is not written" "[[ ! -e '$TMP/embed.docx' ]]"
+
+    # A PDF page becoming a picture has the same problem in reverse: metadata is not scrubbed.
+    magick -size 200x150 xc:white "$TMP/page.png" 2>/dev/null
+    magick "$TMP/page.png" "$TMP/page.pdf" 2>/dev/null
+    cp "$TMP/page.pdf" "$TMP/page+privacy.jpg"
+    contains "privacy: a PDF page becoming a picture is refused" "$("$BIN" --convert "$TMP/page+privacy.jpg" 2>&1)" "works on pictures only"
+    cp "$TMP/page.pdf" "$TMP/report+privacy.pdf"
+    contains "privacy: a document itself is not claimed as cleaned" "$("$BIN" --convert "$TMP/report+privacy.pdf" 2>&1)" "works on pictures only"
+    check "privacy: the document is untouched" "[[ -e '$TMP/page.pdf' && ! -e '$TMP/report.pdf' ]]"
+    cp "$PRIVACY_FIXTURE" "$TMP/alias+privacy.heif"
+    contains "privacy: .heif is refused before any work" "$("$BIN" --convert "$TMP/alias+privacy.heif" 2>&1)" "cannot be cleaned the same way"
+    check "privacy: the refused .heif is not written" "[[ ! -e '$TMP/alias.heif' ]]"
 
     # Pictures with nothing to remove still convert.
     magick -size 40x30 xc:white "$TMP/blank.png" 2>/dev/null

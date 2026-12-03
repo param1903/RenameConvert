@@ -254,7 +254,16 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   suggests `+privacy`, `+1200pm` suggests `+1200px`. **Do not loosen this to a silent pass**: the
   old behaviour re-encoded the file and reported success while doing nothing asked.
 - `+ocr` is only valid when the target is `txt`/`md`; otherwise the message gives the exact name
-  (`name+ocr.txt`). `+privacy` still has its earlier router guard for unknown source kinds.
+  (`name+ocr.txt`).
+- **`+privacy` is checked against the result, not the label.** The router requires the source to be
+  a picture *and* the written extension to be in `MetadataScrubber.supported`
+  (`jpg/jpeg/png/tiff/tif/heic`). `heif` is deliberately absent: it canonicalises to `heic`, but
+  `CGImageDestinationCreateWithURL` cannot open a `public.heif` destination, so it used to encode
+  the picture and then fail with a vague error. Use `parsed.typedExtension`, not `target`, when the
+  question is what will be on disk. A photo→PDF/DOCX embeds the original bytes; those cases used to
+  be labelled "privacy" and are now refused.
+- Documents are not scrubbed. `+privacy` on a `.pdf`/`.docx` source is refused as "pictures only".
+  Removing PDF `/Author`, `/Producer` and XMP, or DOCX `docProps`, is a separate feature.
 - **`PresetStore`** reads `name = +mod+mod` lines from `UserDefaults` suite
   `com.param.renameconvert` key `modifierPresets`, expands up to four nested levels and stops on a
   cycle. `RENAMECONVERT_PRESETS` overrides the text for QA so the suite never touches the user's
@@ -402,6 +411,12 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.6.2** — `+privacy` is now a promise about the *result*: a photo becoming a
+  PDF/Word/GIF/WebP/`heif` embeds its metadata and is refused before any work, and a PDF/Word page
+  becoming a picture (or `+privacy` on a document) is refused as pictures-only. `heif` was removed
+  from the scrub list because ImageIO cannot write a `public.heif` destination. Suite 222.
+  **Next:** decide on transcription (see the Forge comparison note); no gallery/sharing.
 
 - **2026-12-03 — v0.6.1** — four default shortcuts (`web-ready`, `share`, `email`, `podcast`),
   editable/deletable in Settings → Formats with **Restore defaults**; malformed lines are shown

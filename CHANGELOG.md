@@ -4,6 +4,29 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] — 2026-12-03
+
+### Fixed
+
+- **`+privacy` could claim success while the location and camera details survived.** A photo
+  renamed to `photo+privacy.pdf` (or `.docx`, `.gif`, `.webp`) embeds the original bytes, so the
+  GPS tag was still inside — but the row said "privacy" and the original went to the Trash. Those
+  results are now refused before anything is written, with the reason and the formats that can be
+  cleaned (`.jpg`, `.png`, `.tiff`, `.heic`).
+- **The reverse direction too:** a PDF or Word file renamed to `report+privacy.jpg` brought its own
+  metadata across, so it is refused as "pictures only". `+privacy` on a document is refused rather
+  than pretending documents are scrubbed.
+- **`.heif` targets are refused before encoding.** `heif` is compared as `heic`, but ImageIO cannot
+  re-open a `public.heif` destination for lossless metadata rewriting, so the picture used to be
+  encoded and then rejected with a vague message. The check now uses the extension actually
+  written, and `heif` is no longer advertised as cleanable.
+
+### Notes
+
+- `MetadataScrubber.supported` is the single list the router checks; `heif` was removed from it.
+- 9 new checks (section 19), covering the refused PDF/Word/`heif` results and the untouched
+  originals; suite 222.
+
 ## [0.6.1] — 2026-12-03
 
 ### Added

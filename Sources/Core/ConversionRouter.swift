@@ -83,11 +83,23 @@ final class ConversionRouter: @unchecked Sendable {
                 message: "“+\(spelled)” is a file format, not a modifier. Rename it to \(parsed.stem).\(spelled) — or \(parsed.stem)+keep.\(spelled) to keep the original too.")
         }
 
-        // Privacy is a promise about pictures. A video or a document keeps its metadata,
-        // so say so instead of quietly ignoring the modifier.
-        if parsed.has("privacy"), !(detected.map { ImageEngine.readable.contains($0) } ?? false) {
-            return failure(source: source, destination: destination, engine: "None",
-                           message: "+privacy works on pictures only. A video or document keeps its own metadata, so nothing was changed.")
+        // Privacy is a promise about the *result*. It can only be kept when the result is a
+        // picture whose metadata this app can rewrite. A photo turned into a PDF or a Word file
+        // embeds the original bytes, and the old guard let that through with a "privacy" label.
+        if parsed.has("privacy") {
+            let sourceIsPicture = detected.map { ImageEngine.readable.contains($0) } ?? false
+            guard sourceIsPicture else {
+                return failure(source: source, destination: destination, engine: "None",
+                               message: "+privacy works on pictures only. A video or document keeps its own metadata, so nothing was changed.")
+            }
+            // The extension the user typed is the one actually written: `.heif` canonicalises to
+            // `heic` for comparisons, but ImageIO cannot re-open a `public.heif` destination, so
+            // the scrub would fail after the picture had been encoded. Check what gets written.
+            let written = parsed.typedExtension
+            guard MetadataScrubber.supported.contains(written) else {
+                return failure(source: source, destination: destination, engine: "None",
+                               message: "A .\(written) file cannot be cleaned the same way, so the picture's GPS and camera details could remain. +privacy works when the result is .jpg, .png, .tiff or .heic. Nothing was changed.")
+            }
         }
 
         let temp = folder.appendingPathComponent(".renameconvert-\(UUID().uuidString).\(parsed.typedExtension)")

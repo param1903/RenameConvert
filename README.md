@@ -210,6 +210,15 @@ keeps the pixels and loses the settings. `.avif` and `.webp` cannot be rewritten
 refused with a message rather than silently left dirty. `+privacy` is for pictures only; a video
 keeps its own metadata, so that is refused too.
 
+**Privacy is a promise about the result.** It is refused whenever the result could still carry the
+photo's details — a photo saved as `.pdf`, `.docx` or another container embeds the original bytes,
+and a PDF or Word file converted *to* a picture brings its own metadata along. In those cases the
+row says so and nothing is written, rather than labelling an untouched file "privacy".
+
+Documents themselves are not scrubbed: removing the author, title and producer from a PDF or the
+document properties from a Word file is a separate job, and `+privacy` on a document is refused
+instead of pretending.
+
 Modifiers combine: `holiday+min+720p.mp4`. The picture modifiers also work on a **folder** name,
 applying to every picture inside it — see [A whole folder at once](#a-whole-folder-at-once).
 
@@ -310,7 +319,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 213 checks, no network, no files left behind. The last group renames a file and
+messages — 222 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes

@@ -25,7 +25,7 @@ enum MetadataScrubber {
     /// Formats this can clean. AVIF is absent because macOS refuses lossless metadata
     /// modification for it ("image type 'public.avif' is not supported"), WebP because
     /// ImageIO can read it but not write it. Both are refused before any work is done.
-    static let supported: Set<String> = ["jpg", "jpeg", "png", "tiff", "tif", "heic", "heif"]
+    static let supported: Set<String> = ["jpg", "jpeg", "png", "tiff", "tif", "heic"]
 
     /// What describes the photograph rather than the photographer. Everything not here is
     /// dropped — dates, camera, serials, author, software, and all of XMP/IPTC.
