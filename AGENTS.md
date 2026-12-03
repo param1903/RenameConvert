@@ -527,8 +527,20 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 
 ## Roadmap
 
-**Nothing scheduled.** Everything agreed for 2026-12-02 shipped across v0.2.0–v0.3.5; the
-history is in `CHANGELOG.md` and in the progress log below. Out-of-scope items are listed above.
+**Two agreed items are parked** (2026-12-03); both need one rebuild, and a rebuild invalidates the
+Speech Recognition grant, so do them together. Full plan in
+`~/Documents/opencode/RenameConvert-roadmap.md` → "Future work":
+
+1. **Lossless video/audio metadata removal** for `+privacy`: `ffmpeg -map 0 -c copy
+   -map_metadata -1` (no re-encode; streams copied, tags dropped). Refuse when another modifier
+   would force a re-encode, because then it is not lossless. Test with `ffprobe` tags and a
+   frame-MD5 comparison against the original.
+2. **`--privacy-check <file>`** QA hook + a hand-built PNG-payload ICO fixture, to reach the
+   `noMetadata` → `verify` → `leak` refusal branch that no ordinary conversion can reach (our
+   ImageMagick ICO output is a BMP payload, which has no metadata fields).
+
+Everything else agreed for 2026-12-02 shipped across v0.2.0–v0.8.1; the history is in
+`CHANGELOG.md` and the progress log below. Out-of-scope items are listed above.
 
 New work starts only when the user asks for it or reports a bug. Every fix follows the global
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
@@ -537,8 +549,9 @@ smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 - **2026-12-03 — v0.8.1** — BMP and ICO are accepted for `+privacy` (they cannot carry EXIF/XMP/
   IPTC at all, so the result is checked rather than rewritten); refusal messages name the real
-  list. Suite 296. **Next:** wait for the user's next bug; video/audio metadata removal via a
-  lossless `ffmpeg -map_metadata -1` remux is the one candidate left if asked.
+  list. Suite 296. **Next:** the two parked items — lossless video/audio metadata removal, and the
+  `--privacy-check` hook + PNG-payload ICO fixture — in one rebuild, then re-grant Speech
+  Recognition. The user stopped here to save tokens; nothing is half-done.
 
 - **2026-12-03 — v0.8.0** — `+privacy` reaches the remaining formats and the rest of the containers:
   WebP/AVIF/GIF cleaned through their wrappers (pixels byte-identical), PDF also loses copied
