@@ -102,6 +102,9 @@ struct EngineRun {
     var exitCode: Int32 = 0
     var stderr: String = ""
     var message: String?
+    /// A short remark for the success row — what the engine did that the name alone does not
+    /// say (a copy that kept the streams, tags that were dropped).
+    var note: String?
     var timedOut: Bool = false
 
     var succeeded: Bool { exitCode == 0 && !timedOut }

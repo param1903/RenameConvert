@@ -135,7 +135,7 @@ struct ConversionPlanner {
             guard let ffmpeg = resolver.path(for: .ffmpeg) else { return missing(.ffmpeg)! }
             return Plan(engine: MediaEngine.displayName, run: {
                 try MediaEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
-                                        output: output, ffmpeg: ffmpeg)
+                                        output: output, ffmpeg: ffmpeg, sourceFormat: detected)
             }, reason: nil)
         }
 

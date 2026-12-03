@@ -208,7 +208,7 @@ Add them after a `+` in the filename, before the extension. The converted file g
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size — quality first, then pixels | pictures |
-| `+privacy` | pictures: remove GPS, camera and author details, keep exposure (·bmp/ico have none to remove and are only checked). Documents: remove author, company, software and picture details | every picture target; and .pdf, .docx, .odt, .epub, .rtf, .html |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure (·bmp/ico have none to remove and are only checked). Documents: remove author, company, software and picture details. Sound and video: remove every tag, keeping the streams untouched | every picture target; .pdf, .docx, .odt, .epub, .rtf, .html; and every sound and video target |
 | `+50%` | scale both sides by 50% | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+transcribe` | turn a recording or a video's sound into `.txt` / `.md` (not needed — `name.txt` alone does it) | audio, video |
@@ -264,10 +264,17 @@ spaces, so the cross-reference table stays valid and the old values are gone fro
 merely unreferenced. A cleaned PDF, Word, OpenDocument or eBook is then reopened to prove it still
 loads — a file that would not open is never kept.
 
+On a **sound or video file** it removes the tags the container carries: the title, the artist,
+the comment, the copyright, the date, and the location a phone writes. The sound and the picture
+are **copied, not re-encoded**, so the file is bit-for-bit what it was — the test suite compares
+every frame before and after. When the target cannot hold the streams as they are (a different
+kind of file, or a size limit that needs a re-encode), the file is converted with every tag
+dropped instead, and the row says so.
+
 **Privacy is a promise about the result.** It is refused whenever the result could still carry the
-details — a video or audio file's own metadata, a result with no place to remove them — and the
-row says why instead of labelling an untouched file "privacy". A plain-text file has nowhere to
-hide a name, and `+privacy` on one says so, as does a BMP or an ICO.
+details — a result with no place to remove them — and the row says why instead of labelling an
+untouched file "privacy". A plain-text file has nowhere to hide a name, and `+privacy` on one says
+so, as does a BMP or an ICO.
 
 Modifiers combine: `holiday+min+720p.mp4`. The picture modifiers also work on a **folder** name,
 applying to every picture inside it — see [A whole folder at once](#a-whole-folder-at-once).

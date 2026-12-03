@@ -43,6 +43,8 @@ enum CLI {
             return dryRun(rest.first, keepOutput: rest.contains("--keep"))
         case "--convert":
             return convert(rest.first)
+        case "--privacy-check":
+            return privacyCheck(rest.first)
         case "--audit":
             return AuditCommand.run(rest.first)
         case "--picked":
@@ -225,6 +227,45 @@ enum CLI {
             print("stderr: \(stderr.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
         return record.isSuccess ? 0 : 1
+    }
+
+    /// `--privacy-check <file>` — can this file be made clean?
+    ///
+    /// The scrubber runs on a **copy**, so the file itself is never touched. This is the only
+    /// way to exercise the scrubber directly: every conversion path writes a new file first,
+    /// so a format that only exists in the wild (an icon holding a PNG with EXIF) cannot be
+    /// reached through a conversion. Exit 0 when the file can be made clean, 1 when it cannot.
+    private static func privacyCheck(_ path: String?) -> Int32 {
+        guard let path else {
+            print("✗ Usage: RenameConvert --privacy-check <file>")
+            return 2
+        }
+        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            print("✗ File not found: \(url.path)")
+            return 2
+        }
+        let ext = url.pathExtension.lowercased()
+        let copy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rc-privacy-check-\(UUID().uuidString).\(ext)")
+        defer { try? FileManager.default.removeItem(at: copy) }
+        do {
+            try FileManager.default.copyItem(at: url, to: copy)
+            if DocumentScrubber.supported.contains(ext) {
+                try DocumentScrubber.scrub(copy)
+            } else {
+                try MetadataScrubber.scrub(copy)
+            }
+            print("file: \(url.path)")
+            print("format: \(ext)")
+            print("result: clean")
+            return 0
+        } catch {
+            print("file: \(url.path)")
+            print("format: \(ext)")
+            print("result: refused — \(error.localizedDescription)")
+            return 1
+        }
     }
 
     /// QA and troubleshooting helper for the login item.

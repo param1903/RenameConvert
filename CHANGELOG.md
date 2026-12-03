@@ -4,6 +4,51 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] — 2026-12-03
+
+### Added
+
+- **`+privacy` for sound and video.** `clip+privacy.mp4` and `song+privacy.mp3` remove the tags a
+  recording carries — the title, the artist, the comment, the copyright, the date and the location
+  a phone writes — and keep the picture and the sound **exactly as they were**. FFmpeg copies the
+  streams (`-map 0 -c copy`) and drops every tag (`-map_metadata -1`, also for the streams) while
+  refusing to sign the file with its own name (`-fflags +bitexact`), so no `©nam`, `©ART`, `©cmt`,
+  `©too` or ID3 frame is left. The suite compares every frame before and after: they are
+  identical.
+- The copy is only possible when the target can hold the source's streams, so the same kind of
+  file (or another ISO-BMFF container) is copied and anything else is converted with the tags
+  dropped. Either way the result is clean, and the row says which happened: *"tags dropped,
+  streams unchanged"* or *"tags dropped, streams re-encoded"*. A size limit (`+5mb`) or a height
+  (`+720p`) needs a re-encode, and the row says so — the promise about the metadata still holds.
+- **A video that becomes a picture** is cleaned too: `clip+privacy.jpg` gives the first frame
+  with no EXIF, as the pictures already did.
+- **`--privacy-check <file>`** — a QA hook that says whether a file can be made clean. It works on
+  a **copy**, so the file itself is never touched; the answer is `clean` or `refused` with the
+  reason. It is the only way to reach the scrubber directly, because every conversion path writes
+  a new file first.
+
+### Changed
+
+- `+privacy` on a sound or a video is no longer refused. A result that cannot be cleaned — a text
+  file, a spreadsheet — still is, and says why.
+- The refusal messages name the formats that can be cleaned, including the new sound and video
+  ones.
+
+### Fixed
+
+- The "smuggled payload" safety net for BMP and ICO is now **tested**: an icon whose picture is a
+  PNG with EXIF inside is refused by name (the GPS is named) and the file is left untouched. Our
+  own icons pass the same check. The reason is plain: an ICO may hold a PNG payload, and a PNG
+  *can* carry EXIF.
+
+### Notes
+
+- 37 new checks (section 24); suite 333.
+- What cannot be removed is the name of the encoder *inside* the bitstream: the `avcC` box of an
+  H.264 track, the LAME header of an MP3 frame, and Matroska's fixed "writing application" field.
+  Those name the software, not the person, and cannot change without re-encoding the picture or
+  the sound.
+
 ## [0.8.1] — 2026-12-03
 
 ### Fixed

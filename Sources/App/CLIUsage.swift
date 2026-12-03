@@ -15,6 +15,8 @@ enum CLIUsage {
                                   (add --keep to inspect the probe file)
           --convert <file>        Full pipeline: convert, then move the original to the Trash
                                   (name it ...+keep.ext to leave the original in place)
+          --privacy-check <file>  Say whether a file can be made clean (runs on a copy;
+                                  the file itself is never touched)
           --audit <folder>        List files whose contents disagree with their extension
           --space <path>          Show free space as the conversion guard sees it
           --explain <error>       Show the guidance a failed conversion would give

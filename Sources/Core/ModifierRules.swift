@@ -137,7 +137,12 @@ enum ModifierRules {
             case .min:
                 return "“+min” is for pictures and audio. For a video, use +5mb (size) or +720p (height)."
             case .privacy:
-                return "“+privacy” cleans photo metadata; a video keeps its own metadata and cannot be cleaned this way. Nothing was changed."
+                // A video's own tags are removed by copying the streams and dropping every
+                // tag; a picture result is cleaned by the picture scrubber.
+                guard MediaEngine.supported.contains(target) || ImageEngine.supported.contains(target) else {
+                    return "“+privacy” cleans the metadata of a video, an audio file or a picture. A .\(target) result cannot be cleaned. Nothing was changed."
+                }
+                return nil
             case .ocr:
                 return "“+ocr” reads text from a picture. To turn speech into text, rename it to \(stem).txt."
             case .transcribe:
@@ -168,7 +173,12 @@ enum ModifierRules {
             case .force:
                 return "“+force” only applies to a video height, like +720p+force."
             case .privacy:
-                return "“+privacy” cleans photo metadata. An audio file has none of that."
+                // An audio file's own tags (title, artist, the encoder's name) are removed by
+                // copying the sound and dropping every tag.
+                guard MediaEngine.audioTargets.contains(target) else {
+                    return "“+privacy” cleans the metadata of an audio file. A .\(target) result cannot be cleaned. Nothing was changed."
+                }
+                return nil
             case .ocr:
                 return "“+ocr” reads text from a picture. To turn speech into text, rename it to \(stem).txt."
             case .transcribe:

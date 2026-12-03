@@ -161,7 +161,7 @@ struct FormatsView: View {
             Text("Camera RAW (DNG, CR2, NEF), Apple Pages/Keynote/Numbers, spreadsheets (XLSX, CSV), archives (ZIP, RAR, 7z), fonts and 3D models. Each needs a different engine, and renaming is the wrong gesture for them.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Privacy is a promise about the result. +privacy is refused when the result could still carry the details — a photo saved as .gif, or a document format with no place to remove them — and the row says why instead of claiming the file is clean.")
+            Text("Privacy is a promise about the result. +privacy is refused when the result could still carry the details — a format with no place to remove them — and the row says why instead of claiming the file is clean. On a recording or a video it removes every tag and keeps the sound and the picture exactly as they were.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Safety: a conversion is written to a hidden temporary file first, checked, and only then swapped in. An existing file is never overwritten. Originals are moved to the Trash, never deleted.")
@@ -199,7 +199,7 @@ private struct ModifierHelp {
         ModifierHelp(name: "+80 (1–100)", effect: "JPEG / WebP quality"),
         ModifierHelp(name: "+1200px", effect: "fit the longest side, never enlarging"),
         ModifierHelp(name: "+2mb", effect: "keep the picture under that size (quality first, then pixels)"),
-        ModifierHelp(name: "+privacy", effect: "pictures: remove GPS, camera and author details, keep exposure\ndocuments: remove author, company and software fields (PDF, DOCX, ODT, EPUB, RTF, HTML)"),
+        ModifierHelp(name: "+privacy", effect: "pictures: remove GPS, camera and author details, keep exposure\ndocuments: remove author, company and software fields (PDF, DOCX, ODT, EPUB, RTF, HTML)\nsound and video: remove every tag, keeping the streams untouched"),
         ModifierHelp(name: "+50%", effect: "scale both sides by 50%"),
         ModifierHelp(name: "+ocr", effect: "read the text in a picture into .txt or .md"),
         ModifierHelp(name: "+transcribe", effect: "turn a recording or a video's sound into .txt or .md (not needed: name.txt alone works)"),

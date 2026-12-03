@@ -102,8 +102,20 @@ enum MetadataScrubber {
             try scrubGIF(url)
             return try verify(url, format: "GIF")
         case "bmp", "ico":
-            // Nothing to remove; prove it and leave the bytes alone.
-            return try verify(url, format: url.pathExtension.uppercased())
+            // Nothing to remove: a BMP has no metadata field, and an ICO is a directory of
+            // pictures. Prove the file opens and carries nothing, rather than rewriting it.
+            // (An ICO may hold a PNG payload, and a PNG *can* carry EXIF — so this is a real
+            // check, not a formality.)
+            let format = url.pathExtension.lowercased()
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  CGImageSourceGetCount(source) > 0,
+                  CGImageSourceCopyPropertiesAtIndex(source, 0, nil) != nil else {
+                throw ScrubError(message: "This .\(format) file could not be opened, so its contents were not checked.")
+            }
+            if let remaining = leak(url) {
+                throw ScrubError(message: "This .\(format) file still carries \(remaining) inside a picture it holds, and this format cannot be rewritten, so it was not changed.")
+            }
+            return
         default:
             break
         }

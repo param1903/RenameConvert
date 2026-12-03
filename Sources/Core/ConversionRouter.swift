@@ -104,8 +104,20 @@ final class ConversionRouter: @unchecked Sendable {
                     return failure(source: source, destination: destination, engine: "None",
                                    message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on .pdf, .docx, .odt, .epub, .rtf and .html documents, or on a picture result. Nothing was changed.")
                 }
+            case .video:
+                // A video result is cleaned by copying the streams and dropping every tag;
+                // a picture result (the first frame) is cleaned by the picture scrubber.
+                guard MediaEngine.supported.contains(written) || ImageEngine.supported.contains(written) else {
+                    return failure(source: source, destination: destination, engine: "None",
+                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on a video or audio file (.mp4, .mov, .mkv, .webm, .avi, .mp3, .m4a, .wav, .flac, .ogg), or on a picture result. Nothing was changed.")
+                }
+            case .audio:
+                guard MediaEngine.audioTargets.contains(written) else {
+                    return failure(source: source, destination: destination, engine: "None",
+                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on an audio file (.mp3, .m4a, .aac, .wav, .flac, .ogg, .aiff). Nothing was changed.")
+                }
             default:
-                break // Sound and video are refused by ModifierRules with a clearer message.
+                break // An unknown file kind: the engines below decide.
             }
         }
 
@@ -210,6 +222,7 @@ final class ConversionRouter: @unchecked Sendable {
         let fromLabel = realFormat.uppercased()
         var message = "\(fromLabel) → \(parsed.typedExtension.uppercased()) · \(BackupManager.humanSize(bytes))"
         if parsed.hasModifiers { message += " · \(parsed.modifierSummary)" }
+        if let note = report.note { message += " · \(note)" }
         if let trashURL { message += " · original in Trash as \(trashURL.lastPathComponent)" }
         else { message += " · original kept as \(keptURL.lastPathComponent)" }
 

@@ -129,7 +129,7 @@ minute. One recognition runs at a time; a batch is queued. A recording with no s
 | `+force` | with a video height, allow scaling up (adds no detail) | video |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size (quality first, then pixels) | pictures |
-| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details | every picture target (.bmp/.ico have none to remove, so they are only checked); .pdf, .docx, .odt, .epub, .rtf, .html |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details. Sound and video: remove every tag | every picture target (.bmp/.ico have none to remove, so they are only checked); .pdf, .docx, .odt, .epub, .rtf, .html; every sound and video target |
 | `+transcribe` | turn a recording or a video's sound into text (the `.txt` name alone already does this) | audio, video |
 | `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
 | `+50%` | scale both sides by 50% | pictures |
@@ -185,6 +185,29 @@ A same-format `report+privacy.pdf` is not a conversion at all: the file is copie
 properties removed. `+privacy` on a plain-text file says there is nothing to remove, and a format
 that can hold neither the picture nor the document properties (a `.gif`, a spreadsheet) is refused
 with the reason.
+
+### Sound and video privacy
+
+`clip+privacy.mp4` and `song+privacy.mp3` remove the tags a recording carries — the title, the
+artist, the comment, the copyright, the date and the location a phone writes — and keep the
+picture and the sound **exactly as they were**. FFmpeg copies the streams (`-map 0 -c copy`) and
+drops every tag (`-map_metadata -1`, also for the streams) while refusing to sign the file with
+its own name (`-fflags +bitexact`), so no `©nam`, `©ART`, `©cmt`, `©too` or ID3 frame is left.
+
+The copy is only possible when the target can hold the source's streams, so the same kind of file
+(or another ISO-BMFF container) is copied and anything else is converted with the tags dropped.
+Either way the result is clean; the row says which happened ("tags dropped, streams unchanged" or
+"tags dropped, streams re-encoded"). A size limit (`+5mb`) or a height (`+720p`) needs a
+re-encode, so the row says the streams were re-encoded — the promise about the metadata still
+holds.
+
+What cannot be removed is the name of the encoder *inside* the bitstream: the `avcC` box of an
+H.264 track, the LAME header of an MP3 frame, and Matroska's fixed "writing application" field.
+Those name the software, not the person, and they cannot be changed without re-encoding the
+picture or the sound.
+
+`--privacy-check <file>` answers whether a file can be made clean. It works on a copy, so the
+file itself is never touched; the answer is `clean` or `refused` with the reason.
 
 ### Your own shortcuts (local only)
 

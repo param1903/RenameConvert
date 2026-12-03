@@ -18,7 +18,20 @@ struct MediaEngine {
     /// Formats with no bitrate to choose: a smaller file means a lossy target.
     static let losslessAudioTargets: Set<String> = ["wav", "flac", "aiff"]
 
-    static func convert(source: URL, target: String, modifiers: [String], output: URL, ffmpeg: String) throws -> EngineRun {
+    static func convert(source: URL, target: String, modifiers: [String], output: URL, ffmpeg: String,
+                        sourceFormat: String? = nil) throws -> EngineRun {
+        // `+privacy` has its own route: it copies the streams when the target can hold them and
+        // falls back to an ordinary conversion with every tag dropped.
+        if modifiers.contains("privacy") {
+            return try privacyConvert(source: source, target: target, modifiers: modifiers,
+                                      output: output, ffmpeg: ffmpeg, sourceFormat: sourceFormat)
+        }
+        return try convert(source: source, target: target, modifiers: modifiers,
+                           output: output, ffmpeg: ffmpeg, privacy: false)
+    }
+
+    static func convert(source: URL, target: String, modifiers: [String], output: URL,
+                        ffmpeg: String, privacy: Bool) throws -> EngineRun {
         var run = EngineRun()
         let muted = modifiers.contains("mute")
         let scale = scaleHeight(modifiers)
@@ -31,7 +44,7 @@ struct MediaEngine {
                 return run
             }
             let invocation = audioCommand(source: source, target: target, modifiers: modifiers,
-                                          output: output, ffmpeg: ffmpeg)
+                                          output: output, ffmpeg: ffmpeg, privacy: privacy)
             run.commands.append(invocation.shellCommand)
             run.absorb(try CommandRunner.run(invocation))
             return run
@@ -48,7 +61,8 @@ struct MediaEngine {
         }
 
         if target == "gif" {
-            let invocation = gifCommand(source: source, output: output, scale: scale, ffmpeg: ffmpeg)
+            let invocation = gifCommand(source: source, output: output, scale: scale, ffmpeg: ffmpeg,
+                                        privacy: privacy)
             run.commands.append(invocation.shellCommand)
             run.absorb(try CommandRunner.run(invocation))
             return run
@@ -68,7 +82,8 @@ struct MediaEngine {
                     let invocation = videoCommand(
                         source: source, target: target, output: output,
                         videoKbps: videoKbps, audioKbps: audioKbps, muted: muted,
-                        scale: scale, pass: pass, passLog: passLog, ffmpeg: ffmpeg
+                        scale: scale, pass: pass, passLog: passLog, ffmpeg: ffmpeg,
+                        privacy: privacy
                     )
                     run.commands.append(invocation.shellCommand)
                     run.absorb(try CommandRunner.run(invocation))
@@ -87,7 +102,7 @@ struct MediaEngine {
         let invocation = videoCommand(
             source: source, target: target, output: output,
             videoKbps: nil, audioKbps: muted ? nil : 128, muted: muted,
-            scale: scale, pass: nil, passLog: nil, ffmpeg: ffmpeg
+            scale: scale, pass: nil, passLog: nil, ffmpeg: ffmpeg, privacy: privacy
         )
         run.commands.append(invocation.shellCommand)
         run.absorb(try CommandRunner.run(invocation))
@@ -99,7 +114,8 @@ struct MediaEngine {
     private static func videoCommand(
         source: URL, target: String, output: URL,
         videoKbps: Int?, audioKbps: Int?, muted: Bool,
-        scale: Int?, pass: Int?, passLog: URL?, ffmpeg: String
+        scale: Int?, pass: Int?, passLog: URL?, ffmpeg: String,
+        privacy: Bool = false
     ) -> CommandInvocation {
         var args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source.path]
         if let scale {
@@ -134,13 +150,15 @@ struct MediaEngine {
             args += ["-f", "null", "/dev/null"]
         } else {
             if ["mp4", "mov", "m4v"].contains(target) { args += ["-movflags", "+faststart"] }
+            if privacy { args += MediaEngine.privacyFlags() }
             args.append(output.path)
         }
         return CommandInvocation(executable: ffmpeg, arguments: args)
     }
 
     /// Animated GIF: FFmpeg with an explicit palette, because a plain `-f gif` mutes colours.
-    private static func gifCommand(source: URL, output: URL, scale: Int?, ffmpeg: String) -> CommandInvocation {
+    private static func gifCommand(source: URL, output: URL, scale: Int?, ffmpeg: String,
+                                   privacy: Bool = false) -> CommandInvocation {
         var filter = "fps=10"
         if let scale {
             filter += ",scale=-2:\(scale):flags=lanczos"
@@ -148,13 +166,16 @@ struct MediaEngine {
             filter += ",scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos"
         }
         filter += ",split[a][b];[a]palettegen[p];[b][p]paletteuse"
-        let args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                    "-i", source.path, "-vf", filter, "-loop", "0", output.path]
+        var args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    "-i", source.path, "-vf", filter, "-loop", "0"]
+        if privacy { args += MediaEngine.privacyFlags() }
+        args.append(output.path)
         return CommandInvocation(executable: ffmpeg, arguments: args)
     }
 
     private static func audioCommand(source: URL, target: String, modifiers: [String],
-                                     output: URL, ffmpeg: String) -> CommandInvocation {
+                                     output: URL, ffmpeg: String,
+                                     privacy: Bool = false) -> CommandInvocation {
         var args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source.path, "-vn"]
         let bitrate = requestedBitrate(modifiers) ?? (modifiers.contains("min") ? 96 : nil)
         let rate = { (fallback: Int) -> String in bitrate.map { "\($0)k" } ?? "\(fallback)k" }
@@ -167,6 +188,7 @@ struct MediaEngine {
         case "ogg", "opus": args += ["-c:a", "libopus", "-b:a", rate(128), "-f", "ogg"]
         default: break
         }
+        if privacy { args += MediaEngine.privacyFlags() }
         args.append(output.path)
         return CommandInvocation(executable: ffmpeg, arguments: args)
     }

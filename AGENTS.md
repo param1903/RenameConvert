@@ -449,6 +449,36 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   Verified end-to-end this way: `rc-speech-final.txt` (M4A bytes) → `The quick brown Fox jumps over
   lazy dog`, original to the Trash as `rc-speech-final-original.m4a`.
 
+## Sound and video privacy (2026-12-03, v0.9.0)
+
+- **`+privacy` on a sound or video file copies the streams and drops the tags**:
+  `ffmpeg -map 0 -c copy -map_metadata -1 -map_metadata:s -1 -fflags +bitexact`. The picture and
+  the sound come out **bit for bit identical** (the suite compares `framemd5` and the audio MD5).
+  `-fflags +bitexact` is what removes ffmpeg's own name (`©too`, the ID3 encoder frame).
+- **The copy is only possible when the target can hold the source's streams.** `sameContainerFamily`
+  allows the same extension and the ISO-BMFF families (mp4/mov/m4v, m4a/aac); anything else is
+  converted with the tags dropped instead. **The real format decides, not the typed name** — the
+  planner passes `detected` into `MediaEngine.convert`, because a file named `.mkv` may hold an
+  MP4.
+- **If the copy fails, the app falls back** to the ordinary conversion with every tag dropped, so
+  the promise about the metadata holds either way. The row says which happened: `EngineRun.note`
+  is *"tags dropped, streams unchanged"* or *"tags dropped, streams re-encoded"*, and the router
+  appends it to the success row.
+- `-map_metadata -1` removes the global tags; `-map_metadata:s -1` removes the per-stream ones
+  (a `handler_name` can name the phone). The `©xyz`/location tag goes with them.
+- **What stays is inside the bitstream**, not in the metadata: the `avcC` box of an H.264 track
+  holds the libx264 version, the LAME header of an MP3 frame holds the encoder string, and
+  Matroska always writes a "writing application" field. Those name the software, not the person,
+  and cannot be changed without re-encoding. Say so in the docs; do not promise more.
+- `+privacy` on a sound or video is refused when the *result* is something else (a `.txt`, a
+  document) — the router guard and `ModifierRules` both say so, and they must agree.
+- **The `--privacy-check <file>` hook works on a copy** (in the temporary folder, never beside the
+  user's file) so it can never change anything. It is the only way to reach `MetadataScrubber`
+  directly, because every conversion path writes a new file first.
+- The **PNG-payload ICO** fixture is built by hand in the suite (python3: a 6-byte ICONDIR, one
+  16-byte directory entry, then the PNG). ImageIO *does* report the PNG's EXIF through an ICO, so
+  the `noMetadata` → `leak` refusal branch is reachable after all — and is now covered.
+
 ## Testing notes — Trash cleanup (2026-12-03)
 
 - The suite deletes only the originals it created, with
@@ -527,25 +557,26 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 
 ## Roadmap
 
-**Two agreed items are parked** (2026-12-03); both need one rebuild, and a rebuild invalidates the
-Speech Recognition grant, so do them together. Full plan in
-`~/Documents/opencode/RenameConvert-roadmap.md` → "Future work":
+**Nothing is parked.** The two items agreed on 2026-12-03 shipped in **v0.9.0**:
 
-1. **Lossless video/audio metadata removal** for `+privacy`: `ffmpeg -map 0 -c copy
-   -map_metadata -1` (no re-encode; streams copied, tags dropped). Refuse when another modifier
-   would force a re-encode, because then it is not lossless. Test with `ffprobe` tags and a
-   frame-MD5 comparison against the original.
-2. **`--privacy-check <file>`** QA hook + a hand-built PNG-payload ICO fixture, to reach the
-   `noMetadata` → `verify` → `leak` refusal branch that no ordinary conversion can reach (our
-   ImageMagick ICO output is a BMP payload, which has no metadata fields).
+1. **Lossless video/audio metadata removal** for `+privacy` — `MediaEngine+Privacy.swift`.
+2. **`--privacy-check <file>`** QA hook + a hand-built PNG-payload ICO fixture (smoke section 24).
 
-Everything else agreed for 2026-12-02 shipped across v0.2.0–v0.8.1; the history is in
+Everything else agreed for 2026-12-02 shipped across v0.2.0–v0.9.0; the history is in
 `CHANGELOG.md` and the progress log below. Out-of-scope items are listed above.
 
 New work starts only when the user asks for it or reports a bug. Every fix follows the global
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.9.0** — `+privacy` now works on sound and video: the streams are copied
+  bit-for-bit (`-map 0 -c copy`) and every tag is dropped (`-map_metadata -1`, `-fflags
+  +bitexact`), with a fallback to a re-encode when the target cannot hold the streams; the row
+  says which happened. New `--privacy-check <file>` hook (runs on a copy) and a hand-built
+  PNG-payload ICO fixture, so the "smuggled payload" refusal is now tested. Suite 333.
+  **Next:** re-grant Speech Recognition on this new build (the ad-hoc signature changed) and
+  re-run the real transcript check; otherwise wait for the user's next bug.
 
 - **2026-12-03 — v0.8.1** — BMP and ICO are accepted for `+privacy` (they cannot carry EXIF/XMP/
   IPTC at all, so the result is checked rather than rewritten); refusal messages name the real
