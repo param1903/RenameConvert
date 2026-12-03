@@ -1,56 +1,75 @@
 # Conversion reference
 
 Every source → target pair RenameConvert supports. You never pick a tool: rename the file and the
-extension says what to make. Each row below was run for real on macOS (409 one-off checks), so the
-ticks are measured, not guessed.
+extension says what to make.
 
-Read a row as: *a file that is a …* renamed to *…* produces the target. `+modifier` support is in
-the last section.
+Everything in this file was **run for real on macOS** by `Tests/matrix_test.sh`, which builds one
+genuine file per readable format and converts every source into every target the app can write —
+1,548 pairs. Each result is checked against the **bytes** that came out (`file`, or a JSON parse for
+a notebook), not against the app's own verdict, so a "success" that produced the wrong container is
+a failure. A pair that cannot work has to be *refused in plain language*, with the original left
+untouched; a raw engine error counts as a failure too.
+
+Read a row as: *a file that is a …* renamed to *…* produces the target.
+
+- **✓** — it converts.
+- **·** — the file already is that format, so the app only renames it (nothing to re-encode).
+- **—** — it cannot work, and the row says why. The reason is in the last section.
 
 ---
 
-## 1. Pictures → pictures and PDF (ImageMagick)
+## 1. Pictures → pictures and PDF
 
-Sources: **jpg, png, webp, heic/heif, tiff, gif, bmp, avif, ico, psd**, **svg** (drawn by librsvg), and any **PDF** (page 1).
+Sources: **jpg, png, webp, heic/heif, tiff, gif, bmp, avif, ico, psd**, **svg** (drawn by librsvg),
+and any **PDF**.
 Targets: **jpg, png, webp, heic, tiff, gif, bmp, avif, ico, pdf**.
 
-| from \ to | jpg | png | webp | heic | tiff | gif | bmp | avif | pdf |
-|-----------|-----|-----|------|------|------|-----|-----|------|-----|
-| jpg       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| png       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| webp      | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| heic      | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| tiff      | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| gif       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| bmp       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| avif      | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| pdf       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| from \ to | jpg | png | webp | heic | tiff | gif | bmp | avif | ico | pdf |
+|---|---|---|---|---|---|---|---|---|---|---|
+| jpg       | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| png       | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| webp      | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| heic      | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| tiff      | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ |
+| gif       | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ |
+| bmp       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ |
+| avif      | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ |
+| ico       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ |
+| svg       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| psd       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| pdf       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · |
 
-Notes: `logo.svg` is rendered by **librsvg** first, because ImageMagick's own SVG reader drops
-text; the result then goes through the normal picture pipeline. A **PSD** is flattened (one frame
-per layer would otherwise be written as a separate file). An **ICO** is written as a single
-256 px icon. `photo.jpg` → `photo.pdf` is a real one-page PDF (not a picture pasted into a page).
-A **multi-page TIFF** renamed `.pdf` keeps **every page** (ImageMagick renders each frame, PDFKit
-assembles them); for picture targets other than PDF, and for animated GIF, the first frame is used.
-Rotation is applied first.
-72 pairs.
+Notes: `logo.svg` is rendered by **librsvg** first, because ImageMagick's own SVG reader drops text;
+the result then goes through the normal picture pipeline. A **PSD** is flattened (one frame per
+layer would otherwise be written as a separate file). An **ICO** is written as a single icon that
+fits inside 256 × 256 — ImageMagick's icon writer refuses anything larger.
+`photo.jpg` → `photo.pdf` is a real one-page PDF (not a picture pasted into a page). A **multi-page
+TIFF** renamed `.pdf` keeps **every page** (ImageMagick renders each frame, PDFKit assembles them);
+for picture targets other than PDF, and for animated GIF, the first frame is used. Rotation is
+applied first.
 
-## 2. Text and documents → documents **and** pictures (macOS text engine / Pandoc → ImageMagick)
+## 2. Text and documents → documents **and** pictures
 
-Sources: **txt, md, docx, odt, rtf, html, epub, tex**.
-Targets: **md, markdown, docx, odt, rtf, html, epub, tex, txt, pdf** — and every picture format
-**jpg, png, webp, heic, tiff, gif, bmp, avif**.
+Sources: **txt, md, markdown, docx, odt, rtf, html, epub, rst, org, ipynb**, **doc** (legacy Word)
+and any **PDF** (text layer).
+Targets: **md, markdown, docx, odt, rtf, html, epub, tex, rst, org, ipynb, txt, pdf** — and every
+picture format **jpg, png, webp, heic, tiff, gif, bmp, avif, ico**.
 
-| from \ to | md | docx | odt | rtf | html | epub | tex | txt | pdf | jpg | png | webp | heic | tiff | gif | bmp | avif |
-|-----------|----|------|-----|-----|------|------|-----|-----|-----|-----|-----|------|------|------|-----|-----|------|
-| txt  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| md   | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| docx | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| odt  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| rtf  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| html | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| epub | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| tex  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| from \ to | md | markdown | docx | odt | rtf | html | epub | tex | rst | org | ipynb | txt | pdf | jpg | png | webp | heic | tiff | gif | bmp | avif | ico |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| txt       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| md        | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| markdown  | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| docx      | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| odt       | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| rtf       | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| html      | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| epub      | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| rst       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| org       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| ipynb     | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| doc       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| pdf       | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 **Fonts survive.** A simple `docx`, `odt`, `rtf` or `html` renamed `.pdf` is printed by macOS with
 its own fonts, sizes, alignment and margins. Documents containing pictures, footnotes, equations,
@@ -59,48 +78,59 @@ The same choice applies to document → picture.
 
 **The one-page rule:** a picture holds one page, so `notes.txt` → `notes.png` only works when the
 text fits on one page. If it needs more, the app says exactly how many pages it would take and
-suggests `.pdf`, and nothing is changed. 144 pairs.
+suggests `.pdf`, and nothing is changed.
 
-## 2b. Legacy Word and notebooks
+**LaTeX is a target, not a source.** Pandoc cannot *read* LaTeX, so a `.tex` file can only be
+written. A LaTeX file renamed to anything else — even `.md` — is refused in one plain sentence
+rather than being quietly renamed as if it were Markdown, and a LaTeX file renamed `.tex` is left
+exactly as it is.
+
+## 2b. Legacy Word
 
 `doc` (OLE, Word 97–2003) is opened by **macOS textutil**, turned into RTF, and then follows the
-normal document path: Pandoc for docx/odt/rtf/html/txt/md/rst/org/ipynb, the macOS text engine for
-PDF. A `.doc` file renamed `.docx` therefore produces a real Word 2007+ document.
+normal document path: Pandoc for the document formats, the macOS text engine for PDF, and — for a
+picture — the macOS text engine prints it as a PDF and ImageMagick renders that page. A `.doc` file
+renamed `.docx` therefore produces a real Word 2007+ document.
 
-A Jupyter notebook (`ipynb`, JSON with `nbformat`/`cells`) is read by Pandoc directly, so
-`notebook.md` produces the notebook's markdown cells. Markdown can also be written **as** `.rst`,
-`.org` or `.ipynb` — those are targets, not sources: an `.rst` file renamed `.md` is plain text by
-then, and there is nothing left to tell it apart from Markdown.
+`textutil` reads a file by its **name**, so the engine works on a copy under its real name: a
+renamed `.doc` (`report.txt`, say) is still read as a Word file, not as plain text.
 
-## 3. PDF → text and documents (PDFKit, in-process)
+## 3. PDF → text and documents
 
-A PDF with a text layer becomes **txt, md, markdown, docx, odt, rtf, html, epub, tex**, and any
-picture format (first page, ImageMagick). 18 pairs.
+A PDF with a text layer becomes **txt, md, markdown, docx, odt, rtf, html, epub, tex, rst, org,
+ipynb**, and any picture format (first page, ImageMagick).
 
-A **scanned** PDF (pictures of text, no text layer) is refused with a plain line —
-"That PDF has no text in it — most likely scanned pages". Reading it would need OCR; that is the
-obvious next feature, not a hidden bug.
+A **scanned** PDF (pictures of text, no text layer) is read page by page with **Apple Vision**, and
+the text it finds goes through the same document path — so a scan becomes `.txt`, `.docx`, `.pdf`
+and the rest, not only plain text.
 
 ## 4. Photos → documents (Pandoc embeds the picture)
 
-Any picture becomes **docx, odt, rtf, html, epub, tex** with the image embedded on the page.
-`.md`/`.txt` are *not* in this list on purpose: for text out of a photo, use `+ocr`.
+Any picture becomes **docx, odt, rtf, html, epub, tex, rst, org, ipynb, pdf** with the image
+embedded on the page. `.md`/`.txt`/`.markdown` are *not* in this list on purpose: for text out of
+a photo, use `+ocr`.
 
 ## 5. Video (FFmpeg)
 
-Sources: **mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts**, and animated **gif**.
-Targets: **mp4, mov, m4v, mkv, webm, avi** (video), **mp3, m4a, aac, wav, flac, ogg, opus, aiff** (strip
-the picture), **jpg, png** (the first frame, i.e. a thumbnail), **gif** (animated, 10 fps, with a
-palette pass so the colours survive). 96 pairs.
+Sources: **mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts, m2ts**, and animated **gif**.
+Targets: **mp4, mov, m4v, mkv, webm, avi** (video), **mp3, m4a, aac, wav, flac, ogg, opus, aiff**
+(strip the picture), **every picture format** (the first frame, i.e. a thumbnail), and **gif**
+(animated, 10 fps, with a palette pass so the colours survive).
+
+A frame is taken by FFmpeg; WebP, HEIC and ICO have no FFmpeg writer, so the frame is taken as a
+PNG and ImageMagick writes the picture.
+
+**WMV, FLV, TS and M2TS can be read but never written** — the app does not produce them.
 
 ## 6. Audio (FFmpeg)
 
-Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pairs. (`.ogg` is written as Ogg Opus, because this FFmpeg has no Vorbis encoder. `.aiff` and
-`.aif` are the same format and are written as 16-bit PCM.)
+Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. (`.ogg` is written as Ogg
+Opus, because this FFmpeg has no Vorbis encoder. `.aiff` and `.aif` are the same format and are
+written as 16-bit PCM.)
 
 ## 7. Speech → text (Apple Speech, in-process, on this Mac)
 
-Sources: any recording FFmpeg can read, and any video with a soundtrack. Target: **txt, md**.
+Sources: any recording the app can read, and any video with a soundtrack. Targets: **txt, md**.
 
     speech.m4a  →  speech.txt      # "rename talk.m4a to talk.txt"
     voice+transcribe.m4a → voice.txt
@@ -120,19 +150,18 @@ minute. One recognition runs at a time; a batch is queued. A recording with no s
 
 | modifier | what it does | works on |
 |----------|--------------|----------|
-| `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio |
+| `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio — not WAV, FLAC or AIFF, which say so |
 | `+NN` (1–100) | JPEG/WebP quality, e.g. `photo+80.jpg` | pictures |
-| `+ocr` | read the text in a picture into `.txt`/`.md` | pictures → text |
-| `+mute` | drop the sound track | video |
-| `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
+| `+50%` | scale both sides by 50% | pictures |
+| `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
+| `+2mb`, `+300kb`, `+1.5gb` | keep the file under that size — a picture loses quality then pixels, a recording gets a lower bitrate, a film is re-encoded to fit | pictures, audio, video |
 | `+480p` (144–2160) | scale the video down to that height | video |
 | `+force` | with a video height, allow scaling up (adds no detail) | video |
-| `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
-| `+2mb`, `+300kb` | keep the picture under that size (quality first, then pixels) | pictures |
-| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details. Sound and video: remove every tag | every picture target (.bmp/.ico have none to remove, so they are only checked); .pdf, .docx, .odt, .epub, .rtf, .html; every sound and video target |
+| `+mute` | drop the sound track | video |
+| `+128kbps` or `+128k` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
+| `+ocr` | read the text in a picture into `.txt`/`.md` | pictures → text |
 | `+transcribe` | turn a recording or a video's sound into text (the `.txt` name alone already does this) | audio, video |
-| `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
-| `+50%` | scale both sides by 50% | pictures |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details. Sound and video: remove every tag | every picture target (.bmp/.ico have none to remove, so they are only checked); .pdf, .docx, .odt, .epub, .rtf, .html and any plain-text target; every sound and video target |
 | `+keep` | leave the original next to the new file (clean name when the format changes) | everything |
 
 ### The same modifiers on a folder
@@ -141,8 +170,8 @@ A folder renamed with picture modifiers applies them to every picture directly i
 `holiday+1200px` resizes each photo; `delivery+privacy` cleans each one. The folder returns to its
 clean name when that name is free. Non-pictures and files that already carry modifiers are left
 alone; subfolders are never entered; at most 100 files are processed. Only the picture modifiers
-(`min`, `privacy`, a quality number, `px`, `%`, `kb`, `mb`) are accepted in a folder name — a
-format name such as `+jpg` is refused because a folder holds mixed kinds.
+(`min`, `privacy`, a quality number, `px`, `%`, `kb`, `mb`, `gb`) are accepted in a folder name, at
+most four of them — a format name such as `+jpg` is refused because a folder holds mixed kinds.
 
 ### A modifier that does not fit is refused
 
@@ -177,14 +206,14 @@ not identity information and is kept.
 The PDF rewrite keeps the file's byte length: metadata objects become `null`, their references and
 values become spaces, so every cross-reference offset stays valid and the old bytes are gone from
 the file rather than merely unreferenced. A cleaned PDF is reopened with PDFKit, and a repacked
-package is checked with `unzip -t`, before it replaces the original. ZIP-backed documents are unpacked, edited and repacked with the
-`mimetype` still first for ODF and EPUB, then checked with `unzip -t` before they replace the
-original.
+package is checked with `unzip -t`, before it replaces the original. ZIP-backed documents are
+unpacked, edited and repacked with the `mimetype` still first for ODF and EPUB, then checked with
+`unzip -t` before they replace the original.
 
 A same-format `report+privacy.pdf` is not a conversion at all: the file is copied and its
-properties removed. `+privacy` on a plain-text file says there is nothing to remove, and a format
-that can hold neither the picture nor the document properties (a `.gif`, a spreadsheet) is refused
-with the reason.
+properties removed. A document that becomes plain text is accepted — the text itself is the whole
+document and carries no hidden properties — while a plain-text file renamed to another plain-text
+format with `+privacy` says there is nothing to remove.
 
 ### Sound and video privacy
 
@@ -206,8 +235,12 @@ H.264 track, the LAME header of an MP3 frame, and Matroska's fixed "writing appl
 Those name the software, not the person, and they cannot be changed without re-encoding the
 picture or the sound.
 
+A video that becomes a picture is cleaned too: `clip+privacy.jpg` gives the first frame with no
+camera details.
+
 `--privacy-check <file>` answers whether a file can be made clean. It works on a copy, so the
-file itself is never touched; the answer is `clean` or `refused` with the reason.
+file itself is never touched; the answer is `clean` or `refused` with the reason. It covers
+pictures, documents, recordings and video.
 
 ### Your own shortcuts (local only)
 
@@ -228,21 +261,40 @@ shared. `RenameConvert --presets` shows the active list, `--presets defaults` th
 
 ## Still not possible (and why)
 
+Every one of these is refused with a plain sentence, and the original is left untouched.
+
 | pair | reason |
 |------|--------|
 | sound → picture | a sound file has no picture in it |
-| video / sound → picture | a recording has no picture; a video's first frame is the route |
-| video / sound → any non-text document | rename it to `.txt` first: that is the speech-to-text route |
-| video / sound → spreadsheet | no table to write into |
+| video / sound → a document | a recording is not a document — rename it to `.txt` first: that is the speech-to-text route |
+| picture → sound | a picture has no sound to convert |
+| document → video or sound | a document has no motion and no sound |
+| LaTeX → anything | Pandoc cannot read LaTeX, so a `.tex` file can only be written |
 | `+privacy` on a spreadsheet or presentation | the format is not supported at all, so nothing is claimed about it |
-| `+privacy` on a plain-text file | there is no hidden property to remove, and the row says so |
-| picture / document → video | making video from stills is a different app |
+| photo → `.md` / `.txt` without `+ocr` | the app tells you to add `+ocr` — that is the text route |
 | spreadsheet (.xlsx) → anything | needs a spreadsheet renderer; the app says so and changes nothing |
 | presentation (.pptx) → anything | same: needs PowerPoint, Keynote or LibreOffice |
-| photo → `.md` / `.txt` without `+ocr` | the app tells you to add `+ocr` — that is the text route |
+| zip archive → anything | unzip it first, then rename the file inside |
+
+A **picture** *can* become a video — one frame — because FFmpeg will do it; a document cannot,
+because there is nothing to film.
 
 ## Totals
 
-480+ usable source→target pairs, plus 12 modifiers. All of it runs on this Mac with the six tools
-already installed (ImageMagick, FFmpeg, Pandoc, Tectonic, librsvg, Ghostscript), plus the macOS
-frameworks (Vision for OCR, Speech for transcription, PDFKit for PDF, ImageIO for privacy).
+**1,548 pairs** are exercised by `Tests/matrix_test.sh` — every source format this app can read,
+against every target format it can write:
+
+| source | pairs | converted | refused in plain language |
+|--------|-------|-----------|---------------------------|
+| pictures (jpg, png, webp, heic, tiff, gif, bmp, avif, ico, svg, psd) | 396 | 280 | 116 |
+| documents and text (md, docx, odt, rtf, html, epub, txt, rst, org, ipynb, pdf, doc) | 504 | 287 | 217 |
+| video (mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts, m2ts, gif) | 360 | 250 | 110 |
+| audio (mp3, m4a, aac, wav, flac, ogg, opus, aiff) | 288 | 128 | 160 |
+| **total** | **1,548** | **945** | **603** |
+
+36 of the 945 "converted" results are a same-format rename — the file already was that format, so
+the app only renames it. The other 909 are real conversions.
+
+All of it runs on this Mac with the six tools already installed (ImageMagick, FFmpeg, Pandoc,
+Tectonic, librsvg, Ghostscript), plus the macOS frameworks (Vision for OCR, Speech for
+transcription, PDFKit for PDF, ImageIO for privacy, AppKit for printing a document).

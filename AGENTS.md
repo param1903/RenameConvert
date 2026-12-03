@@ -207,8 +207,12 @@ Do not propose or build these again unless the user explicitly reopens them:
 - Apple Pages/Keynote/Numbers — needs fragile AppleScript automation;
 - spreadsheets, archives, fonts, 3D models, email and config formats.
 
-The 135-check suite is considered complete. The next work is a **user-reported bug**, not more
+The suite is considered complete. The next work is a **user-reported bug**, not more
 coverage. If one appears: reproduce it, add the failing check, fix, re-run.
+
+The **pairing matrix** (`Tests/matrix_test.sh`) is the wide net: 43 real sources × 36 targets =
+**1,548 pairs**, every one checked against the bytes that came out. Run it after any change to the
+planner, the engines or the format lists — it catches what a hand-written check will not.
 
 ## Video upscaling policy (2026-12-02)
 
@@ -502,7 +506,7 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **Ogg and Opus are the same container family** in `accepts`; writing `.ogg` produces Opus.
 - **The smoke suite owns its Trash.** It stamps the start time and deletes only `*-original*`
   entries newer than that stamp; anything already in the Trash is left alone.
-- **Section numbering is 1/24 ... 24/24**; keep it when adding sections (renumber the rest).
+- **Section numbering is 1/25 ... 25/25**; keep it when adding sections (renumber the rest).
 
 ## Folders (multi-folder watching)
 
@@ -564,13 +568,68 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 1. **Lossless video/audio metadata removal** for `+privacy` — `MediaEngine+Privacy.swift`.
 2. **`--privacy-check <file>`** QA hook + a hand-built PNG-payload ICO fixture (smoke section 24).
 
-Everything else agreed for 2026-12-02 shipped across v0.2.0–v0.9.0; the history is in
+The QA pass that followed (v0.10.0) built the **pairing matrix** and fixed the eleven real bugs it
+found — see "What the pairing matrix found" above.
+
+Everything else agreed for 2026-12-02 shipped across v0.2.0–v0.10.0; the history is in
 `CHANGELOG.md` and the progress log below. Out-of-scope items are listed above.
 
 New work starts only when the user asks for it or reports a bug. Every fix follows the global
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
+## What the pairing matrix found (2026-12-03, v0.10.0)
+
+The matrix (`Tests/matrix_test.sh`) converted **every source into every target** and checked the
+bytes. It found eleven real bugs in one run. The lessons, so they are not repeated:
+
+- **A format the app can *write* must also be a format it can *recognise*.** `FileSignature.accepts`
+  did not know `rst`, `org` or `ipynb` were plain text, so the app converted them and then threw
+  the result away ("the output is a TEXT file, not .rst"). **The writer and the sniffer must agree.**
+- **`FileSignature.detect` must read the tail as well as the head.** Pandoc writes a notebook's
+  `nbformat` at the *end*, so a notebook with a picture in it was detected as plain text. The
+  `tail(_:)` helper exists for this.
+- **ImageMagick's ICO writer refuses anything over 256 × 256.** Every route that writes an icon has
+  to scale down first — `ImageEngine.convert` does it for pictures, `PDFEngine.pageImage` for a
+  rendered page.
+- **FFmpeg has no muxer for webp, heic or ico.** A frame for those three is taken as a PNG and
+  **ImageMagick** writes it (`MediaEngine.stillFrame(…magick:)`). The planner must pass the
+  `magick` path to the media engine.
+- **VP9 needs a full-range pixel format.** The WebM branch has to pass `-pix_fmt yuv420p`, or a
+  paletted GIF, an ICO or a 16-bit PSD is refused by the encoder.
+- **`textutil` reads a file by its *name*.** A renamed `.doc` (`report.txt`) was read as plain text
+  and came out as mojibake. `LegacyDocEngine.stage(_:)` copies the file under its real name first —
+  the same trick `SpeechEngine.stageCopy` uses.
+- **A legacy `.doc` must be routed before the general picture branch**, or the `.doc` is handed to
+  ImageMagick directly and fails. The order in `ConversionPlanner` matters.
+- **Pandoc cannot read LaTeX.** `DocumentEngine.isLaTeX(_:)` recognises a `.tex` file (whole
+  document *or* fragment) so it is refused in plain words. `FileSignature.alreadyMatches` must
+  **not** claim a LaTeX file already matches `.md`/`.txt` — that would quietly rename it as if it
+  were Markdown.
+- **An audio size limit was silently ignored.** `MediaEngine.audioBitrate(targetBytes:duration:)`
+  (0.92 factor) works out the bitrate that fits, and the conversion retries three times with a
+  lower bitrate; if even the lowest does not fit, the app says so. `audioRefusal` lets a size
+  limit bypass the "cannot add quality" rule, and refuses it on a lossless target.
+- **`--privacy-check` refused every sound and video.** It now cleans a copy the way `+privacy` does
+  and looks again with `MediaEngine.leftoverTags(_:ffmpeg:)`.
+- **A refusal message that lists formats must build the list from the real sets.**
+  `ConversionRouter.pictureFormats` / `documentFormats` / `mediaFormats` / `audioFormats` do that,
+  so the text cannot drift away from what the app supports.
+
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.10.0** — the **pairing matrix**: 1,548 pairs (43 real sources × 36 targets),
+  every result checked against the bytes that came out, every refusal checked for plain language.
+  It found **11 real bugs**, all fixed and all now covered by smoke section 25: the audio size cap
+  was ignored, `.rst`/`.org`/`.ipynb` were thrown away, a renamed `.doc` came out as mojibake, a
+  document could not become an icon, a GIF/ICO/PSD could not become a WebM, a video could not
+  become HEIC/WebP/ICO, a LaTeX file was mangled or quietly renamed, a picture could not be
+  refused as a sound file in plain words, `--privacy-check` refused every recording, and a
+  notebook with a picture in it was not recognised. Docs overhauled against the code (README,
+  `docs/CONVERSIONS.md`, CHANGELOG with version links, and the in-app CLI help, Formats tab and
+  About tab); the conversion tables are generated from the matrix results, so every tick is
+  measured. Suite 371 (one check skipped until Speech Recognition is granted).
+  **Next:** re-grant Speech Recognition on this new build (the ad-hoc signature changed) and
+  re-run the real transcript check; otherwise wait for the user's next bug.
 
 - **2026-12-03 — v0.9.0** — `+privacy` now works on sound and video: the streams are copied
   bit-for-bit (`-map 0 -c copy`) and every tag is dropped (`-map_metadata -1`, `-fflags

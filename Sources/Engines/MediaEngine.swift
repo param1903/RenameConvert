@@ -18,6 +18,9 @@ struct MediaEngine {
     /// Formats with no bitrate to choose: a smaller file means a lossy target.
     static let losslessAudioTargets: Set<String> = ["wav", "flac", "aiff"]
 
+    /// Picture formats FFmpeg can write straight from a video frame.
+    static let ffmpegStillFormats: Set<String> = ["jpg", "png", "tiff", "bmp"]
+
     static func convert(source: URL, target: String, modifiers: [String], output: URL, ffmpeg: String,
                         sourceFormat: String? = nil) throws -> EngineRun {
         // `+privacy` has its own route: it copies the streams when the target can hold them and
@@ -41,6 +44,36 @@ struct MediaEngine {
                 run.exitCode = 1
                 run.stderr = refusal
                 run.message = refusal
+                return run
+            }
+            // A size promise on an audio file (`song+1mb.mp3`) has to be kept. The bitrate that
+            // fits is worked out from the length of the recording, and lowered if the result is
+            // still too big — the same three attempts the video path makes.
+            if let limit = targetBytes(modifiers),
+               let duration = probeDuration(source, ffmpeg: ffmpeg), duration > 1 {
+                var kbps = audioBitrate(targetBytes: limit, duration: duration)
+                for attempt in 0 ..< 3 {
+                    let invocation = audioCommand(source: source, target: target, modifiers: modifiers,
+                                                  output: output, ffmpeg: ffmpeg, privacy: privacy,
+                                                  bitrateOverride: kbps)
+                    run.commands.append(invocation.shellCommand)
+                    run.absorb(try CommandRunner.run(invocation))
+                    if !run.succeeded { return run }
+                    let produced = BackupManager.fileSize(output)
+                    if produced <= limit { return run }
+                    if attempt == 2 { break }
+                    try? FileManager.default.removeItem(at: output)
+                    let ratio = Double(limit) / Double(max(produced, 1))
+                    kbps = max(16, Int(Double(kbps) * ratio * 0.95))
+                }
+                // Still too big: say so plainly instead of reporting a promise it cannot keep.
+                let produced = BackupManager.fileSize(output)
+                if produced > limit {
+                    run.exitCode = 1
+                    let message = "Even at the lowest bitrate this recording is \(BackupManager.humanSize(produced)) — larger than the \(BackupManager.humanSize(limit)) you asked for. Nothing was changed."
+                    run.stderr = message
+                    run.message = message
+                }
                 return run
             }
             let invocation = audioCommand(source: source, target: target, modifiers: modifiers,
@@ -127,6 +160,9 @@ struct MediaEngine {
 
         if target == "webm" {
             args += ["-c:v", "libvpx-vp9"]
+            // VP9 wants a full-range pixel format; a paletted GIF or a 16-bit PSD
+            // would otherwise be refused by the encoder.
+            args += ["-pix_fmt", "yuv420p"]
             if let videoKbps { args += ["-b:v", "\(videoKbps)k"] } else { args += ["-crf", "32", "-b:v", "0"] }
         } else {
             args += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
@@ -175,9 +211,11 @@ struct MediaEngine {
 
     private static func audioCommand(source: URL, target: String, modifiers: [String],
                                      output: URL, ffmpeg: String,
-                                     privacy: Bool = false) -> CommandInvocation {
+                                     privacy: Bool = false,
+                                     bitrateOverride: Int? = nil) -> CommandInvocation {
         var args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source.path, "-vn"]
-        let bitrate = requestedBitrate(modifiers) ?? (modifiers.contains("min") ? 96 : nil)
+        // A size limit decides the bitrate; otherwise the name may ask for one, or +min means 96.
+        let bitrate = bitrateOverride ?? requestedBitrate(modifiers) ?? (modifiers.contains("min") ? 96 : nil)
         let rate = { (fallback: Int) -> String in bitrate.map { "\($0)k" } ?? "\(fallback)k" }
         switch target {
         case "mp3": args += ["-c:a", "libmp3lame", "-b:a", rate(192)]
@@ -194,14 +232,48 @@ struct MediaEngine {
     }
 
     /// First frame of a video, as a still picture (`clip.mp4` renamed to `clip.jpg`).
-    static func stillFrame(source: URL, target: String, output: URL, ffmpeg: String) throws -> EngineRun {
-        let invocation = CommandInvocation(executable: ffmpeg, arguments: [
-            "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-            "-i", source.path, "-frames:v", "1", "-an", output.path
-        ])
+    ///
+    /// FFmpeg can write JPEG, PNG, TIFF and BMP, but it has no muxer for WebP, HEIC or ICO.
+    /// For those the frame is taken as a PNG and handed to ImageMagick, which writes all of
+    /// them — so a video really can become a .heic or a .webp.
+    static func stillFrame(source: URL, target: String, output: URL, ffmpeg: String,
+                           magick: String? = nil) throws -> EngineRun {
         var run = EngineRun()
-        run.commands.append(invocation.shellCommand)
-        run.absorb(try CommandRunner.run(invocation))
+        guard !ffmpegStillFormats.contains(target) else {
+            let invocation = CommandInvocation(executable: ffmpeg, arguments: [
+                "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-i", source.path, "-frames:v", "1", "-an", output.path
+            ])
+            run.commands.append(invocation.shellCommand)
+            run.absorb(try CommandRunner.run(invocation))
+            return run
+        }
+
+        guard let magick else {
+            run.exitCode = 1
+            let message = "Turning a video into a .\(target) file needs ImageMagick: brew install imagemagick"
+            run.stderr = message
+            run.message = message
+            return run
+        }
+
+        // Frame first, then let ImageMagick write the picture format.
+        let frame = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rc-frame-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: frame) }
+        let grab = CommandInvocation(executable: ffmpeg, arguments: [
+            "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+            "-i", source.path, "-frames:v", "1", "-an", frame.path
+        ])
+        run.commands.append(grab.shellCommand)
+        run.absorb(try CommandRunner.run(grab))
+        guard run.succeeded else { return run }
+
+        let convert = CommandInvocation(executable: magick, arguments: [
+            frame.path, "-auto-orient", output.path
+        ])
+        run.commands.append(convert.shellCommand)
+        run.absorb(try CommandRunner.run(convert))
         return run
     }
 }

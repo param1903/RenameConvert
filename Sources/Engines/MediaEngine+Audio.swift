@@ -16,12 +16,18 @@ extension MediaEngine {
 
     /// Refuse requests that cannot do what the name promises, in plain language.
     static func audioRefusal(source: URL, target: String, modifiers: [String], ffmpeg: String) -> String? {
-        let asked = requestedBitrate(modifiers) != nil || modifiers.contains("min")
+        let sizeLimit = targetBytes(modifiers)
+        let asked = requestedBitrate(modifiers) != nil || modifiers.contains("min") || sizeLimit != nil
         guard asked else { return nil }
         if losslessAudioTargets.contains(target) {
+            if sizeLimit != nil {
+                return "\(target.uppercased()) is a lossless format, so it cannot be made smaller to fit a size limit. Convert to MP3, M4A, AAC or OGG first."
+            }
             return "\(target.uppercased()) is a lossless format, so a bitrate or +min setting does not apply. Convert to MP3, M4A, AAC or OGG to make the file smaller."
         }
-        guard let wanted = requestedBitrate(modifiers),
+        // A size limit is a promise to make the file *smaller*, so the "cannot add quality"
+        // rule does not apply to it.
+        guard sizeLimit == nil, let wanted = requestedBitrate(modifiers),
               let currentBps = sourceBitrate(source, ffmpeg: ffmpeg) else { return nil }
         let current = currentBps / 1000
         guard wanted > current + 8 else { return nil }

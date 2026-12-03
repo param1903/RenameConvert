@@ -83,9 +83,40 @@ struct DocumentEngine {
         if text.hasPrefix("{\\rtf") || text.hasPrefix("{\\pard") { return "rtf" }
         let lowered = text.lowercased()
         if lowered.contains("<!doctype html") || lowered.contains("<html") { return "html" }
-        if text.contains("\\documentclass") || text.contains("\\begin{document}") { return "latex" }
+        if isLaTeX(text) { return "latex" }
         if text.contains("\"nbformat\"") && text.contains("\"cells\"") { return "ipynb" }
         return "markdown"
+    }
+
+    /// Whether these bytes are LaTeX — a whole document or a fragment.
+    ///
+    /// Pandoc has no LaTeX reader, so a `.tex` file can only be *written* by this app, never
+    /// read. Recognising one lets the app say so plainly instead of handing the bytes to
+    /// Pandoc and reporting "exit code 43".
+    static func isLaTeX(_ url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        let head = (try? handle.read(upToCount: 8192)) ?? Data()
+        return isLaTeX(String(decoding: head, as: UTF8.self))
+    }
+
+    /// The same test on text that is already in hand.
+    static func isLaTeX(_ text: String) -> Bool {
+        if text.contains("\\documentclass") || text.contains("\\begin{document}") { return true }
+        // A LaTeX fragment (what Pandoc writes without `--standalone`) starts with a
+        // LaTeX command on its first meaningful line.
+        let commands = ["documentclass", "usepackage", "begin", "section", "subsection",
+                        "subsubsection", "chapter", "title", "author", "date", "maketitle",
+                        "textbf", "emph", "textit", "item", "paragraph", "newpage",
+                        "input", "include", "maketitle"]
+        for rawLine in text.split(separator: "\n", maxSplits: 40) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty else { continue }
+            guard line.hasPrefix("\\") else { return false }
+            let name = line.dropFirst().prefix(while: { $0.isLetter })
+            return commands.contains(String(name))
+        }
+        return false
     }
 
     /// The extension the file really has, used to name the trashed original.

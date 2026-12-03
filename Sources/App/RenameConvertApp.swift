@@ -253,6 +253,10 @@ enum CLI {
             try FileManager.default.copyItem(at: url, to: copy)
             if DocumentScrubber.supported.contains(ext) {
                 try DocumentScrubber.scrub(copy)
+            } else if let detected = FileSignature.detect(copy),
+                      MediaEngine.readable.contains(detected) {
+                // A recording or a video: clean it the way `+privacy` does, then look again.
+                try checkMediaPrivacy(copy, detected: detected)
             } else {
                 try MetadataScrubber.scrub(copy)
             }
@@ -265,6 +269,33 @@ enum CLI {
             print("format: \(ext)")
             print("result: refused — \(error.localizedDescription)")
             return 1
+        }
+    }
+
+    /// Cleans a copy of a recording or a video and proves that nothing identifying is left.
+    private static func checkMediaPrivacy(_ copy: URL, detected: String) throws {
+        let resolver = BinaryResolver()
+        guard let ffmpeg = resolver.path(for: .ffmpeg) else {
+            throw NSError(domain: "RenameConvert", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Checking a recording needs FFmpeg: brew install ffmpeg"
+            ])
+        }
+        let cleaned = copy.deletingLastPathComponent()
+            .appendingPathComponent("rc-privacy-check-clean-\(UUID().uuidString).\(copy.pathExtension)")
+        defer { try? FileManager.default.removeItem(at: cleaned) }
+        let run = try MediaEngine.privacyConvert(source: copy, target: copy.pathExtension,
+                                                 modifiers: [], output: cleaned,
+                                                 ffmpeg: ffmpeg, sourceFormat: detected)
+        guard run.succeeded else {
+            throw NSError(domain: "RenameConvert", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "The recording could not be cleaned: \(run.message ?? "the engine refused it")"
+            ])
+        }
+        let left = MediaEngine.leftoverTags(cleaned, ffmpeg: ffmpeg)
+        guard left.isEmpty else {
+            throw NSError(domain: "RenameConvert", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "It still carries \(left.joined(separator: ", "))."
+            ])
         }
     }
 

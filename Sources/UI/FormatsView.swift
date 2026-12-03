@@ -55,30 +55,34 @@ struct FormatsView: View {
     private var pictures: some View {
         section("Pictures", rows: [
             ("jpg, png, webp, heic, tiff, gif, bmp, avif, ico", "any picture format, or a PDF"),
-            ("svg logo or icon", "png, jpg, webp, tiff, gif, bmp, avif, PDF"),
+            ("svg logo or icon", "png, jpg, webp, heic, tiff, gif, bmp, avif, ico, PDF"),
             ("psd (Photoshop)", "any picture format, or a PDF (layers flattened)"),
-            ("video", "jpg or png (the first frame)"),
-            ("any PDF", "jpg or png (the first page)")
+            ("video", "any picture format (the first frame)"),
+            ("any PDF", "any picture format (the first page)")
         ])
     }
 
     private var documents: some View {
         section("Documents", rows: [
-            ("docx, odt, rtf, html, epub, md, txt, tex, rst, org, ipynb", "any of those, or a PDF"),
-            ("pdf with text", "txt, md, docx, odt, rtf, html, epub, tex, rst, org, ipynb"),
-            ("pdf that is a scan", "txt or md — read with Apple Vision"),
-            ("doc (old Word)", "docx, odt, rtf, html, txt, md, PDF"),
-            ("a photo", "docx, odt, rtf, html, epub, tex, PDF"),
-            ("text or a document", "a picture (one page)")
+            ("docx, odt, rtf, html, epub, md, markdown, txt, rst, org, ipynb", "any of those, or a PDF"),
+            ("pdf with text", "txt, md, docx, odt, rtf, html, epub, tex, rst, org, ipynb, a picture"),
+            ("pdf that is a scan", "the same — read with Apple Vision"),
+            ("doc (old Word)", "docx, odt, rtf, html, epub, txt, md, rst, org, ipynb, PDF"),
+            ("a photo", "docx, odt, rtf, html, epub, tex, rst, org, ipynb, PDF"),
+            ("text or a document", "a picture (one page)"),
+            ("tex (LaTeX)", "a .tex file can be written, never read — Pandoc cannot read LaTeX")
         ])
     }
 
     private var media: some View {
         section("Video and audio", rows: [
-            ("mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts", "other video, audio, a still frame, animated gif"),
+            ("mp4, mov, m4v, mkv, webm, avi", "video, audio, a still frame, animated gif"),
+            ("wmv, flv, ts, m2ts", "read only — the app never writes them"),
             ("animated gif", "mp4 and the other video formats"),
             ("mp3, m4a, aac, wav, flac, ogg, opus, aiff", "any of those"),
-            ("a recording, or a video's sound", "txt, md — speech to text, on this Mac")
+            ("a recording, or a video's sound", "txt, md — speech to text, on this Mac"),
+            ("a picture", "a video — one frame. It cannot become a sound file."),
+            ("a document", "it cannot become a video or a recording")
         ])
     }
 
@@ -158,7 +162,7 @@ struct FormatsView: View {
     private var limits: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Not supported").font(.headline)
-            Text("Camera RAW (DNG, CR2, NEF), Apple Pages/Keynote/Numbers, spreadsheets (XLSX, CSV), archives (ZIP, RAR, 7z), fonts and 3D models. Each needs a different engine, and renaming is the wrong gesture for them.")
+            Text("Camera RAW (DNG, CR2, NEF), Apple Pages/Keynote/Numbers, Excel and PowerPoint files (XLSX, PPTX), archives (ZIP, RAR, 7z), fonts and 3D models. Each needs a different engine, and renaming is the wrong gesture for them. A plain CSV is text, so it converts like any other text file; only a real spreadsheet container is refused.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Privacy is a promise about the result. +privacy is refused when the result could still carry the details — a format with no place to remove them — and the row says why instead of claiming the file is clean. On a recording or a video it removes every tag and keeps the sound and the picture exactly as they were.")
@@ -195,19 +199,18 @@ private struct ModifierHelp {
     let effect: String
 
     static let all: [ModifierHelp] = [
-        ModifierHelp(name: "+min", effect: "strip metadata and compress hard; 96 kbps for audio"),
+        ModifierHelp(name: "+min", effect: "strip metadata and compress hard; 96 kbps for audio\nnot for WAV, FLAC or AIFF — they say so"),
         ModifierHelp(name: "+80 (1–100)", effect: "JPEG / WebP quality"),
         ModifierHelp(name: "+1200px", effect: "fit the longest side, never enlarging"),
-        ModifierHelp(name: "+2mb", effect: "keep the picture under that size (quality first, then pixels)"),
-        ModifierHelp(name: "+privacy", effect: "pictures: remove GPS, camera and author details, keep exposure\ndocuments: remove author, company and software fields (PDF, DOCX, ODT, EPUB, RTF, HTML)\nsound and video: remove every tag, keeping the streams untouched"),
         ModifierHelp(name: "+50%", effect: "scale both sides by 50%"),
+        ModifierHelp(name: "+2mb", effect: "keep the file under that size (kb, mb, gb)\na picture loses quality then pixels; a recording gets a lower bitrate; a film is re-encoded to fit"),
+        ModifierHelp(name: "+privacy", effect: "pictures: remove GPS, camera and author details, keep exposure\ndocuments: remove author, company and software fields (PDF, DOCX, ODT, EPUB, RTF, HTML)\nsound and video: remove every tag, keeping the streams untouched"),
         ModifierHelp(name: "+ocr", effect: "read the text in a picture into .txt or .md"),
         ModifierHelp(name: "+transcribe", effect: "turn a recording or a video's sound into .txt or .md (not needed: name.txt alone works)"),
         ModifierHelp(name: "+mute", effect: "drop the sound track from a video"),
-        ModifierHelp(name: "+5mb", effect: "keep the file under that size (mb, kb, gb)"),
         ModifierHelp(name: "+480p (144–2160)", effect: "scale the video down to that height"),
         ModifierHelp(name: "+force", effect: "with a video height, allow scaling up (adds no detail)"),
-        ModifierHelp(name: "+128kbps (8–320)", effect: "lossy audio bitrate"),
+        ModifierHelp(name: "+128kbps (8–320)", effect: "lossy audio bitrate (+128k is the short form)"),
         ModifierHelp(name: "+keep", effect: "leave the original next to the converted file")
     ]
 }

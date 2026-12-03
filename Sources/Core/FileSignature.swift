@@ -8,6 +8,20 @@ enum FileSignature {
     /// "sound cannot become a document" rule steps aside for the speech engine.
     static func refusal(source: URL, detected: String?, target: String, stem: String, hasOCR: Bool,
                         transcribes: Bool = false) -> String? {
+        // A picture has no sound, so it cannot become a recording. FFmpeg would only fail
+        // with a raw error code; say what is really wrong.
+        if MediaEngine.audioTargets.contains(target), detected.map(ImageEngine.readable.contains) == true {
+            return "This is a picture, and a picture has no sound — it cannot become a .\(target) file."
+        }
+        // FFmpeg can open pictures and media, but not documents or drawings. Without this the
+        // user sees "FFmpeg failed with exit code 183" instead of the reason.
+        if MediaEngine.supported.contains(target), !ffmpegCanRead(detected) {
+            if detected == nil {
+                return "RenameConvert cannot tell what this file is, so it cannot be turned into a .\(target) file."
+            }
+            let kind = detected == "svg" ? "drawing" : "document"
+            return "This is a \(kind) — it cannot become a .\(target) file."
+        }
         guard let detected else { return nil }
         if detected == "zip" {
             switch DocumentEngine.zipFormat(source) {
@@ -39,6 +53,17 @@ enum FileSignature {
         return nil
     }
 
+    /// Whether FFmpeg can open this kind of file at all.
+    ///
+    /// Pictures and media yes; documents, PDFs, notebooks and SVG drawings no. (ImageMagick
+    /// reads an SVG, FFmpeg does not.)
+    static func ffmpegCanRead(_ detected: String?) -> Bool {
+        guard let detected else { return false }
+        if MediaEngine.readable.contains(detected) { return true }
+        if ImageEngine.readable.contains(detected) { return detected != "svg" }
+        return false
+    }
+
     /// Whether a freshly written file really is the format its name promises.
     /// Families are accepted as a group (ZIP documents, ISO-BMFF media, plain text); an
     /// unrecognised signature is never treated as a mismatch.
@@ -46,7 +71,12 @@ enum FileSignature {
         if actual == target { return true }
         switch target {
         case "docx", "odt", "epub": return actual == "zip"
-        case "txt", "md", "markdown", "html", "tex", "rtf": return actual == "text" || actual == "rtf"
+        // Every plain-text target is text: Markdown, reStructuredText, Org, TeX, RTF, HTML.
+        // Leaving one out made the app throw away a perfectly good conversion and claim
+        // "the output is a TEXT file, not .rst".
+        case "txt", "md", "markdown", "html", "tex", "rtf", "rst", "org":
+            return actual == "text" || actual == "rtf"
+        case "ipynb": return actual == "text" || actual == "ipynb"
         case "mp4", "mov", "m4v", "m4a": return ["mp4", "mov", "m4v", "m4a"].contains(actual)
         case "aac": return actual == "aac" || actual == "m4a"
         case "ogg", "opus": return actual == "ogg" || actual == "opus"
@@ -63,11 +93,10 @@ enum FileSignature {
     static func alreadyMatches(source: URL, detected: String?, target: String, extensionMatches: Bool) -> Bool {
         guard let detected else { return extensionMatches }
         if detected == target { return true }
-        guard extensionMatches else { return false }
-        switch detected {
-        case "text":
+        if detected == "text" {
             // Plain text spans several real formats. Ask the bytes whether they already are
-            // the one the new name promises, so Markdown renamed `.html` really converts.
+            // the one the new name promises, so Markdown renamed `.html` really converts —
+            // and a LaTeX file renamed `.tex` is left alone rather than mangled.
             switch target {
             case "html":
                 let text = head(source).lowercased()
@@ -75,11 +104,18 @@ enum FileSignature {
             case "rtf":
                 return head(source).hasPrefix("{\\rtf")
             case "tex":
-                let text = head(source)
-                return text.contains("\\documentclass") || text.contains("\\begin{document}")
+                return DocumentEngine.isLaTeX(source)
             default:
+                // Plain text is lenient about txt/md/markdown — they are all the same bytes.
+                // LaTeX is the exception: it *looks* like plain text, but it is not Markdown,
+                // and Pandoc cannot read it, so the app cannot make it what the name promises.
+                // Claiming "already matches" here would quietly rename a LaTeX file to `.md`.
+                if DocumentEngine.isLaTeX(source) { return false }
                 return ["txt", "md", "markdown"].contains(target)
             }
+        }
+        guard extensionMatches else { return false }
+        switch detected {
         case "zip": return DocumentEngine.zipFormat(source) == target
         case "mp4", "mov", "m4v": return ["mp4", "mov", "m4v"].contains(target)
         default: return false
@@ -90,6 +126,17 @@ enum FileSignature {
     private static func head(_ url: URL, bytes: Int = 2048) -> String {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return "" }
         defer { try? handle.close() }
+        return String(decoding: (try? handle.read(upToCount: bytes)) ?? Data(), as: UTF8.self)
+    }
+
+    /// The last stretch of a file as text. Pandoc writes a notebook's "nbformat" at the end,
+    /// after the cells — which can be long when a picture is embedded.
+    private static func tail(_ url: URL, bytes: Int = 4096) -> String {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return "" }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        guard size > 0 else { return "" }
+        try? handle.seek(toOffset: max(0, size - UInt64(bytes)))
         return String(decoding: (try? handle.read(upToCount: bytes)) ?? Data(), as: UTF8.self)
     }
 
@@ -155,8 +202,10 @@ enum FileSignature {
             }
         }
         // A Jupyter notebook is JSON that pandoc can read; catch it before the text rule.
+        // Pandoc writes "cells" first and "nbformat" last, so a notebook with an embedded
+        // picture pushes "nbformat" past the first kilobyte — the tail has to be read too.
         let head = String(decoding: bytes, as: UTF8.self)
-        if head.contains("\"nbformat\"") && head.contains("\"cells\"") {
+        if head.contains("\"cells\"") && (head.contains("\"nbformat\"") || tail(url).contains("\"nbformat\"")) {
             return "ipynb"
         }
         // SVG is XML text, so it has to be recognised before the generic text rule.

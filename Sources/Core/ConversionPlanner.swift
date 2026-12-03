@@ -61,6 +61,13 @@ struct ConversionPlanner {
             return Plan(engine: "None", run: nil, reason: why)
         }
 
+        // Pandoc cannot read LaTeX, so a LaTeX file can only be written, never read. Say so
+        // plainly instead of handing the bytes to Pandoc and reporting "exit code 43".
+        if detected == "text", target != "tex", DocumentEngine.isLaTeX(source) {
+            return Plan(engine: "None", run: nil,
+                        reason: "A LaTeX file cannot be read by RenameConvert — Pandoc cannot read LaTeX. Rename it to .tex to keep it as it is, or convert it to .docx or .md in another app first.")
+        }
+
         let isPhoto = detected.map(ImageEngine.readable.contains) == true
         let isVideo = detected.map { MediaEngine.videoTargets.contains($0) || MediaEngine.readableVideo.contains($0) } == true
         let isDocument = detected == "text" || detected == "zip" || detected == "ipynb"
@@ -91,6 +98,16 @@ struct ConversionPlanner {
             }, reason: nil)
         }
 
+        // Legacy Word as a picture: textutil turns it into RTF, the macOS text engine prints
+        // that as a PDF, and ImageMagick renders the page. This has to come before the general
+        // picture branch, which would hand the .doc straight to ImageMagick.
+        if detected == "doc", ImageEngine.supported.contains(target) {
+            guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
+            return Plan(engine: "\(LegacyDocEngine.displayName) + \(RichTextPDFEngine.displayName) + \(ImageEngine.displayName)", run: {
+                try LegacyDocEngine.pageImage(source: source, target: target, output: output, magick: magick)
+            }, reason: nil)
+        }
+
         // Pictures: images become images (or a one-page PDF); a video gives up its first frame.
         if ImageEngine.supported.contains(target) || (target == "pdf" && isPhoto) {
             if isVideo, ImageEngine.supported.contains(target) {
@@ -101,7 +118,11 @@ struct ConversionPlanner {
                         return try MediaEngine.convert(source: source, target: target,
                                                        modifiers: parsed.modifiers, output: output, ffmpeg: ffmpeg)
                     }
-                    return try MediaEngine.stillFrame(source: source, target: target, output: output, ffmpeg: ffmpeg)
+                    // WebP, HEIC and ICO have no FFmpeg muxer, so the frame is taken as a PNG
+                    // and ImageMagick writes the picture.
+                    let magick = resolver.path(for: .magick)
+                    return try MediaEngine.stillFrame(source: source, target: target, output: output,
+                                                      ffmpeg: ffmpeg, magick: magick)
                 }, reason: nil)
             }
             guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
@@ -136,6 +157,17 @@ struct ConversionPlanner {
             return Plan(engine: MediaEngine.displayName, run: {
                 try MediaEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
                                         output: output, ffmpeg: ffmpeg, sourceFormat: detected)
+            }, reason: nil)
+        }
+
+        // Legacy Word: textutil first, then pandoc (or the macOS printer for PDF).
+        if detected == "doc", DocumentEngine.supported.contains(target) {
+            let label = target == "pdf"
+                ? "\(LegacyDocEngine.displayName) + \(RichTextPDFEngine.displayName)"
+                : "\(LegacyDocEngine.displayName) + \(DocumentEngine.displayName)"
+            let pandoc = resolver.path(for: .pandoc)
+            return Plan(engine: label, run: {
+                try LegacyDocEngine.convert(source: source, target: target, output: output, pandoc: pandoc)
             }, reason: nil)
         }
 

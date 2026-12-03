@@ -106,13 +106,17 @@ with a single click (Homebrew required).
 | ImageMagick | pictures, PDF pages | `brew install imagemagick` |
 | FFmpeg | video, audio | `brew install ffmpeg` |
 | Pandoc | documents | `brew install pandoc` |
-| Tectonic | PDF output | `brew install tectonic` |
+| Tectonic | PDF for Markdown, plain text and documents with pictures or footnotes | `brew install tectonic` |
 | librsvg | SVG drawings (logos, icons) | `brew install librsvg` |
 | Ghostscript | PDF pages (used by ImageMagick) | `brew install ghostscript` |
 
-OCR uses Apple's built-in Vision framework, so reading text out of a picture
-needs no download at all. Converted output is never produced by a web service;
-nothing leaves the Mac.
+Four more engines are built into macOS and need no download at all: **PDFKit**
+(pages), the **macOS text engine** (printing a Word file as a PDF),
+**Apple Vision** (reading text out of a picture) and **Apple Speech**
+(transcribing a recording). A simple Word, OpenDocument, RTF or HTML file
+becomes a PDF through the macOS text engine, so it needs no Tectonic at all.
+
+Converted output is never produced by a web service; nothing leaves the Mac.
 
 ### From source
 
@@ -136,42 +140,57 @@ want; the bytes decide how it is done.
 
 | Source | Can become |
 |--------|-----------|
-| jpg, png, webp, heic, tiff, gif, bmp, avif, ico | any picture format above, or a PDF |
-| svg (logo, icon) | png, jpg, webp, tiff, gif, bmp, avif, PDF — drawn by librsvg |
-| psd (Photoshop) | any picture format above, or a PDF — layers flattened |
-| video (mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts) | jpg or png — the first frame |
-| any PDF | jpg or png — the first page |
+| jpg, png, webp, heic, tiff, gif, bmp, avif, ico | any picture format, or a PDF |
+| svg (logo, icon) | png, jpg, webp, heic, tiff, gif, bmp, avif, ico, PDF — drawn by librsvg |
+| psd (Photoshop) | any picture format, or a PDF — layers flattened |
+| video (mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts, m2ts) | any picture format — the first frame |
+| any PDF | any picture format — the first page |
+
+A video's first frame is taken by FFmpeg; WebP, HEIC and ICO have no FFmpeg
+writer, so the frame is taken as a PNG and ImageMagick writes the picture.
 
 ### Documents
 
 | Source | Can become |
 |--------|-----------|
-| docx, odt, rtf, html, epub, md, txt, tex, rst, org, ipynb | any of those, or a PDF |
-| pdf with a text layer | txt, md, docx, odt, rtf, html, epub, tex, rst, org, ipynb |
-| pdf that is a scan | txt or md — the pages are rendered and read with Apple Vision |
-| doc (legacy Word, pre-2007) | docx, odt, rtf, html, txt, md, PDF |
-| a photo | docx, odt, rtf, html, epub, tex, PDF — the picture is embedded |
-| text or a document | png, jpg, tiff, and the other picture formats — one page |
+| docx, odt, rtf, html, epub, md, markdown, txt, rst, org, ipynb | any of those, or a PDF |
+| pdf with a text layer | txt, md, markdown, docx, odt, rtf, html, epub, tex, rst, org, ipynb, and any picture format |
+| pdf that is a scan | the same targets — the pages are rendered and read with Apple Vision |
+| doc (legacy Word, pre-2007) | docx, odt, rtf, html, epub, txt, md, rst, org, ipynb, PDF |
+| a photo | docx, odt, rtf, html, epub, tex, rst, org, ipynb, PDF — the picture is embedded |
+| text or a document | png, jpg, webp, heic, tiff, gif, bmp, avif, ico — one page |
+
+**LaTeX is a target, not a source.** Pandoc cannot *read* LaTeX, so a `.tex` file can only be
+written. A LaTeX file renamed to anything else — even `.md` — is refused in one plain sentence
+rather than being quietly renamed as if it were Markdown.
 
 ### Video and audio
 
 | Source | Can become |
 |--------|-----------|
-| mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts | other video formats, mp3/m4a/aac/wav/flac/ogg/opus, a still frame, animated gif |
-| gif (animated) | mp4 and the other video formats |
+| mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts, m2ts | mp4, mov, m4v, mkv, webm, avi; mp3, m4a, aac, wav, flac, ogg, opus, aiff; any picture format (the first frame); animated gif |
+| gif (animated) | mp4, mov, m4v, mkv, webm, avi, and any picture format |
 | mp3, m4a, aac, wav, flac, ogg, opus, aiff | any of those |
 | a recording, or a video's soundtrack | txt, md — speech to text, on this Mac |
 
+WMV, FLV, TS and M2TS can be **read** but never written — the app does not
+produce them.
+
 **Deliberately not supported:** camera RAW (DNG/CR2/NEF), Apple Pages/Keynote/Numbers,
-spreadsheets (XLSX/CSV), archives (ZIP/RAR/7z), fonts and 3D models. Each needs another engine,
-and a rename is the wrong gesture for them.
+Excel and PowerPoint files (XLSX/PPTX), archives (ZIP/RAR/7z), fonts and 3D models. Each needs
+another engine, and a rename is the wrong gesture for them. A plain **CSV is text**, so it
+converts like any other text file; only a real spreadsheet container is refused.
+
+A picture cannot become a sound file — there is no sound in it to convert — and a document cannot
+become a film. Both are refused in one plain sentence instead of an engine error.
 
 A simple Word, OpenDocument, RTF or HTML document renamed `.pdf` is printed by **macOS itself**,
 so its fonts, sizes, alignment and margins survive. Documents with pictures, footnotes, equations
 or headers go through Pandoc instead. A **multi-page TIFF** becomes a **multi-page PDF** (every
 page kept); other picture targets use the first frame. A **scanned PDF** is read page by page
-with Apple Vision. **400+ source → target pairs**, each exercised on a real Mac; the full grid is
-in [`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
+with Apple Vision. **1,548 source → target pairs** are tested on a real Mac: 945 of them convert
+and the other 603 are refused in plain language with the original untouched. The full grid is in
+[`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
 
 ### Speech to text
 
@@ -204,22 +223,22 @@ Add them after a `+` in the filename, before the extension. The converted file g
 
 | Modifier | Effect | Works on |
 |----------|--------|----------|
-| `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio |
+| `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio — not WAV, FLAC or AIFF, which say so |
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
-| `+2mb`, `+300kb` | keep the picture under that size — quality first, then pixels | pictures |
-| `+privacy` | pictures: remove GPS, camera and author details, keep exposure (·bmp/ico have none to remove and are only checked). Documents: remove author, company, software and picture details. Sound and video: remove every tag, keeping the streams untouched | every picture target; .pdf, .docx, .odt, .epub, .rtf, .html; and every sound and video target |
+| `+2mb`, `+300kb`, `+1.5gb` | keep the file under that size — a picture loses quality then pixels, a recording gets a lower bitrate, a film is re-encoded to fit | pictures, audio, video |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure (·bmp/ico have none to remove and are only checked). Documents: remove author, company, software and picture details. Sound and video: remove every tag, keeping the streams untouched | every picture target; .pdf, .docx, .odt, .epub, .rtf, .html and any plain-text target; every sound and video target |
 | `+50%` | scale both sides by 50% | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+transcribe` | turn a recording or a video's sound into `.txt` / `.md` (not needed — `name.txt` alone does it) | audio, video |
 | `+mute` | drop the sound track | video |
-| `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+480p` (144–2160) | scale the video **down** to that height | video |
 | `+force` | with a video height, allow scaling up — the picture gains no detail | video |
-| `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
+| `+128kbps` or `+128k` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
 | `+keep` | leave the original in place (clean name when the format changes) | everything |
 
-`+480p` and `+128kbps` are examples — any value in the listed range works.
+`+480p` and `+128kbps` are examples — any value in the listed range works. `+96k` is the short
+form of `+96kbps`.
 
 Video heights only scale down. Asking for a larger size is refused with a message; add `+force`
 when you need the bigger frame anyway, for example a TV that only accepts 720p. The picture
@@ -231,9 +250,10 @@ re-encoding cannot add quality, and changes nothing.
 **`+privacy`** removes what identifies you or the device. On a picture that is GPS, the camera
 make and model, serial numbers, the dates taken, the author and any software notes — while keeping
 the photograph's own settings (exposure, aperture, ISO, focal length, lens, orientation). The
-picture is not re-encoded on JPEG, TIFF and HEIC: only its metadata is rewritten, so quality is
-untouched. PNG is the one exception; PNG has nowhere to keep the camera settings that macOS will
-honour, so a cleaned PNG keeps the pixels and loses the settings.
+**metadata rewrite itself** is lossless: the pixels are copied through untouched, and the test
+suite compares them pixel by pixel (zero differing pixels). PNG is the one exception on the
+settings side; PNG has nowhere to keep the camera settings that macOS will honour, so a cleaned
+PNG keeps the pixels and loses the settings.
 
 **WebP, AVIF and GIF** are cleaned by emptying the wrapper's metadata instead, because macOS cannot
 rewrite them at all: a WebP's `EXIF`/`XMP` chunks are renamed and zeroed (and its `VP8X` flags
@@ -261,8 +281,9 @@ details inside any picture the document carries:
 
 The PDF rewrite keeps the file's byte length: metadata objects become `null` and their references
 spaces, so the cross-reference table stays valid and the old values are gone from the file, not
-merely unreferenced. A cleaned PDF, Word, OpenDocument or eBook is then reopened to prove it still
-loads — a file that would not open is never kept.
+merely unreferenced. A cleaned PDF is then reopened with PDFKit to prove it still loads, and a
+cleaned Word, OpenDocument or eBook is checked with the system's own archive test — a file that
+would not open is never kept.
 
 On a **sound or video file** it removes the tags the container carries: the title, the artist,
 the comment, the copyright, the date, and the location a phone writes. The sound and the picture
@@ -271,12 +292,16 @@ every frame before and after. When the target cannot hold the streams as they ar
 kind of file, or a size limit that needs a re-encode), the file is converted with every tag
 dropped instead, and the row says so.
 
+A **video that becomes a picture** is cleaned too: `clip+privacy.jpg` gives the first frame with
+no camera details.
+
 **Privacy is a promise about the result.** It is refused whenever the result could still carry the
 details — a result with no place to remove them — and the row says why instead of labelling an
-untouched file "privacy". A plain-text file has nowhere to hide a name, and `+privacy` on one says
-so, as does a BMP or an ICO.
+untouched file "privacy". A document that becomes plain text is accepted, because the text itself
+is the whole document and carries no hidden properties; a plain-text file renamed to another
+plain-text format with `+privacy` says there is nothing to remove.
 
-Modifiers combine: `holiday+min+720p.mp4`. The picture modifiers also work on a **folder** name,
+Modifiers combine: `holiday+720p+5mb.mp4`. The picture modifiers also work on a **folder** name,
 applying to every picture inside it — see [A whole folder at once](#a-whole-folder-at-once).
 
 A modifier is an instruction, so a wrong one is refused instead of quietly ignored. `photo+1080p.jpg`
@@ -328,13 +353,15 @@ Click the menu bar icon for the last few conversions, a pause switch, undo, the
 error log, and **Convert a File...** for a file whose name already looks right.
 Click any history row to show the result in Finder; a failed row offers **Retry**, and **Clear All** empties the list (Undo Last keeps working).
 
-**Settings** has three tabs:
+**Settings** has four tabs:
 
 - **Folders** — Desktop, Documents, Downloads, Movies, Music, Pictures, or any
   folder you add, **Check My Folders** (finds files whose contents disagree with
   their extension), plus **Open RenameConvert when I log in**.
+- **Formats** — what every format can become, what each modifier does, and your
+  own named shortcuts.
 - **Tools** — engine health, versions, and one-click install, plus the macOS
-  pieces (PDFKit, the text engine, Vision) that need no download.
+  pieces (PDFKit, the text engine, Vision, Speech) that need no download.
 - **About** — version, and a diagnostics report to copy if something goes wrong.
 
 ## Command line
@@ -346,19 +373,31 @@ RenameConvert --tools                 # where each engine was found
 RenameConvert --parse "photo+80.jpg"  # how a name is interpreted
 RenameConvert --dry-run photo.png     # convert to a temp file, touch nothing
 RenameConvert --convert photo.png     # full pipeline, original goes to Trash
-RenameConvert --folder "trip+1200px"  # apply a folder's modifiers to the pictures inside
+RenameConvert --privacy-check pic.ico # can this file be made clean? (runs on a copy)
+RenameConvert --audit ~/Desktop       # files whose contents disagree with their extension
+RenameConvert --picked photo.png      # the same path the "Convert a File…" button uses
+RenameConvert --space ~/Movies        # free space, as the conversion guard sees it
+RenameConvert --explain "<error>"     # the guidance a failed conversion would give
+RenameConvert --folder ~/Pictures/trip+1200px  # a folder's modifiers, applied to its pictures
+RenameConvert --presets               # the named shortcuts in use (--presets defaults for the built-ins)
+RenameConvert --speech                # Speech Recognition permission (--speech languages for the list)
 RenameConvert --login status          # is it set to open at login?
 RenameConvert --help
 ```
+
+`--folder` takes the **path** to a folder whose name already carries the modifiers
+(`trip+1200px`), not the modifiers on their own.
 
 ## Project layout
 
 ```
 Sources/App/       launcher, app state, status item + Settings window
 Sources/Core/      watcher, parser, planner, router, records, backup, folders
-Sources/Engines/   ImageMagick, FFmpeg, Pandoc, PDFKit, macOS text engine, Vision, tool install
-Sources/UI/        popover and the three Settings tabs
-Tests/             smoke test and sample-file generator
+Sources/Engines/   ImageMagick, FFmpeg, Pandoc, PDFKit, macOS text engine, Vision,
+                   Speech, the metadata scrubbers, tool install
+Sources/UI/        popover and the four Settings tabs
+Tests/             smoke test, the full source × target matrix, fixture generators
+Scripts/           the DMG builder
 Assets/            app icon and menu bar glyph
 CHANGELOG.md       what changed in each version
 build_app.sh       builds, signs and optionally installs the .app
@@ -371,15 +410,24 @@ No Xcode project exists on purpose: the whole build is `Package.swift` plus
 
 ```bash
 swift build -c release
-bash Tests/smoke_test.sh
+bash Tests/smoke_test.sh          # the behaviour suite
+bash Tests/matrix_test.sh         # every source × every target pair
 ```
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 296 checks, no network, no files left behind (one is skipped until Speech
-Recognition is granted to the app). The last group renames a file and
-checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
-engine would accept the job. It also verifies that a converted document's PDF no longer contains
+messages — 371 checks, no network, no files left behind (one is skipped until Speech
+Recognition is granted to the app).
+
+`Tests/matrix_test.sh` is the wide one: it builds one real file per readable
+format with `Tests/make_fixtures.sh`, then asks the app to convert every source
+into every target it can write — 1,548 pairs. Each result is checked against the
+**bytes** that came out (`file`, not the app's own verdict), so a "success" that
+produced the wrong container is a failure. A pair that cannot work has to be
+*refused in plain language*, with the original left untouched; a raw engine error
+is a failure too. The last group renames a file and checks the bytes that come
+out (`--convert`, the same path the watcher uses), not just that an engine would
+accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes
 cannot be identified is refused rather than reported as "already matching", and that a downloaded
 `.json` is ignored instead of logged as a failure.

@@ -18,6 +18,7 @@ enum CLIUsage {
           --privacy-check <file>  Say whether a file can be made clean (runs on a copy;
                                   the file itself is never touched)
           --audit <folder>        List files whose contents disagree with their extension
+          --picked <file>        Convert a file the way the "Convert a File…" button does
           --space <path>          Show free space as the conversion guard sees it
           --explain <error>       Show the guidance a failed conversion would give
           --folder <path>         Apply a folder's +modifiers to the pictures inside it
@@ -26,10 +27,14 @@ enum CLIUsage {
           --login status|on|off   Show or set "open at login"
 
         Supported now:
-          images:    jpg png webp heic tiff gif bmp avif ico psd svg, plus pdf
+          images:    jpg png webp heic tiff gif bmp avif ico, plus pdf
+          drawings:  svg and psd are read and become pictures
           video:     mp4 mov m4v mkv webm avi, and animated gif
-          audio:     mp3 m4a aac wav flac ogg aiff
-          documents: md docx odt rtf html epub tex txt pdf (pdf needs tectonic)
+          also read: wmv flv ts m2ts — sources only, never written
+          audio:     mp3 m4a aac wav flac ogg opus aiff
+          documents: md markdown docx odt rtf html epub tex txt rst org ipynb pdf
+          PDF:       a simple document is printed by macOS; Markdown and picture-heavy
+                     documents need tectonic
           OCR:       image renamed to name+ocr.txt or name+ocr.md
           speech:    recording or video renamed to name.txt (Apple Speech, on this Mac)
           photos:    a photo renamed to .pdf becomes a one-page PDF (ImageMagick)

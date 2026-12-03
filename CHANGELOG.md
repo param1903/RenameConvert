@@ -4,6 +4,63 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+_Nothing yet._
+
+## [0.10.0] — 2026-12-03
+
+### Added
+
+- **`Tests/matrix_test.sh`** — the full pairing matrix. It builds one real file per readable format
+  (`Tests/make_fixtures.sh`) and converts every source into every target the app can write: about
+  1,500 pairs. Each result is checked against the **bytes** that came out (`file`, or a JSON parse
+  for a notebook), not the app's own verdict, so a "success" with the wrong container is a failure.
+  A pair that cannot work has to be refused in plain language with the original untouched.
+- **A video can become WebP, HEIC or ICO.** FFmpeg has no muxer for those three, so the frame is
+  taken as a PNG and ImageMagick writes the picture.
+- **A legacy `.doc` can become a picture** — `textutil` turns it into RTF, the macOS text engine
+  prints that as a PDF, and ImageMagick renders the page.
+- **`--privacy-check` now understands sound and video.** It cleans a copy the way `+privacy` does
+  and then looks again, so a recording answers `clean` instead of always being refused.
+
+### Fixed
+
+- **`+2mb` on a recording was silently ignored.** `song+1mb.mp3` came out at 2.1 MB while the row
+  claimed "1mb". The bitrate that fits the limit is now worked out from the length of the
+  recording and lowered if the result is still too big; if even the lowest bitrate does not fit,
+  the app says so instead of pretending.
+- **A renamed legacy `.doc` was read as plain text.** `textutil` reads a file by its *name*, so
+  `report.doc` renamed `report.txt` was read as text and the binary came out as mojibake. The
+  engine now works on a copy under its real name.
+- **`.rst`, `.org` and `.ipynb` were thrown away after a successful conversion.** The app's own
+  validator did not know they are plain-text formats, so it reported "the output is a TEXT file,
+  not .rst" and kept the original. They now work like every other document target.
+- **A notebook with a picture in it was not recognised.** The sniffer read only the first kilobyte,
+  and Pandoc writes a notebook's `nbformat` at the *end*. The tail is read too.
+- **A document could not become an icon.** ImageMagick's icon writer refuses anything larger than
+  256 px, so `notes.md` renamed `notes.ico` failed. The page is scaled to fit now.
+- **A GIF, an icon or a PSD could not become a WebM.** VP9 needs a full-range pixel format, which
+  the WebM branch was not asking for.
+- **A LaTeX file is refused in plain language** instead of "Pandoc failed with exit code 43".
+  Pandoc cannot read LaTeX, so a `.tex` file can only be written, never read.
+- **A LaTeX file renamed `.md` was quietly renamed as if it were Markdown.** It now gets the same
+  plain refusal — the app cannot make a LaTeX file into Markdown.
+
+### Changed
+
+- A picture cannot become a sound file, and a document cannot become a recording or a film. Both
+  are now refused in one sentence rather than with a raw engine error.
+
+### Notes
+
+- The **pairing matrix** is now green: **1,548 pairs — 948 convert, 600 are refused in plain
+  language, 0 failures.** The 37 failures it found on the first run are all fixed and each one has
+  a check in the suite now (section 25).
+- The documentation was overhauled against the code: the format lists, the modifier tables, the
+  privacy section, the CLI list and the Settings tabs all match what the app does now. The pair
+  counts in the README and the conversion reference are the ones the matrix measured.
+
 ## [0.9.0] — 2026-12-03
 
 ### Added
@@ -547,3 +604,34 @@ A testing pass over the whole app. One real bug was found in the safety path and
   Folders / Tools / About tabs.
 - Safety first: never overwrite, convert to a hidden temporary file, verify the
   bytes, then move the original to the Trash as `<name>-original.<real format>`.
+
+<!-- Version links -->
+[0.1.0]: https://github.com/param1903/RenameConvert/releases/tag/v0.1.0
+[0.1.1]: https://github.com/param1903/RenameConvert/compare/v0.1.0...v0.1.1
+[0.1.2]: https://github.com/param1903/RenameConvert/compare/v0.1.1...v0.1.2
+[0.1.3]: https://github.com/param1903/RenameConvert/compare/v0.1.2...v0.1.3
+[0.1.4]: https://github.com/param1903/RenameConvert/compare/v0.1.3...v0.1.4
+[0.1.5]: https://github.com/param1903/RenameConvert/compare/v0.1.4...v0.1.5
+[0.1.6]: https://github.com/param1903/RenameConvert/compare/v0.1.5...v0.1.6
+[0.2.0]: https://github.com/param1903/RenameConvert/compare/v0.1.6...v0.2.0
+[0.2.1]: https://github.com/param1903/RenameConvert/compare/v0.2.0...v0.2.1
+[0.2.2]: https://github.com/param1903/RenameConvert/compare/v0.2.1...v0.2.2
+[0.3.0]: https://github.com/param1903/RenameConvert/compare/v0.2.2...v0.3.0
+[0.3.1]: https://github.com/param1903/RenameConvert/compare/v0.3.0...v0.3.1
+[0.3.2]: https://github.com/param1903/RenameConvert/compare/v0.3.1...v0.3.2
+[0.3.3]: https://github.com/param1903/RenameConvert/compare/v0.3.2...v0.3.3
+[0.3.4]: https://github.com/param1903/RenameConvert/compare/v0.3.3...v0.3.4
+[0.3.5]: https://github.com/param1903/RenameConvert/compare/v0.3.4...v0.3.5
+[0.3.6]: https://github.com/param1903/RenameConvert/compare/v0.3.5...v0.3.6
+[0.4.0]: https://github.com/param1903/RenameConvert/compare/v0.3.6...v0.4.0
+[0.4.1]: https://github.com/param1903/RenameConvert/compare/v0.4.0...v0.4.1
+[0.5.0]: https://github.com/param1903/RenameConvert/compare/v0.4.1...v0.5.0
+[0.6.0]: https://github.com/param1903/RenameConvert/compare/v0.5.0...v0.6.0
+[0.6.1]: https://github.com/param1903/RenameConvert/compare/v0.6.0...v0.6.1
+[0.6.2]: https://github.com/param1903/RenameConvert/compare/v0.6.1...v0.6.2
+[0.7.0]: https://github.com/param1903/RenameConvert/compare/v0.6.2...v0.7.0
+[0.8.0]: https://github.com/param1903/RenameConvert/compare/v0.7.0...v0.8.0
+[0.8.1]: https://github.com/param1903/RenameConvert/compare/v0.8.0...v0.8.1
+[0.9.0]: https://github.com/param1903/RenameConvert/compare/v0.8.1...v0.9.0
+[0.10.0]: https://github.com/param1903/RenameConvert/compare/v0.9.0...v0.10.0
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.10.0...HEAD

@@ -103,10 +103,13 @@ struct PDFEngine {
             return run
         }
 
-        let render = CommandInvocation(executable: magick, arguments: [
-            "-density", "150", "\(pdf.path)[0]", "-background", "white", "-flatten",
-            "\(ImageEngine.formatToken(for: target)):\(output.path)"
-        ])
+        var renderArgs = ["-density", "150", "\(pdf.path)[0]", "-background", "white", "-flatten"]
+        if target == "ico" {
+            // ImageMagick's ICO writer refuses anything larger than 256 px.
+            renderArgs += ["-resize", "256x256>"]
+        }
+        renderArgs.append("\(ImageEngine.formatToken(for: target)):\(output.path)")
+        let render = CommandInvocation(executable: magick, arguments: renderArgs)
         run.commands.append(render.shellCommand)
         run.absorb(try CommandRunner.run(render))
         return run

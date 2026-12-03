@@ -5,6 +5,23 @@ final class ConversionRouter: @unchecked Sendable {
     /// Every extension this app can write, from all three engines.
     static let allFormats = ImageEngine.supported.union(MediaEngine.supported).union(DocumentEngine.supported)
 
+    // MARK: - The formats a refusal message names
+    //
+    // These lists are built from the real sets the scrubbers and engines use, so the text in a
+    // refusal cannot drift away from what the app actually supports. The long aliases (`.jpeg`,
+    // `.tif`, `.htm`) are left out: the short form is the one people type.
+
+    private static let formatAliases: Set<String> = ["jpeg", "tif", "htm"]
+
+    private static func list(_ formats: Set<String>) -> String {
+        formats.subtracting(formatAliases).sorted().map { ".\($0)" }.joined(separator: ", ")
+    }
+
+    static var pictureFormats: String { list(MetadataScrubber.supported) }
+    static var documentFormats: String { list(DocumentScrubber.supported) }
+    static var mediaFormats: String { list(MediaEngine.supported) }
+    static var audioFormats: String { list(MediaEngine.audioTargets) }
+
     private let resolver: BinaryResolver
     private let planner: ConversionPlanner
     private let backup: BackupManager
@@ -97,24 +114,24 @@ final class ConversionRouter: @unchecked Sendable {
             case .picture:
                 guard cleanPicture || cleanDocument else {
                     return failure(source: source, destination: destination, engine: "None",
-                                   message: "A .\(written) file cannot keep a cleaned picture, so the GPS and camera details could remain. +privacy needs the result to be a picture (.jpg, .png, .tiff, .heic, .webp, .avif, .gif, .bmp, .ico) or a document such as .pdf or .docx. Nothing was changed.")
+                                   message: "A .\(written) file cannot keep a cleaned picture, so the GPS and camera details could remain. +privacy needs the result to be a picture (\(Self.pictureFormats)) or a document such as .pdf or .docx. Nothing was changed.")
                 }
             case .document, .pdf:
                 guard cleanDocument || cleanPicture || DocumentScrubber.textTargets.contains(written) else {
                     return failure(source: source, destination: destination, engine: "None",
-                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on .pdf, .docx, .odt, .epub, .rtf and .html documents, or on a picture result. Nothing was changed.")
+                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on \(Self.documentFormats) documents, on a picture result, or on plain text. Nothing was changed.")
                 }
             case .video:
                 // A video result is cleaned by copying the streams and dropping every tag;
                 // a picture result (the first frame) is cleaned by the picture scrubber.
                 guard MediaEngine.supported.contains(written) || ImageEngine.supported.contains(written) else {
                     return failure(source: source, destination: destination, engine: "None",
-                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on a video or audio file (.mp4, .mov, .mkv, .webm, .avi, .mp3, .m4a, .wav, .flac, .ogg), or on a picture result. Nothing was changed.")
+                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on a video or audio file (\(Self.mediaFormats)), or on a picture result. Nothing was changed.")
                 }
             case .audio:
                 guard MediaEngine.audioTargets.contains(written) else {
                     return failure(source: source, destination: destination, engine: "None",
-                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on an audio file (.mp3, .m4a, .aac, .wav, .flac, .ogg, .aiff). Nothing was changed.")
+                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on an audio file (\(Self.audioFormats)). Nothing was changed.")
                 }
             default:
                 break // An unknown file kind: the engines below decide.

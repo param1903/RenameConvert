@@ -114,4 +114,33 @@ extension MediaEngine {
         args.append(output.path)
         return CommandInvocation(executable: ffmpeg, arguments: args)
     }
+
+    /// The tags that can name a person, a place or a device.
+    static let identifyingTags: Set<String> = [
+        "title", "artist", "album", "author", "comment", "copyright", "date", "location",
+        "description", "synopsis", "lyrics", "composer", "performer", "publisher", "encoded_by"
+    ]
+
+    /// Probes a media file for anything that still names a person or a device.
+    ///
+    /// Returns the tags that are still there, so a caller can refuse instead of pretending
+    /// the file is clean. An empty list means nothing identifying was found.
+    static func leftoverTags(_ url: URL, ffmpeg: String) -> [String] {
+        let ffprobe = (ffmpeg as NSString).deletingLastPathComponent + "/ffprobe"
+        guard FileManager.default.isExecutableFile(atPath: ffprobe) else { return [] }
+        let invocation = CommandInvocation(executable: ffprobe, arguments: [
+            "-v", "error", "-show_format", "-show_streams", "-of", "default", url.path
+        ])
+        guard let result = try? CommandRunner.run(invocation, timeout: 30),
+              result.exitCode == 0 else { return [] }
+        var found: [String] = []
+        for line in result.stdout.split(separator: "\n") where line.hasPrefix("TAG:") {
+            let rest = line.dropFirst(4)
+            let key = String(rest.prefix(while: { $0 != "=" })).lowercased()
+            let value = String(rest.drop(while: { $0 != "=" }).dropFirst())
+            guard identifyingTags.contains(key), !value.isEmpty else { continue }
+            found.append("\(key)=\(value)")
+        }
+        return found
+    }
 }

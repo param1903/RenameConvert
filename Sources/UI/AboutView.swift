@@ -37,7 +37,7 @@ struct AboutView: View {
                     factRow("Watching", folderSummary)
                     factRow("Tools", toolSummary)
                     factRow("Originals", state.keepOriginals
-                        ? "Kept next to the converted file"
+                        ? "Kept next to the converted file, under its clean name"
                         : "Moved to the Trash, renamed “-original”")
                     factRow("System", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
                 }

@@ -19,6 +19,15 @@ extension MediaEngine {
         return max(80, Int(totalKbps - audio))
     }
 
+    /// The bitrate an audio file may use to fit under a size limit.
+    ///
+    /// The 0.92 factor leaves room for the container's own overhead, so the finished file
+    /// really is under the limit rather than a little over it.
+    static func audioBitrate(targetBytes: Int64, duration: Double) -> Int {
+        let kbps = Double(targetBytes) * 8.0 / duration / 1000.0 * 0.92
+        return max(16, Int(kbps))
+    }
+
     static func audioBitrate(videoKbps: Int) -> Int {
         videoKbps > 700 ? 128 : videoKbps > 300 ? 96 : 64
     }
