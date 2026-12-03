@@ -247,4 +247,11 @@ if [[ "$failed" != "0" ]]; then
     exit 1
 fi
 echo "✅ Every pairing either converted correctly or was refused in plain language."
+
+# The conversion tables in docs/CONVERSIONS.md are rebuilt from this run's results,
+# so every tick in them is measured rather than typed. Run it here, not by hand.
+if [[ -f "$HERE/make_conversion_tables.py" && -f "$ROOT/docs/CONVERSIONS.md" ]]; then
+    echo
+    python3 "$HERE/make_conversion_tables.py" "$RESULTS" "$ROOT/docs/CONVERSIONS.md"
+fi
 echo "   (work folder kept for inspection: $WORK)"

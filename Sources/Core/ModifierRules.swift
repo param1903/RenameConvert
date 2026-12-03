@@ -112,8 +112,8 @@ enum ModifierRules {
             case .min, .privacy, .pixels, .percent, .size, .quality, .keep:
                 return nil
             case .ocr:
-                guard ["txt", "md", "markdown"].contains(target) else {
-                    return "“+ocr” writes the text into a .txt or .md file. Rename it to \(stem)+ocr.txt."
+                guard VisionEngine.textTargets.contains(target) else {
+                    return "“+ocr” writes the text into a .txt, .md or .markdown file. Rename it to \(stem)+ocr.txt."
                 }
                 return nil
             case .transcribe:

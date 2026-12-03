@@ -8,6 +8,29 @@ All notable changes to RenameConvert. The format follows
 
 _Nothing yet._
 
+## [0.10.1] — 2026-12-03
+
+### Fixed
+
+- **A photo renamed `.markdown` was not asked for `+ocr`.** `.markdown` is the same format as
+  `.md`, so it now asks for `+ocr` the same way — and `+ocr` can write a `.markdown` file too.
+  Before this, `photo.jpg` renamed `photo.md` said "add +ocr" while `photo.jpg` renamed
+  `photo.markdown` quietly became a document with the picture in it.
+- **A recording renamed `.markdown` was refused as "not a document".** `.markdown` is the same
+  format as `.md`, so a recording or a video's soundtrack renamed `.markdown` is now transcribed
+  exactly like `.md` and `.txt`.
+- **An OCR run that found no words said "Apple Vision failed with exit code 1"** in the row. It now
+  says "No readable text was found in <file>." — the plain reason is in the row, not only in the
+  error log.
+
+### Notes
+
+- All three were found while cross-checking the documentation against the pairing matrix, and each
+  one has a check in the suite now (section 25). The matrix is green: **1,548 pairs — 952 convert,
+  596 are refused in plain language, 0 failures.** The 11 picture → `.markdown` pairs now refuse
+  instead of silently embedding the picture, and the 18 recording/video → `.markdown` pairs now
+  convert instead of being refused.
+
 ## [0.10.0] — 2026-12-03
 
 ### Added
@@ -54,12 +77,14 @@ _Nothing yet._
 
 ### Notes
 
-- The **pairing matrix** is now green: **1,548 pairs — 948 convert, 600 are refused in plain
+- The **pairing matrix** is now green: **1,548 pairs — 945 convert, 603 are refused in plain
   language, 0 failures.** The 37 failures it found on the first run are all fixed and each one has
   a check in the suite now (section 25).
 - The documentation was overhauled against the code: the format lists, the modifier tables, the
   privacy section, the CLI list and the Settings tabs all match what the app does now. The pair
-  counts in the README and the conversion reference are the ones the matrix measured.
+  counts in the README and the conversion reference are the ones the matrix measured, and the
+  conversion tables in `docs/CONVERSIONS.md` are **generated from the matrix results** — every tick
+  in them is measured rather than guessed.
 
 ## [0.9.0] — 2026-12-03
 
@@ -634,4 +659,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.8.1]: https://github.com/param1903/RenameConvert/compare/v0.8.0...v0.8.1
 [0.9.0]: https://github.com/param1903/RenameConvert/compare/v0.8.1...v0.9.0
 [0.10.0]: https://github.com/param1903/RenameConvert/compare/v0.9.0...v0.10.0
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.10.0...HEAD
+[0.10.1]: https://github.com/param1903/RenameConvert/compare/v0.10.0...v0.10.1
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.10.1...HEAD

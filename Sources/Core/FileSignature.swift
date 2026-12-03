@@ -36,10 +36,10 @@ enum FileSignature {
             }
         }
         // Text out of a photo needs the OCR modifier; everything else wraps the picture.
-        if detected == "svg", (target == "txt" || target == "md") {
+        if detected == "svg", VisionEngine.textTargets.contains(target) {
             return "An SVG drawing has no text layer to read. Convert it to .png or .pdf instead."
         }
-        if ImageEngine.readable.contains(detected), (target == "txt" || target == "md"), !hasOCR {
+        if ImageEngine.readable.contains(detected), VisionEngine.textTargets.contains(target), !hasOCR {
             return "To read text out of an image, rename it to \(stem)+ocr.\(target)"
         }
         // Sound has no picture to give; video gives a frame instead.
@@ -111,7 +111,7 @@ enum FileSignature {
                 // and Pandoc cannot read it, so the app cannot make it what the name promises.
                 // Claiming "already matches" here would quietly rename a LaTeX file to `.md`.
                 if DocumentEngine.isLaTeX(source) { return false }
-                return ["txt", "md", "markdown"].contains(target)
+                return DocumentEngine.plainTextTargets.contains(target)
             }
         }
         guard extensionMatches else { return false }

@@ -194,7 +194,7 @@ struct ConversionPlanner {
             let photo = isPhoto
             let pdfSource = detected == "pdf" && target != "pdf"
             let photoFormat = detected ?? "jpg"
-            let plainText = ["txt", "md", "markdown"].contains(target)
+            let plainText = DocumentEngine.plainTextTargets.contains(target)
             // No text layer means the pages are pictures; that is the only path that needs OCR.
             let scanned = pdfSource && PDFEngine.pdfText(source)
                 .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

@@ -1,0 +1,59 @@
+name: Pairing matrix
+
+# The wide net: every source format × every target format, checked against the
+# bytes that came out. It is slower than the smoke suite, and macOS runner
+# minutes are expensive on a private repo, so it runs on a schedule and on
+# demand rather than on every push. `build.yml` runs the fast suite on every push.
+on:
+  schedule:
+    # Mondays and Fridays, early morning (off-peak runner time).
+    - cron: "17 5 * * 1"
+    - cron: "23 5 * * 5"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  matrix:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Build
+        run: swift build -c release
+
+      - name: Install the engines the matrix exercises
+        run: brew install imagemagick ffmpeg pandoc tectonic librsvg ghostscript
+
+      - name: Build the fixtures
+        run: ./Tests/make_fixtures.sh "$RUNNER_TEMP/rc_fixtures"
+
+      - name: Every source × every target
+        run: ./Tests/matrix_test.sh "$RUNNER_TEMP/rc_fixtures"
+
+      - name: The conversion tables match the measurements
+        # The matrix rewrites docs/CONVERSIONS.md from its own results, so a dirty
+        # file means the committed tables no longer say what the app actually does.
+        run: |
+          if ! git diff --exit-code -- docs/CONVERSIONS.md; then
+            echo "::error::docs/CONVERSIONS.md does not match the matrix results."
+            echo "::error::Run ./Tests/matrix_test.sh locally and commit the result."
+            git diff -- docs/CONVERSIONS.md | head -60
+            exit 1
+          fi
+
+      - name: The results, as an artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: matrix-results
+          path: |
+            ${{ runner.temp }}/rc_matrix.*/results.tsv
+            ${{ runner.temp }}/rc_matrix.*/log.txt
+          if-no-files-found: ignore

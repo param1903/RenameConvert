@@ -12,6 +12,10 @@ struct DocumentEngine {
         "rst", "org", "ipynb"
     ]
 
+    /// The formats that hold plain text and nothing else. `.markdown` is the same format as
+    /// `.md` — one list, so the rules that mention them cannot drift apart.
+    static let plainTextTargets: Set<String> = ["txt", "md", "markdown"]
+
     /// Pandoc writes PDF through a LaTeX engine; any one of these will do.
     static let pdfEngines = ["tectonic", "xelatex", "lualatex", "pdflatex", "wkhtmltopdf"]
 
@@ -108,7 +112,7 @@ struct DocumentEngine {
         let commands = ["documentclass", "usepackage", "begin", "section", "subsection",
                         "subsubsection", "chapter", "title", "author", "date", "maketitle",
                         "textbf", "emph", "textit", "item", "paragraph", "newpage",
-                        "input", "include", "maketitle"]
+                        "input", "include"]
         for rawLine in text.split(separator: "\n", maxSplits: 40) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { continue }

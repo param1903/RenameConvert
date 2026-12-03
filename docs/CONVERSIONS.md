@@ -130,7 +130,8 @@ written as 16-bit PCM.)
 
 ## 7. Speech → text (Apple Speech, in-process, on this Mac)
 
-Sources: any recording the app can read, and any video with a soundtrack. Targets: **txt, md**.
+Sources: any recording the app can read, and any video with a soundtrack. Targets: **txt, md,
+markdown**.
 
     speech.m4a  →  speech.txt      # "rename talk.m4a to talk.txt"
     voice+transcribe.m4a → voice.txt
@@ -286,14 +287,14 @@ against every target format it can write:
 
 | source | pairs | converted | refused in plain language |
 |--------|-------|-----------|---------------------------|
-| pictures (jpg, png, webp, heic, tiff, gif, bmp, avif, ico, svg, psd) | 396 | 280 | 116 |
-| documents and text (md, docx, odt, rtf, html, epub, txt, rst, org, ipynb, pdf, doc) | 504 | 287 | 217 |
-| video (mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts, m2ts, gif) | 360 | 250 | 110 |
-| audio (mp3, m4a, aac, wav, flac, ogg, opus, aiff) | 288 | 128 | 160 |
-| **total** | **1,548** | **945** | **603** |
+| pictures (jpg, png, webp, heic, tiff, gif, bmp, avif, ico, svg, psd) | 396 | 269 | 127 |
+| documents and text (md, markdown, txt, docx, odt, rtf, html, epub, rst, org, ipynb, tex, pdf, doc) | 504 | 287 | 217 |
+| video (mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts, m2ts) | 360 | 260 | 100 |
+| audio (mp3, m4a, aac, wav, flac, ogg, opus, aiff) | 288 | 136 | 152 |
+| **total** | **1,548** | **952** | **596** |
 
-36 of the 945 "converted" results are a same-format rename — the file already was that format, so
-the app only renames it. The other 909 are real conversions.
+36 of the 952 "converted" results are a same-format rename — the file already was that format, so
+the app only renames it. The other 916 are real conversions.
 
 All of it runs on this Mac with the six tools already installed (ImageMagick, FFmpeg, Pandoc,
 Tectonic, librsvg, Ghostscript), plus the macOS frameworks (Vision for OCR, Speech for

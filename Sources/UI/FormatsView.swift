@@ -80,7 +80,7 @@ struct FormatsView: View {
             ("wmv, flv, ts, m2ts", "read only — the app never writes them"),
             ("animated gif", "mp4 and the other video formats"),
             ("mp3, m4a, aac, wav, flac, ogg, opus, aiff", "any of those"),
-            ("a recording, or a video's sound", "txt, md — speech to text, on this Mac"),
+            ("a recording, or a video's sound", "txt, md, markdown — speech to text, on this Mac"),
             ("a picture", "a video — one frame. It cannot become a sound file."),
             ("a document", "it cannot become a video or a recording")
         ])
@@ -205,8 +205,8 @@ private struct ModifierHelp {
         ModifierHelp(name: "+50%", effect: "scale both sides by 50%"),
         ModifierHelp(name: "+2mb", effect: "keep the file under that size (kb, mb, gb)\na picture loses quality then pixels; a recording gets a lower bitrate; a film is re-encoded to fit"),
         ModifierHelp(name: "+privacy", effect: "pictures: remove GPS, camera and author details, keep exposure\ndocuments: remove author, company and software fields (PDF, DOCX, ODT, EPUB, RTF, HTML)\nsound and video: remove every tag, keeping the streams untouched"),
-        ModifierHelp(name: "+ocr", effect: "read the text in a picture into .txt or .md"),
-        ModifierHelp(name: "+transcribe", effect: "turn a recording or a video's sound into .txt or .md (not needed: name.txt alone works)"),
+        ModifierHelp(name: "+ocr", effect: "read the text in a picture into .txt, .md or .markdown"),
+        ModifierHelp(name: "+transcribe", effect: "turn a recording or a video's sound into .txt, .md or .markdown (not needed: name.txt alone works)"),
         ModifierHelp(name: "+mute", effect: "drop the sound track from a video"),
         ModifierHelp(name: "+480p (144–2160)", effect: "scale the video down to that height"),
         ModifierHelp(name: "+force", effect: "with a video height, allow scaling up (adds no detail)"),

@@ -26,7 +26,7 @@ struct PDFEngine {
             run.stderr = "This PDF has no text layer, and no readable text was found in its pages."
             return run
         }
-        if ["txt", "md", "markdown"].contains(target) {
+        if DocumentEngine.plainTextTargets.contains(target) {
             try text.write(to: output, atomically: true, encoding: .utf8)
             return run
         }

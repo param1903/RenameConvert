@@ -160,6 +160,10 @@ writer, so the frame is taken as a PNG and ImageMagick writes the picture.
 | a photo | docx, odt, rtf, html, epub, tex, rst, org, ipynb, PDF — the picture is embedded |
 | text or a document | png, jpg, webp, heic, tiff, gif, bmp, avif, ico — one page |
 
+A photo cannot become a **`.md`**, **`.markdown`** or **`.txt`** file by itself: those are text, and
+the picture has no text to give. The app says so and points at `+ocr` — `scan+ocr.txt` reads the
+words out of the picture with Apple Vision instead.
+
 **LaTeX is a target, not a source.** Pandoc cannot *read* LaTeX, so a `.tex` file can only be
 written. A LaTeX file renamed to anything else — even `.md` — is refused in one plain sentence
 rather than being quietly renamed as if it were Markdown.
@@ -188,13 +192,14 @@ A simple Word, OpenDocument, RTF or HTML document renamed `.pdf` is printed by *
 so its fonts, sizes, alignment and margins survive. Documents with pictures, footnotes, equations
 or headers go through Pandoc instead. A **multi-page TIFF** becomes a **multi-page PDF** (every
 page kept); other picture targets use the first frame. A **scanned PDF** is read page by page
-with Apple Vision. **1,548 source → target pairs** are tested on a real Mac: 945 of them convert
-and the other 603 are refused in plain language with the original untouched. The full grid is in
+with Apple Vision. **1,548 source → target pairs** are tested on a real Mac: 952 of them convert
+and the other 596 are refused in plain language with the original untouched. The full grid is in
 [`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
 
 ### Speech to text
 
-Rename a recording so it ends in `.txt` (or `.md`) and it becomes the words that were said:
+Rename a recording so it ends in `.txt` (or `.md`, `.markdown`) and it becomes the words that were
+said:
 
 ```bash
 speech.m4a  →  speech.txt      # "speech.m4a renamed speech.txt"
@@ -411,12 +416,13 @@ No Xcode project exists on purpose: the whole build is `Package.swift` plus
 ```bash
 swift build -c release
 bash Tests/smoke_test.sh          # the behaviour suite
+bash Tests/make_fixtures.sh       # one real file per readable format
 bash Tests/matrix_test.sh         # every source × every target pair
 ```
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 371 checks, no network, no files left behind (one is skipped until Speech
+messages — 379 checks, no network, no files left behind (one is skipped until Speech
 Recognition is granted to the app).
 
 `Tests/matrix_test.sh` is the wide one: it builds one real file per readable
@@ -431,6 +437,10 @@ accept the job. It also verifies that a converted document's PDF no longer conta
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes
 cannot be identified is refused rather than reported as "already matching", and that a downloaded
 `.json` is ignored instead of logged as a failure.
+
+The matrix also **rebuilds the conversion tables in `docs/CONVERSIONS.md`** from its own
+results (`Tests/make_conversion_tables.py`), so every tick in those tables is measured rather
+than typed. If the tables and the app ever disagree, the tables are wrong.
 
 ## Troubleshooting
 

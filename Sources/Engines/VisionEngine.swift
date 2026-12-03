@@ -7,7 +7,11 @@ import Vision
 /// Triggered by an `ocr` modifier on a text target, e.g. `scan+ocr.txt`.
 struct VisionEngine {
     static let displayName = "Apple Vision"
-    static let textTargets: Set<String> = ["txt", "md"]
+    /// The formats the recognised text can be written into. `.markdown` is the same format as
+    /// `.md` — it has to be here too, or `scan+ocr.markdown` would be refused while
+    /// `scan+ocr.md` works. The list itself lives in `DocumentEngine.plainTextTargets`, so the
+    /// OCR rule, the transcription rule and the refusal cannot drift apart.
+    static let textTargets: Set<String> = DocumentEngine.plainTextTargets
 
     static func handles(_ parsed: ParsedFilename) -> Bool {
         parsed.has("ocr") && textTargets.contains(parsed.targetExtension)
@@ -54,6 +58,9 @@ struct VisionEngine {
             text = try recognise(source)
         } catch {
             run.exitCode = 1
+            // The row must say what went wrong in plain words, not "exit code 1". The reason
+            // goes in `message` (the row) and in `stderr` (the error log).
+            run.message = error.localizedDescription
             run.stderr = error.localizedDescription
             return run
         }
@@ -62,7 +69,8 @@ struct VisionEngine {
             try (text + "\n").write(to: output, atomically: true, encoding: .utf8)
         } catch {
             run.exitCode = 1
-            run.stderr = "Could not write the text file: \(error.localizedDescription)"
+            run.message = "Could not write the text file: \(error.localizedDescription)"
+            run.stderr = run.message ?? ""
         }
         return run
     }

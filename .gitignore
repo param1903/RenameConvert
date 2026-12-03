@@ -5,6 +5,10 @@ build/
 # macOS
 .DS_Store
 
+# Python (the table generator)
+__pycache__/
+*.pyc
+
 # Never commit anything that looks like a credential
 .env
 *.pem

@@ -14,7 +14,12 @@ import Speech
 /// use asks for permission (System Settings → Privacy & Security → Speech Recognition).
 enum SpeechEngine {
     static let displayName = "Apple Speech"
-    static let textTargets: Set<String> = ["txt", "md"]
+
+    /// The formats the transcript can be written into. `.markdown` is the same format as `.md`,
+    /// so it belongs here too — otherwise a recording renamed `.md` is transcribed and the same
+    /// recording renamed `.markdown` is refused as "not a document". The list itself lives in
+    /// `DocumentEngine.plainTextTargets`, so it cannot drift apart from the OCR rule.
+    static let textTargets: Set<String> = DocumentEngine.plainTextTargets
 
     /// Bounds a run: recognition has no timeout of its own and can sit for a minute and a half on
     /// a recording with no speech in it. Twice the length of the audio, floored and capped.

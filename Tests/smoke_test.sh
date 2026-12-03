@@ -932,6 +932,11 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
     contains "speech: +transcribe is accepted for .md" "$(RENAMECONVERT_SPEECH_FAKE='notes' "$BIN" --convert "$TMP/voice+transcribe.md" 2>&1)" "[SUCCESS]"
     contains "speech: +transcribe wrote the .md file" "$(cat "$TMP/voice.md")" "notes"
 
+    # .markdown is the same format as .md: a recording renamed .markdown is transcribed too.
+    cp "$TMP/speech.aiff" "$TMP/voice.markdown"
+    contains "speech: a recording can become .markdown" "$(RENAMECONVERT_SPEECH_FAKE='notes' "$BIN" --convert "$TMP/voice.markdown" 2>&1)" "[SUCCESS]"
+    contains "speech: the .markdown file has the transcript" "$(cat "$TMP/voice.markdown")" "notes"
+
     cp "$TMP/speech.aiff" "$TMP/read+ocr.txt"
     contains "speech: +ocr on a recording points at the .txt name" "$("$BIN" --convert "$TMP/read+ocr.txt" 2>&1)" "To turn speech into text, rename it to read.txt"
     magick -size 20x20 xc:white "$TMP/pic.png" 2>/dev/null
@@ -1083,7 +1088,7 @@ else
     skip "privacy-check hook (the GPS fixture or python3 is missing)"
 fi
 
-echo "▸ 25/25 The bugs the pairing matrix found…"
+echo "▸ 25/25 The bugs the pairing matrix found (and two more)…"
 
 # --- The size limit on a recording was ignored: the row claimed "1mb" on a 2.1 MB file. ---
 if command -v ffmpeg >/dev/null 2>&1; then
@@ -1200,6 +1205,24 @@ contains "LaTeX: a renamed .md is refused, not quietly renamed" \
 cp "$TMP/fix25-paper.tex" "$TMP/fix25-paper2.tex"
 contains "LaTeX: a .tex file is left exactly as it is" \
     "$("$BIN" --convert "$TMP/fix25-paper2.tex" 2>&1)" "No conversion needed"
+
+# --- A picture asking for text needs +ocr — and .markdown behaves like .md. ---
+cp "$TMP/fix25-pic.png" "$TMP/fix25-ocr.md"
+contains "picture to text: .md asks for +ocr" \
+    "$("$BIN" --convert "$TMP/fix25-ocr.md" 2>&1)" "+ocr.md"
+cp "$TMP/fix25-pic.png" "$TMP/fix25-ocr.markdown"
+contains "picture to text: .markdown asks for +ocr too" \
+    "$("$BIN" --convert "$TMP/fix25-ocr.markdown" 2>&1)" "+ocr.markdown"
+cp "$TMP/fix25-pic.png" "$TMP/fix25-ocr.txt"
+contains "picture to text: .txt asks for +ocr" \
+    "$("$BIN" --convert "$TMP/fix25-ocr.txt" 2>&1)" "+ocr.txt"
+
+# --- An OCR run that finds no words says so in the row, not "exit code 1". ---
+cp "$TMP/fix25-pic.png" "$TMP/fix25-blank+ocr.txt"
+OUT="$("$BIN" --convert "$TMP/fix25-blank+ocr.txt" 2>&1)"
+contains "ocr: no readable text is explained in the row" "$OUT" "No readable text was found"
+check "ocr: no raw engine error in the row" "[[ \"\$OUT\" != *\"failed with exit code\"* ]]"
+check "ocr: the original is untouched" "[[ -f '$TMP/fix25-blank+ocr.txt' ]]"
 
 # Remove only what this run put in the Trash; anything already there is left alone.
 # Birth time, not modification time: moving a file to the Trash preserves its original mtime, so

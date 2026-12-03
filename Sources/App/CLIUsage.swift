@@ -35,8 +35,8 @@ enum CLIUsage {
           documents: md markdown docx odt rtf html epub tex txt rst org ipynb pdf
           PDF:       a simple document is printed by macOS; Markdown and picture-heavy
                      documents need tectonic
-          OCR:       image renamed to name+ocr.txt or name+ocr.md
-          speech:    recording or video renamed to name.txt (Apple Speech, on this Mac)
+          OCR:       image renamed to name+ocr.txt, name+ocr.md or name+ocr.markdown
+          speech:    recording or video renamed to name.txt (or .md, .markdown) — Apple Speech
           photos:    a photo renamed to .pdf becomes a one-page PDF (ImageMagick)
           originals: +keep leaves the original next to the converted file
         """
