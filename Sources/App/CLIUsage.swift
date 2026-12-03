@@ -20,6 +20,7 @@ enum CLIUsage {
           --explain <error>       Show the guidance a failed conversion would give
           --folder <path>         Apply a folder's +modifiers to the pictures inside it
           --presets [defaults]    Show the active shortcuts (or the built-in list)
+          --speech [languages]    Show the Speech Recognition permission (the app asks for it)
           --login status|on|off   Show or set "open at login"
 
         Supported now:
@@ -28,6 +29,7 @@ enum CLIUsage {
           audio:     mp3 m4a aac wav flac ogg aiff
           documents: md docx odt rtf html epub tex txt pdf (pdf needs tectonic)
           OCR:       image renamed to name+ocr.txt or name+ocr.md
+          speech:    recording or video renamed to name.txt (Apple Speech, on this Mac)
           photos:    a photo renamed to .pdf becomes a one-page PDF (ImageMagick)
           originals: +keep leaves the original next to the converted file
         """

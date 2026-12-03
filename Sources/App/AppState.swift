@@ -196,6 +196,18 @@ final class AppState: ObservableObject {
     func insert(_ record: ConversionRecord) {
         records.insert(record, at: 0)
         records = Array(records.prefix(Self.maxRecords))
+        // QA switch: append every row where a suite (or a person) can read it. Used when a
+        // conversion fails inside the app and the popover is not at hand.
+        if let path = ProcessInfo.processInfo.environment["RENAMECONVERT_QA_LOG"] {
+            let line = "\(record.status.rawValue) | \(record.sourceName) | \(record.message)\n"
+            if let handle = FileHandle(forWritingAtPath: path) {
+                handle.seekToEndOfFile()
+                handle.write(Data(line.utf8))
+                try? handle.close()
+            } else {
+                try? line.write(toFile: path, atomically: true, encoding: .utf8)
+            }
+        }
     }
 
     /// Empties the history list. "Undo Last" keeps working — it is a separate safety net.

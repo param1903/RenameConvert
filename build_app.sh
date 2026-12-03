@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="RenameConvert"
-VERSION="0.6.2"
+VERSION="0.7.0"
 BUNDLE_ID="com.param.renameconvert"
 MIN_MACOS="14.0"
 APP_BUNDLE="build/${APP_NAME}.app"
@@ -86,6 +86,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<PLIST
     <string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Renaming a recording to name.txt turns it into text. Recognition happens on this Mac; the recording is never sent anywhere.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Local utility — no warranty. Originals are moved to the Trash, never deleted.</string>
 </dict>

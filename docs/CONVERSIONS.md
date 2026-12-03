@@ -98,6 +98,22 @@ palette pass so the colours survive). 96 pairs.
 Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pairs. (`.ogg` is written as Ogg Opus, because this FFmpeg has no Vorbis encoder. `.aiff` and
 `.aif` are the same format and are written as 16-bit PCM.)
 
+## 7. Speech → text (Apple Speech, in-process, on this Mac)
+
+Sources: any recording FFmpeg can read, and any video with a soundtrack. Target: **txt, md**.
+
+    speech.m4a  →  speech.txt      # "rename talk.m4a to talk.txt"
+    voice+transcribe.m4a → voice.txt
+    clip.mp4    →  clip.txt        # the soundtrack
+
+Recognition is **forced on-device** (`requiresOnDeviceRecognition = true`): a language whose model
+is not installed on the Mac is refused with where to get it, never sent to Apple. The first use
+asks once for permission (System Settings → Privacy & Security → Speech Recognition). Long
+recordings are accumulated stretch by stretch, so a three-minute file is not reduced to its last
+minute. One recognition runs at a time; a batch is queued. A recording with no speech fails with
+"No speech was found" rather than writing an empty file. Check what is available with
+`RenameConvert --speech` and `RenameConvert --speech languages`.
+
 ---
 
 ## Modifiers (add after a `+`, before the dot)
@@ -113,7 +129,8 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pai
 | `+force` | with a video height, allow scaling up (adds no detail) | video |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size (quality first, then pixels) | pictures |
-| `+privacy` | remove GPS, camera and author details — keep exposure, lens and orientation | .jpg, .png, .tiff, .heic |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and embedded-picture details | .jpg, .png, .tiff, .heic; .pdf, .docx, .odt, .epub, .rtf, .html |
+| `+transcribe` | turn a recording or a video's sound into text (the `.txt` name alone already does this) | audio, video |
 | `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
 | `+50%` | scale both sides by 50% | pictures |
 | `+keep` | leave the original next to the new file (clean name when the format changes) | everything |
@@ -134,6 +151,31 @@ The name is the instruction, so a modifier the file cannot honour is an error, n
 on a picture says it has no sound; `+privacyy` is answered with "Did you mean +privacy?". The file
 is left completely untouched. `+ocr` on a picture that is not becoming `.txt`/`.md` explains the
 name to use instead.
+
+### Document privacy
+
+`+privacy` removes the author, company, title, dates and software fields, and the details inside any
+picture the document carries:
+
+| format | what is removed |
+|--------|-----------------|
+| pdf | the Info dictionary (author, creator, producer, dates), the XMP stream, EXIF/IPTC in embedded JPEGs |
+| docx | `docProps/` (author, company, software), comment and tracked-change authors, EXIF in `word/media/` |
+| odt | `meta.xml`, `settings.xml` (a printer name can live there), `Thumbnails/`, EXIF in `Pictures/` |
+| epub | `dc:creator`, `dc:contributor`, `dc:date`, iTunes/Calibre leftovers, EXIF in the book's pictures |
+| rtf | the `{\info ...}` group and the revision-author table |
+| html | `<meta>` tags naming the author or the generator |
+
+The PDF rewrite keeps the file's byte length: metadata objects become `null` and their references
+become spaces, so every cross-reference offset stays valid and the old bytes are gone from the file
+rather than merely unreferenced. ZIP-backed documents are unpacked, edited and repacked with the
+`mimetype` still first for ODF and EPUB, then checked with `unzip -t` before they replace the
+original.
+
+A same-format `report+privacy.pdf` is not a conversion at all: the file is copied and its
+properties removed. `+privacy` on a plain-text file says there is nothing to remove, and a format
+that can hold neither the picture nor the document properties (a `.gif`, a spreadsheet) is refused
+with the reason.
 
 ### Your own shortcuts (local only)
 
@@ -157,7 +199,11 @@ shared. `RenameConvert --presets` shows the active list, `--presets defaults` th
 | pair | reason |
 |------|--------|
 | sound → picture | a sound file has no picture in it |
-| video / sound → document | same: no text to give |
+| video / sound → picture | a recording has no picture; a video's first frame is the route |
+| video / sound → any non-text document | rename it to `.txt` first: that is the speech-to-text route |
+| video / sound → spreadsheet | no table to write into |
+| `+privacy` on a spreadsheet or presentation | the format is not supported at all, so nothing is claimed about it |
+| `+privacy` on a plain-text file | there is no hidden property to remove, and the row says so |
 | picture / document → video | making video from stills is a different app |
 | spreadsheet (.xlsx) → anything | needs a spreadsheet renderer; the app says so and changes nothing |
 | presentation (.pptx) → anything | same: needs PowerPoint, Keynote or LibreOffice |
@@ -165,5 +211,6 @@ shared. `RenameConvert --presets` shows the active list, `--presets defaults` th
 
 ## Totals
 
-480+ usable source→target pairs, plus 10 modifiers. All of it runs on this Mac with the four tools
-already installed (ImageMagick, FFmpeg, Pandoc, Tectonic), plus librsvg for SVG drawings.
+480+ usable source→target pairs, plus 11 modifiers. All of it runs on this Mac with the four tools
+already installed (ImageMagick, FFmpeg, Pandoc, Tectonic), plus librsvg for SVG drawings, plus the
+macOS frameworks (Vision for OCR, Speech for transcription, PDFKit for PDF, ImageIO for privacy).

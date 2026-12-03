@@ -13,7 +13,7 @@ enum ModifierRules {
 
     /// Modifiers that are real words. Used to catch typos and to stop a preset from
     /// taking the name of a built-in.
-    static let reserved: Set<String> = ["min", "privacy", "ocr", "keep", "mute", "force"]
+    static let reserved: Set<String> = ["min", "privacy", "ocr", "transcribe", "keep", "mute", "force"]
 
     static func kind(detected: String?) -> Kind? {
         guard let detected else { return nil }
@@ -47,7 +47,7 @@ enum ModifierRules {
     // MARK: - Tokens
 
     private enum Token: Equatable {
-        case keep, min, privacy, ocr, mute, force
+        case keep, min, privacy, ocr, transcribe, mute, force
         case quality(Int)
         case pixels(Double)
         case percent(Double)
@@ -63,6 +63,7 @@ enum ModifierRules {
         case "min": return .min
         case "privacy": return .privacy
         case "ocr": return .ocr
+        case "transcribe": return .transcribe
         case "mute": return .mute
         case "force": return .force
         default: break
@@ -115,6 +116,8 @@ enum ModifierRules {
                     return "“+ocr” writes the text into a .txt or .md file. Rename it to \(stem)+ocr.txt."
                 }
                 return nil
+            case .transcribe:
+                return "“+transcribe” is for sound and video. To read text out of a picture, rename it to \(stem)+ocr.txt."
             case .height(let value):
                 return "“+\(raw)” is a video height (\(value) px tall). For a picture, use +1200px for the longest side, or +50% to scale both sides."
             case .mute:
@@ -136,7 +139,12 @@ enum ModifierRules {
             case .privacy:
                 return "“+privacy” cleans photo metadata; a video keeps its own metadata and cannot be cleaned this way. Nothing was changed."
             case .ocr:
-                return "“+ocr” reads text from a picture; it does not transcribe sound."
+                return "“+ocr” reads text from a picture. To turn speech into text, rename it to \(stem).txt."
+            case .transcribe:
+                guard VisionEngine.textTargets.contains(target) else {
+                    return "“+transcribe” writes a text file. Rename it to \(stem)+transcribe.txt."
+                }
+                return nil
             case .quality(let value):
                 return "“+\(value)” is a picture quality setting. For a video, use +720p or +5mb."
             case .pixels, .percent:
@@ -162,7 +170,12 @@ enum ModifierRules {
             case .privacy:
                 return "“+privacy” cleans photo metadata. An audio file has none of that."
             case .ocr:
-                return "“+ocr” reads text from a picture; it does not transcribe sound."
+                return "“+ocr” reads text from a picture. To turn speech into text, rename it to \(stem).txt."
+            case .transcribe:
+                guard VisionEngine.textTargets.contains(target) else {
+                    return "“+transcribe” writes a text file. Rename it to \(stem)+transcribe.txt."
+                }
+                return nil
             case .unknown:
                 return nil
             }
@@ -171,7 +184,16 @@ enum ModifierRules {
             switch parsed {
             case .keep:
                 return nil
-            case .min, .privacy, .ocr, .quality, .pixels, .percent, .height, .size, .bitrate,
+            case .privacy:
+                guard DocumentScrubber.supported.contains(target)
+                        || DocumentScrubber.textTargets.contains(target)
+                        || MetadataScrubber.supported.contains(target) else {
+                    return "“+privacy” cannot clean a .\(target) file. Nothing was changed."
+                }
+                return nil
+            case .transcribe:
+                return "“+transcribe” listens to sound and video, not to a document."
+            case .min, .ocr, .quality, .pixels, .percent, .height, .size, .bitrate,
                  .mute, .force:
                 let what = kind == .pdf ? "PDF pages" : "Documents"
                 return "\(what) do not take picture, video or audio settings. The modifier “+\(raw)” was not applied. Nothing was changed."

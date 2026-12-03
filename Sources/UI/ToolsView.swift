@@ -17,7 +17,7 @@ struct ToolsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Conversion Tools").font(.headline)
-                Text("Six free command-line tools handle the heavy formats; macOS supplies the PDF and OCR engines. This list is checked every time you open it — anything Missing can be downloaded here.")
+                Text("Six free command-line tools handle the heavy formats; macOS supplies the PDF, OCR and speech engines. This list is checked every time you open it — anything Missing can be downloaded here.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -102,6 +102,7 @@ struct ToolsView: View {
             builtInRow("PDFKit", "Reads text from PDFs; joins multi-page PDFs")
             builtInRow("macOS text engine", "Prints Word, ODT, RTF and HTML with their own fonts")
             builtInRow("Apple Vision", "Reads the text in a picture with +ocr")
+            builtInRow("Apple Speech", "Turns a recording's speech into text, on this Mac (asks once for permission)")
         }
     }
 

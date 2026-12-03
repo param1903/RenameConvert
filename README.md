@@ -160,6 +160,7 @@ want; the bytes decide how it is done.
 | mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts | other video formats, mp3/m4a/aac/wav/flac/ogg/opus, a still frame, animated gif |
 | gif (animated) | mp4 and the other video formats |
 | mp3, m4a, aac, wav, flac, ogg, opus, aiff | any of those |
+| a recording, or a video's soundtrack | txt, md — speech to text, on this Mac |
 
 **Deliberately not supported:** camera RAW (DNG/CR2/NEF), Apple Pages/Keynote/Numbers,
 spreadsheets (XLSX/CSV), archives (ZIP/RAR/7z), fonts and 3D models. Each needs another engine,
@@ -172,6 +173,31 @@ page kept); other picture targets use the first frame. A **scanned PDF** is read
 with Apple Vision. **400+ source → target pairs**, each exercised on a real Mac; the full grid is
 in [`docs/CONVERSIONS.md`](docs/CONVERSIONS.md).
 
+### Speech to text
+
+Rename a recording so it ends in `.txt` (or `.md`) and it becomes the words that were said:
+
+```bash
+speech.m4a  →  speech.txt      # "speech.m4a renamed speech.txt"
+voice+transcribe.m4a → voice.txt
+clip.mp4    →  clip.txt        # a video's soundtrack
+```
+
+It uses **Apple Speech**, on this Mac: nothing is uploaded, and no model is downloaded by the app.
+The first recording asks for permission once (System Settings → Privacy & Security → Speech
+Recognition); until it is granted, the row says so and nothing is written. A language whose
+on-device model is not installed is refused with where to get it, rather than being sent to Apple
+— recognition is *forced* to stay on-device. macOS already had an on-device model for this Mac's
+language (English), so no setup was needed here; you can check with `RenameConvert --speech` and
+list the installed languages with `RenameConvert --speech languages`.
+
+Because the app is signed locally rather than with an Apple certificate, macOS may ask for Speech
+Recognition again after an update — allow it once more and it works as before.
+
+Long recordings are read in pieces and the pieces joined, so a three-minute file is not reduced to
+its last minute. A recording with no speech in it fails with "No speech was found" instead of
+writing an empty file.
+
 ### Modifiers
 
 Add them after a `+` in the filename, before the extension. The converted file gets the clean name.
@@ -182,9 +208,10 @@ Add them after a `+` in the filename, before the extension. The converted file g
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size — quality first, then pixels | pictures |
-| `+privacy` | remove GPS, camera and author details — keep exposure, lens and orientation | .jpg, .png, .tiff, .heic |
+| `+privacy` | pictures: remove GPS, camera and author details, keep exposure. Documents: remove author, company, software and picture details | .jpg, .png, .tiff, .heic; and .pdf, .docx, .odt, .epub, .rtf, .html |
 | `+50%` | scale both sides by 50% | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
+| `+transcribe` | turn a recording or a video's sound into `.txt` / `.md` (not needed — `name.txt` alone does it) | audio, video |
 | `+mute` | drop the sound track | video |
 | `+5mb`, `+500kb`, `+1.5gb` | keep the file under that size | video |
 | `+480p` (144–2160) | scale the video **down** to that height | video |
@@ -201,23 +228,34 @@ does not gain detail — nothing can invent it.
 Audio upscaling is refused instead of faked: renaming a 128 kbps file to `+256kbps` explains that
 re-encoding cannot add quality, and changes nothing.
 
-**`+privacy`** removes what identifies you or the device — GPS, camera make and model, serial
-numbers, the dates taken, the author and any software notes — while keeping the photograph's own
-settings (exposure, aperture, ISO, focal length, lens, orientation). The picture is not re-encoded
-on JPEG, TIFF and HEIC: only its metadata is rewritten, so quality is untouched. PNG is the one
-exception; PNG has nowhere to keep the camera settings that macOS will honour, so a cleaned PNG
-keeps the pixels and loses the settings. `.avif` and `.webp` cannot be rewritten safely and are
-refused with a message rather than silently left dirty. `+privacy` is for pictures only; a video
-keeps its own metadata, so that is refused too.
+**`+privacy`** removes what identifies you or the device. On a picture that is GPS, the camera
+make and model, serial numbers, the dates taken, the author and any software notes — while keeping
+the photograph's own settings (exposure, aperture, ISO, focal length, lens, orientation). The
+picture is not re-encoded on JPEG, TIFF and HEIC: only its metadata is rewritten, so quality is
+untouched. PNG is the one exception; PNG has nowhere to keep the camera settings that macOS will
+honour, so a cleaned PNG keeps the pixels and loses the settings. `.avif` and `.webp` cannot be
+rewritten safely and are refused with a message rather than silently left dirty.
+
+On a **document** it removes the author, company, title, dates and software fields, and the
+details inside any picture the document carries:
+
+| Format | What is removed |
+|--------|-----------------|
+| PDF | the Info dictionary (author, creator, producer, dates) and the XMP metadata stream; EXIF/IPTC in embedded JPEGs |
+| docx | `docProps/` (author, company, software), comment and tracked-change authors, EXIF in `word/media/` pictures |
+| odt | `meta.xml`, `settings.xml` (can hold a printer name), thumbnails, EXIF in `Pictures/` |
+| epub | `dc:creator`, `dc:contributor`, `dc:date`, iTunes/Calibre leftovers, EXIF in the book's pictures |
+| rtf | the `{\info ...}` group (author, company, dates) and the revision-author table |
+| html | `<meta>` tags naming the author or the generator |
+
+The PDF rewrite is byte-for-byte in length: metadata objects are replaced by `null` and their
+references by spaces, so the cross-reference table stays valid and the old values are gone from the
+file, not merely unreferenced.
 
 **Privacy is a promise about the result.** It is refused whenever the result could still carry the
-photo's details — a photo saved as `.pdf`, `.docx` or another container embeds the original bytes,
-and a PDF or Word file converted *to* a picture brings its own metadata along. In those cases the
-row says so and nothing is written, rather than labelling an untouched file "privacy".
-
-Documents themselves are not scrubbed: removing the author, title and producer from a PDF or the
-document properties from a Word file is a separate job, and `+privacy` on a document is refused
-instead of pretending.
+details — a picture saved as `.gif`, a video or audio file's own metadata, a document format with
+no place to remove them — and the row says why instead of labelling an untouched file "privacy". A
+plain-text file has nowhere to hide a name, and `+privacy` on one says so.
 
 Modifiers combine: `holiday+min+720p.mp4`. The picture modifiers also work on a **folder** name,
 applying to every picture inside it — see [A whole folder at once](#a-whole-folder-at-once).
@@ -319,7 +357,8 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 222 checks, no network, no files left behind. The last group renames a file and
+messages — 261 checks, no network, no files left behind (one is skipped until Speech
+Recognition is granted to the app). The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes
@@ -337,6 +376,12 @@ items into the `«` overflow area. Quit a menu bar app or two to free some space
 **A folder is not being watched.** macOS remembers folder permissions per app
 location. Keep the app in `/Applications`, then re-tick the folder in
 **Settings → Folders** and allow the prompt.
+
+**"RenameConvert is not allowed to use Speech Recognition".** Open **System Settings →
+Privacy & Security → Speech Recognition** and switch RenameConvert on, then rename the recording
+again. Recognition always happens on this Mac; nothing is uploaded. A language whose model is not
+installed is refused — turn on Dictation for it in **Keyboard → Dictation** (the model downloads
+once), or see which languages are ready with `RenameConvert --speech languages`.
 
 **The first PDF or OCR takes a while.** A LaTeX-based PDF (Markdown, plain text, or a document
 with pictures) needs Tectonic, which downloads its TeX bundle on first use (a few minutes, once).

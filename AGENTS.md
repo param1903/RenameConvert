@@ -37,7 +37,10 @@ Sources/Core/     FolderWatcher.swift (+ OutputGuard), FolderPlan.swift, FolderJ
                   (runs it, then trashes the original), ConversionRecord.swift (+ AppInfo,
                   ConversionOutcome, diagnostic report), BackupManager.swift, FolderCatalog.swift
 Sources/Engines/  BinaryResolver.swift, CommandRunner.swift, ToolInstaller.swift, ImageEngine.swift,
-                  MediaEngine.swift, DocumentEngine.swift (pandoc), PDFEngine.swift (PDFKit: read a
+                  MediaEngine.swift, SpeechEngine.swift (Apple Speech, on-device transcription),
+                  DocumentEngine.swift (pandoc), MetadataScrubber.swift (picture privacy),
+                  DocumentScrubber.swift (privacy for pdf/docx/odt/epub/rtf/html),
+                  PDFEngine.swift (PDFKit: read a
                   PDF, or typeset a one-page PDF and render it), RichTextPDFEngine.swift (macOS
                   text engine: prints a simple docx/odt/rtf/html with its own fonts), VisionEngine.swift
 Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift (tabs), ToolsView.swift, AboutView.swift
@@ -262,8 +265,8 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   the picture and then fail with a vague error. Use `parsed.typedExtension`, not `target`, when the
   question is what will be on disk. A photo→PDF/DOCX embeds the original bytes; those cases used to
   be labelled "privacy" and are now refused.
-- Documents are not scrubbed. `+privacy` on a `.pdf`/`.docx` source is refused as "pictures only".
-  Removing PDF `/Author`, `/Producer` and XMP, or DOCX `docProps`, is a separate feature.
+- Documents **are** scrubbed now — see "Document privacy (2026-12-03)" below. The old rule
+  ("pictures only") is gone; do not restore it.
 - **`PresetStore`** reads `name = +mod+mod` lines from `UserDefaults` suite
   `com.param.renameconvert` key `modifierPresets`, expands up to four nested levels and stops on a
   cycle. `RENAMECONVERT_PRESETS` overrides the text for QA so the suite never touches the user's
@@ -339,6 +342,91 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   `ianare/exif-samples` set, resized). Assertions use `magick identify -verbose`, so the check is
   independent of the code that wrote the file.
 
+## Document privacy (2026-12-03)
+
+- `DocumentScrubber.supported` = **pdf, docx, odt, epub, rtf, html/htm**. `textTargets`
+  (txt/md/markdown/rst/org/tex/ipynb) are "nothing to remove" — a conversion to them cannot carry
+  the source's properties, and `+privacy` on a text file says so rather than doing nothing.
+- **PDF is edited in place, byte-length preserving.** `/Info` and `/Metadata` references are
+  overwritten with spaces; the referenced objects become `n 0 obj\nnull\nendobj` padded with
+  spaces; `/ID [ ... ]` is blanked. Every xref offset stays valid and the old bytes are gone, not
+  just unreferenced. Embedded JPEGs are found through `/DCTDecode`, walked segment by segment, and
+  **APP1 (EXIF/XMP) and APP13 (IPTC) markers are flipped to COM (`0xE1/0xED` → `0xFE`)** — decoders
+  skip COM, and no length changes. This is how `photo+privacy.pdf` and `photo+privacy.docx` are now
+  clean; before, the embedded picture kept its GPS.
+- **ZIP-backed documents are unpacked, edited and repacked with `/usr/bin/zip`.** ODF and EPUB get
+  `mimetype` stored first (`zip -0` then `-r -x mimetype`) because readers require it. The repack is
+  checked with `unzip -t` before it replaces the original. **Do not skip the integrity check.**
+- docx: `docProps/` and `word/people.xml` are deleted; their `<Override>` in `[Content_Types].xml`
+  and `<Relationship>` in `_rels/.rels` are removed too; `w:author`/`w:initials`/`w15:author` are
+  stripped from every part (comments, tracked changes); `word/media/*` pictures go through
+  `MetadataScrubber`.
+- odt: `meta.xml` is replaced with an empty `<office:meta/>`, `settings.xml` (printer name) and
+  `Thumbnails/` are deleted, `Pictures/*` scrubbed. epub: `dc:creator`/`dc:contributor`/`dc:date`
+  removed from the `.opf`, iTunes/Calibre leftovers deleted, pictures scrubbed. rtf: the `{\info}`
+  and `{\*\revtbl}` groups are removed with a brace/escape-aware scanner (`\{`, `\}`, `\'hh`).
+  html: `<meta>` tags naming an author, generator or creator are removed.
+- **The router guard is about the result, not the label.** Picture source: target must be
+  `MetadataScrubber.supported` or `DocumentScrubber.supported`. Document source: clean document,
+  clean picture, or plain text. Both `ModifierRules` and the router enforce it — **keep them in
+  step**; forgetting `MetadataScrubber.supported` in `ModifierRules` is exactly what made
+  `page+privacy.jpg` fail while the router allowed it.
+- After a conversion the router scrubs again when the plan's engine did not (a picture rendered
+  from a PDF, a document written by pandoc). `plan.engine != ImageEngine/DocumentScrubber` is the
+  guard against doing it twice.
+- A picture that is *becoming* a document is allowed and verified: PDF/JPEG markers, docx media.
+
+## Speech to text (2026-12-03)
+
+- `SpeechEngine` uses `SFSpeechURLRecognitionRequest` with
+  **`requiresOnDeviceRecognition = true`, always** — without it the framework uploads the recording
+  to Apple whenever the local model is missing. `supportsOnDeviceRecognition` is checked *before*
+  asking for permission, so a language that would have to go to a server never raises a dialog.
+- Permission: `NSSpeechRecognitionUsageDescription` is written by `build_app.sh`; the app asks on
+  first use. A bare CLI binary has no bundle identity, so **it does not prompt** — it reports the
+  current answer. `RENAMECONVERT_SPEECH_PROMPT=1` forces a request; `=0` never asks (QA).
+  `RENAMECONVERT_SPEECH_FAKE=<text>` replaces recognition entirely, so routing and the written file
+  are testable without the dialog.
+- `RENAMECONVERT_SPEECH_LOCALE` pins the language. Otherwise the system locale is used if its model
+  is on this Mac; else the same language in another region (`en_IN` → `en_US`); else refuse with the
+  installed list from `--speech languages`.
+- One recognition at a time (an `NSLock`): a batch otherwise answers most files "No speech
+  detected". Partial results are accumulated stretch by stretch, so a long recording is not reduced
+  to its last minute. Timeout `min(max(2×duration, 30s), 600s)` because silence otherwise hangs.
+- Silence is `kAFAssistantErrorDomain` 1110, which has no name in the SDK.
+- Routing: a media source with a txt/md target is a transcription (`FileSignature.refusal` takes a
+  `transcribes:` flag so the "sound cannot become a document" rule steps aside). `+transcribe` is
+  accepted and named in the modifier rules; `+ocr` on a recording points at the `.txt` name instead.
+- **The recogniser opens the file by its extension.** Handing it `talk.txt` (which really holds M4A)
+  is answered `Speech recognition failed on talk.txt: Cannot Open` — for every format and language.
+  `stageCopy` copies the source to a temporary file named with its *real* format (`FileSignature
+  .detect`) and recognises that; the copy is deleted afterwards. **Never pass the source URL
+  straight to `SFSpeechURLRecognitionRequest`** — the name is always a text extension here.
+- **Permission and ad-hoc signing.** TCC keys speech recognition to the code signature, and this app
+  is ad-hoc signed, so **every rebuild invalidates a previous grant** — the app has to be allowed
+  again after a code change. The dialog only appears for the app launched by LaunchServices
+  (`open -a`); a binary executed from a terminal is attributed to the caller, whose Info.plist has no
+  usage description, and macOS *kills* it (crash report `termination.namespace = TCC`). That is why
+  the CLI never asks.
+- QA switches for the permission-gated path: `RENAMECONVERT_SPEECH_PROBE=<file>` makes `--speech`
+  write the app's own answer (status + language) to a file; `RENAMECONVERT_QA_LOG=<file>` appends
+  every conversion row. Pass them with `launchctl setenv` before `open -a`, and unset afterwards.
+  Verified end-to-end this way: `rc-speech-final.txt` (M4A bytes) → `The quick brown Fox jumps over
+  lazy dog`, original to the Trash as `rc-speech-final-original.m4a`.
+
+## Testing notes — Trash cleanup (2026-12-03)
+
+- The suite deletes only the originals it created, with
+  `find "$HOME/.Trash" -maxdepth 1 -type f -name '*-original*' -Bnewer "$STAMP" -delete`.
+  **`-newer` does not work**: moving a file to the Trash preserves its original modification time,
+  so every run used to leave its residue behind (180 files had piled up before this was found).
+  Birth time (`-Bnewer`, = `-newerBm`) is the moment it entered the Trash.
+- The suite covers one check it may have to skip on a machine where Speech Recognition has not been
+  granted: the real transcript. Routing, the written file, the Trash name and the refusals are
+  always checked (with `RENAMECONVERT_SPEECH_FAKE`). The real recognition and the staging copy are
+  verified through the app with `RENAMECONVERT_QA_LOG`, not from the command line, because the
+  command line has a different TCC identity.
+
 ## Testing notes (2026-12-02)
 
 - **`FileSignature.alreadyMatches` now takes the source URL.** Plain text covers several real
@@ -347,7 +435,7 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **Ogg and Opus are the same container family** in `accepts`; writing `.ogg` produces Opus.
 - **The smoke suite owns its Trash.** It stamps the start time and deletes only `*-original*`
   entries newer than that stamp; anything already in the Trash is left alone.
-- **Section numbering is 1/21 … 21/21**; keep it when adding sections.
+- **Section numbering is 1/23 ... 23/23**; keep it when adding sections.
 
 ## Folders (multi-folder watching)
 
@@ -411,6 +499,18 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.7.0** — two features. **Speech to text**: a recording or a video's sound renamed
+  to `.txt`/`.md` is transcribed by Apple's Speech framework, forced on-device; the first use asks
+  for permission once; a language whose model is missing is refused, never uploaded. **Document
+  privacy**: `+privacy` now cleans PDF (`/Info`, XMP, and EXIF/IPTC in embedded JPEGs by flipping
+  APP1/APP13 markers to COM), docx (`docProps/`, comment authors, `word/media/` pictures), odt
+  (`meta.xml`, `settings.xml`, thumbnails, `Pictures/`), epub (`dc:creator`/`contributor`/`date`,
+  leftovers, pictures), rtf (`{\info}` + revision table) and html (author/generator meta). A format
+  that cannot be cleaned is refused by name. Suite 261 (one check skipped until Speech Recognition
+  is granted). **Next:** run the suite with Speech permission granted (or
+  `RENAMECONVERT_SPEECH_BIN=/Applications/RenameConvert.app/Contents/MacOS/RenameConvert`) to
+  exercise the real transcript path.
 
 - **2026-12-03 — v0.6.2** — `+privacy` is now a promise about the *result*: a photo becoming a
   PDF/Word/GIF/WebP/`heif` embeds its metadata and is refused before any work, and a PDF/Word page

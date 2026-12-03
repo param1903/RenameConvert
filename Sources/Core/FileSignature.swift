@@ -4,7 +4,10 @@ import Foundation
 /// Used to skip ordinary renames (`photo.jpg` → `holiday.jpg` needs no conversion).
 enum FileSignature {
     /// Plain-language refusals for pairings no engine can handle, or nil when the pair is fine.
-    static func refusal(source: URL, detected: String?, target: String, stem: String, hasOCR: Bool) -> String? {
+    /// `transcribes` is set when a recording is being turned into text on purpose, so the
+    /// "sound cannot become a document" rule steps aside for the speech engine.
+    static func refusal(source: URL, detected: String?, target: String, stem: String, hasOCR: Bool,
+                        transcribes: Bool = false) -> String? {
         guard let detected else { return nil }
         if detected == "zip" {
             switch DocumentEngine.zipFormat(source) {
@@ -29,8 +32,8 @@ enum FileSignature {
         if ImageEngine.supported.contains(target), MediaEngine.audioTargets.contains(detected) {
             return "This is a sound file, not a picture — it cannot become a .\(target)."
         }
-        // A video or a sound file is not a document either.
-        if DocumentEngine.supported.contains(target), MediaEngine.readable.contains(detected) {
+        // A video or a sound file is not a document either — unless it is being listened to.
+        if !transcribes, DocumentEngine.supported.contains(target), MediaEngine.readable.contains(detected) {
             return "This is a \(MediaEngine.videoTargets.contains(detected) ? "video" : "sound") file — it cannot become a document."
         }
         return nil

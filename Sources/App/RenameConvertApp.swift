@@ -1,4 +1,5 @@
 import AppKit
+import Speech
 import SwiftUI
 
 @main
@@ -11,6 +12,9 @@ enum RenameConvertLauncher {
         if let exitCode = CLI.handle(Array(CommandLine.arguments.dropFirst())) {
             exit(exitCode)
         }
+        // This is the app proper (launched normally), so it is the one process allowed to raise
+        // the one-time Speech Recognition prompt.
+        SpeechEngine.allowPromptFromApp()
         let app = NSApplication.shared
         let delegate = AppDelegate()
         Self.delegate = delegate
@@ -51,6 +55,8 @@ enum CLI {
             return FolderCommand.run(rest.first)
         case "--presets":
             return presets(rest.first)
+        case "--speech":
+            return speech(rest.first)
         case "--login":
             return login(rest.first)
         case "--render-pdf":
@@ -107,6 +113,32 @@ enum CLI {
             print("line \(problem.line) skipped: \(problem.reason)")
         }
         return problems.isEmpty ? 0 : 1
+    }
+
+    /// `--speech [status|request]` — is speech to text allowed, and is the model for the system
+    /// language on this Mac? `request` asks for permission (the one prompt); `status` never does.
+    private static func speech(_ which: String?) -> Int32 {
+        print("permission: \(SpeechEngine.statusName)")
+        print("language: \(SpeechEngine.locale.identifier)")
+        if let tag = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_LOCALE"] {
+            print("language source: RENAMECONVERT_SPEECH_LOCALE=\(tag)")
+        }
+        // The command line never asks: only the app can be granted speech recognition, and a
+        // terminal process that asks is killed by macOS instead of being prompted.
+        print("note: permission is requested by the app itself, not from the command line")
+        // QA probe: a process launched by LaunchServices can write its own answer somewhere the
+        // shell can read, because a directly executed binary gets a different TCC identity.
+        if let path = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_PROBE"] {
+            let text = "permission: \(SpeechEngine.statusName)\nlanguage: \(SpeechEngine.locale.identifier)\n"
+            try? text.write(toFile: path, atomically: true, encoding: .utf8)
+        }
+        if which == "languages" {
+            let installed = SpeechEngine.onDeviceLocales
+            print("on-device \(installed.count) of \(SFSpeechRecognizer.supportedLocales().count) offered languages")
+            for locale in installed.prefix(30) { print("  \(locale.identifier)") }
+            return installed.isEmpty ? 1 : 0
+        }
+        return 0
     }
 
     /// `--explain "<engine error>"` — the guidance a failure row would show, for QA.

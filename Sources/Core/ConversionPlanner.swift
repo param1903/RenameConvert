@@ -16,11 +16,44 @@ struct ConversionPlanner {
 
     func makePlan(source: URL, parsed: ParsedFilename, output: URL, detected: String?) -> Plan {
         let target = parsed.targetExtension
+        let isMedia = detected.map(MediaEngine.readable.contains) == true
+        // A recording (or a video's soundtrack) becoming text is a transcription, not the
+        // "sound cannot become a document" dead end.
+        let transcribes = isMedia && SpeechEngine.textTargets.contains(target)
 
         // Pairs no engine can handle are refused in plain language, before any engine runs.
         if let why = FileSignature.refusal(source: source, detected: detected, target: target,
-                                           stem: parsed.stem, hasOCR: parsed.has("ocr")) {
+                                           stem: parsed.stem, hasOCR: parsed.has("ocr"),
+                                           transcribes: transcribes) {
             return Plan(engine: "None", run: nil, reason: why)
+        }
+
+        // A plain-text file renamed to its own format with +privacy: there is no hidden property
+        // to remove, and pretending otherwise would be worse than saying so.
+        if parsed.has("privacy"), DocumentScrubber.textTargets.contains(target),
+           source.pathExtension.lowercased() == target {
+            return Plan(engine: "None", run: nil,
+                        reason: "A .\(target) file has no hidden properties to remove — the text itself is the document. Nothing was changed.")
+        }
+
+        // A document renamed to its own format with +privacy is not a conversion at all: copy it
+        // and remove the author, company and software fields in place.
+        if parsed.has("privacy"), DocumentScrubber.supported.contains(target),
+           DocumentScrubber.matches(detected: detected, extension: target),
+           source.pathExtension.lowercased() == target {
+            return Plan(engine: DocumentScrubber.displayName, run: {
+                try FileManager.default.copyItem(at: source, to: output)
+                var run = EngineRun()
+                do {
+                    try DocumentScrubber.scrub(output)
+                } catch {
+                    run.exitCode = 1
+                    run.stderr = error.localizedDescription
+                    run.message = error.localizedDescription
+                }
+                run.commands.append("privacy: remove document properties")
+                return run
+            }, reason: nil)
         }
 
         // A modifier the file cannot honour is a mistake, not a no-op. Refuse it by name.
@@ -88,6 +121,13 @@ struct ConversionPlanner {
             return Plan(engine: VisionEngine.displayName, run: {
                 try VisionEngine.convert(source: source, target: target,
                                          modifiers: parsed.modifiers, output: output)
+            }, reason: nil)
+        }
+
+        // Sound, or the soundtrack of a video, becomes text on this Mac only.
+        if transcribes {
+            return Plan(engine: SpeechEngine.displayName, run: {
+                try SpeechEngine.transcribe(source: source, output: output)
             }, reason: nil)
         }
 

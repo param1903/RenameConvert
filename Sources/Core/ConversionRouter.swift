@@ -83,22 +83,29 @@ final class ConversionRouter: @unchecked Sendable {
                 message: "“+\(spelled)” is a file format, not a modifier. Rename it to \(parsed.stem).\(spelled) — or \(parsed.stem)+keep.\(spelled) to keep the original too.")
         }
 
-        // Privacy is a promise about the *result*. It can only be kept when the result is a
-        // picture whose metadata this app can rewrite. A photo turned into a PDF or a Word file
-        // embeds the original bytes, and the old guard let that through with a "privacy" label.
+        // Privacy is a promise about the *result*: whatever is written must really be clean.
+        // Pictures are cleaned by ImageIO, documents by `DocumentScrubber`; a result in neither
+        // family is refused rather than labelled "privacy".
         if parsed.has("privacy") {
-            let sourceIsPicture = detected.map { ImageEngine.readable.contains($0) } ?? false
-            guard sourceIsPicture else {
-                return failure(source: source, destination: destination, engine: "None",
-                               message: "+privacy works on pictures only. A video or document keeps its own metadata, so nothing was changed.")
-            }
             // The extension the user typed is the one actually written: `.heif` canonicalises to
             // `heic` for comparisons, but ImageIO cannot re-open a `public.heif` destination, so
             // the scrub would fail after the picture had been encoded. Check what gets written.
             let written = parsed.typedExtension
-            guard MetadataScrubber.supported.contains(written) else {
-                return failure(source: source, destination: destination, engine: "None",
-                               message: "A .\(written) file cannot be cleaned the same way, so the picture's GPS and camera details could remain. +privacy works when the result is .jpg, .png, .tiff or .heic. Nothing was changed.")
+            let cleanPicture = MetadataScrubber.supported.contains(written)
+            let cleanDocument = DocumentScrubber.supported.contains(written)
+            switch ModifierRules.kind(detected: detected) {
+            case .picture:
+                guard cleanPicture || cleanDocument else {
+                    return failure(source: source, destination: destination, engine: "None",
+                                   message: "A .\(written) file cannot keep a cleaned picture, so the GPS and camera details could remain. +privacy needs the result to be .jpg, .png, .tiff, .heic, or a document such as .pdf or .docx. Nothing was changed.")
+                }
+            case .document, .pdf:
+                guard cleanDocument || cleanPicture || DocumentScrubber.textTargets.contains(written) else {
+                    return failure(source: source, destination: destination, engine: "None",
+                                   message: "A .\(written) file cannot be cleaned: its own properties would remain. +privacy works on .pdf, .docx, .odt, .epub, .rtf and .html documents, or a result picture (.jpg, .png, .tiff, .heic). Nothing was changed.")
+                }
+            default:
+                break // Sound and video are refused by ModifierRules with a clearer message.
             }
         }
 
@@ -136,6 +143,31 @@ final class ConversionRouter: @unchecked Sendable {
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: "\(plan.engine) reported success but \(validation.reason). The original is untouched.",
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
+        }
+
+        // A document was produced: remove the author, company, software and embedded-picture
+        // details that the writing application put in. (Pictures were already cleaned by their
+        // own engine; a same-format document scrub already happened in the plan above.)
+        let written = parsed.typedExtension
+        if parsed.has("privacy") {
+            // Picture results are normally cleaned inside the image engine; a picture rendered
+            // from a PDF or a document is not, so it is cleaned here as well.
+            let scrubPicture = MetadataScrubber.supported.contains(written) && plan.engine != ImageEngine.displayName
+            let scrubDocument = DocumentScrubber.supported.contains(written) && plan.engine != DocumentScrubber.displayName
+            if scrubPicture || scrubDocument {
+                do {
+                    if scrubDocument { try DocumentScrubber.scrub(temp) } else { try MetadataScrubber.scrub(temp) }
+                } catch {
+                    return failure(source: source, destination: destination, engine: plan.engine,
+                                   message: "The conversion worked but the metadata could not be removed, so nothing was changed: \(error.localizedDescription)",
+                                   command: commands, exitCode: report.exitCode, stderr: report.stderr)
+                }
+                guard BackupManager.validate(url: temp, expecting: target).ok else {
+                    return failure(source: source, destination: destination, engine: plan.engine,
+                                   message: "The cleaned result is no longer a valid .\(written) file, so nothing was changed.",
+                                   command: commands, exitCode: report.exitCode, stderr: report.stderr)
+                }
+            }
         }
 
         // The original keeps its real format. When that format differs from the converted one,

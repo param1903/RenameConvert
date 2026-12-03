@@ -21,18 +21,31 @@ contains() {
     fi
 }
 
+# Run a command with a hard time limit (macOS has no `timeout`). Needed around the installed
+# app: an older build handed an unknown flag starts its menu bar and never exits.
+bounded() {
+    local limit="$1"; shift
+    "$@" &
+    local child=$! waited=0
+    while kill -0 "$child" 2>/dev/null; do
+        if (( waited >= limit * 10 )); then kill -9 "$child" 2>/dev/null; wait "$child" 2>/dev/null; return 124; fi
+        sleep 0.1; waited=$((waited + 1))
+    done
+    wait "$child"
+}
+
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/renameconvert-smoke.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 STAMP="$TMP/.started"
 touch "$STAMP"
 # CI runners start without a Trash; the app needs one to move originals there.
 mkdir -p "$HOME/.Trash" 2>/dev/null
-echo "▸ 1/21 Building (release)…"
+echo "▸ 1/23 Building (release)…"
 if ! swift build -c release > "$TMP/build.log" 2>&1; then cat "$TMP/build.log"; echo "❌ Build failed"; exit 1; fi
 BIN="$(swift build -c release --show-bin-path)/RenameConvert"
 [[ -x "$BIN" ]] || { echo "❌ Binary not found at $BIN"; exit 1; }
 ok "release binary built"
-echo "▸ 2/21 Filename parser…"
+echo "▸ 2/23 Filename parser…"
 OUT="$("$BIN" --parse "clip+mute+5mb.mp4")"
 contains "modifiers before extension" "$OUT" "stem: clip"
 contains "modifier list" "$OUT" "modifiers: mute, 5mb"
@@ -49,11 +62,11 @@ contains "keep modifier parsed" "$OUT" "modifiers: keep"
 contains "keep modifier cleaned from name" "$OUT" "output name: note.pdf"
 OUT="$("$BIN" --parse ".DS_Store" 2>&1)"
 contains "hidden files rejected" "$OUT" "is not a convertible filename"
-echo "▸ 3/21 Tool resolution (no shell PATH)…"
+echo "▸ 3/23 Tool resolution (no shell PATH)…"
 OUT="$("$BIN" --tools)"
 contains "ImageMagick resolved" "$OUT" "magick=/opt/homebrew/bin/magick"
 contains "FFmpeg resolved" "$OUT" "ffmpeg=/opt/homebrew/bin/ffmpeg"
-echo "▸ 4/21 ImageMagick dry runs…"
+echo "▸ 4/23 ImageMagick dry runs…"
 if ! magick -size 320x240 gradient:red-blue "$TMP/base.png" 2>"$TMP/magick.log"; then
     cat "$TMP/magick.log"
     echo "❌ Could not create the test image"
@@ -86,7 +99,7 @@ cp "$TMP/base.png" "$TMP/photo+80.jpg"
 OUT="$("$BIN" --dry-run "$TMP/photo+80.jpg" --keep 2>&1)"
 contains "quality modifier becomes -quality 80" "$OUT" "-quality 80"
 rm -f "$TMP/.renameconvert-dryrun.jpg"
-echo "▸ 5/21 Media engine (FFmpeg)…"
+echo "▸ 5/23 Media engine (FFmpeg)…"
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=320x240:rate=15:duration=2" \
         -f lavfi -i "sine=frequency=440:duration=2" \
@@ -130,7 +143,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
 else
     echo "  … ffmpeg missing, skipping"
 fi
-echo "▸ 6/21 Document + OCR engines…"
+echo "▸ 6/23 Document + OCR engines…"
 if command -v pandoc >/dev/null 2>&1; then
     printf '# Smoke test\n\nHello **world**.\n' > "$TMP/source.md"
     pandoc "$TMP/source.md" -o "$TMP/source.docx"
@@ -153,7 +166,7 @@ if [[ -n "$FONT" ]]; then
 else
     echo "  … no usable font, skipping OCR test"
 fi
-echo "▸ 7/21 Trash naming (originals keep their real format)..."
+echo "▸ 7/23 Trash naming (originals keep their real format)..."
 cp "$TMP/scan.png" "$TMP/trashcheck+min.png"
 OUT="$("$BIN" --convert "$TMP/trashcheck+min.png" 2>&1)"
 contains "trash: conversion ran" "$OUT" "original in Trash as trashcheck-original.png"
@@ -164,7 +177,7 @@ cp "$TMP/scan.png" "$TMP/clash-original.png"; cp "$TMP/scan.png" "$TMP/clash+min
 "$BIN" --convert "$TMP/clash+min.png" >/dev/null 2>&1
 [[ -f "$HOME/.Trash/clash-original 2.png" ]] && ok "trash: name clash gets a number" || bad "trash: clash was not renamed"
 rm -f "$HOME/.Trash/trashcheck-original.png" "$HOME/.Trash/clash-original 2.png" "$TMP/trashcheck.png" "$TMP/clash.png" "$TMP/clash-original.png" "$TMP/clash+min.png"
-echo "▸ 8/21 +keep leaves the original in place..."
+echo "▸ 8/23 +keep leaves the original in place..."
 cp "$TMP/scan.png" "$TMP/keeptest+min+keep.png"
 OUT="$("$BIN" --convert "$TMP/keeptest+min+keep.png" 2>&1)"
 contains "keep: conversion ran" "$OUT" "original kept as keeptest-original.png"
@@ -195,7 +208,7 @@ contains "pdf: the print step ran" "$OUT" "exit code: 0"
 cp "$TMP/source.docx" "$TMP/typo+pdf.docx"
 contains "format used as a modifier is explained" "$("$BIN" --convert "$TMP/typo+pdf.docx" 2>&1)" "is a file format, not a modifier"
 [[ -f "$TMP/typo+pdf.docx" ]] && ok "that mistake changes nothing" || bad "typo input was touched"
-echo "▸ 9/21 .app bundle…"
+echo "▸ 9/23 .app bundle…"
 if ./build_app.sh > "$TMP/bundle.log" 2>&1; then ok "build_app.sh completed"
 else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; fi
 [[ -x "build/RenameConvert.app/Contents/MacOS/RenameConvert" ]] && ok "app bundle contains the executable" || bad "app bundle executable missing"
@@ -203,7 +216,7 @@ else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; 
 [[ -f "build/RenameConvert.app/Contents/Resources/AppIcon.icns" ]] && ok "app icon bundled" || bad "app icon missing"
 [[ -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon.png" && -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon@2x.png" ]] && ok "menu bar icon bundled (1x + 2x)" || bad "menu bar icon missing"
 contains "tectonic is listed by --tools" "$("$BIN" --tools 2>&1)" "tectonic"
-echo "▸ 10/21 New cross-kind conversions..."
+echo "▸ 10/23 New cross-kind conversions..."
 printf '# Note\n\nHello world.\n' > "$TMP/note.md"
 cp "$TMP/note.md" "$TMP/note.png"
 contains "text → picture fits on one page" "$("$BIN" --dry-run "$TMP/note.png" 2>&1)" "exit code: 0"
@@ -226,7 +239,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
     contains "video → picture is reported as a success" "$OUT" "[SUCCESS]"
 fi
 cp "$TMP/report.pdf" "$TMP/read.pdf" 2>/dev/null; cp "$TMP/source.docx" "$TMP/read2.md"; contains "document wrapper still works" "$("$BIN" --dry-run "$TMP/read2.md" 2>&1)" "exit code: 0"
-echo "▸ 11/21 A rename goes through the real router, not just --dry-run..."
+echo "▸ 11/23 A rename goes through the real router, not just --dry-run..."
 cp "$TMP/base.png" "$TMP/renamed.jpg"
 OUT="$("$BIN" --convert "$TMP/renamed.jpg" 2>&1)"
 contains "png bytes renamed .jpg really become a JPEG" "$(file -b "$TMP/renamed.jpg")" "JPEG image data"
@@ -248,7 +261,7 @@ printf '{"a": 1}\n' > "$TMP/downloaded.json"
 OUT="$("$BIN" --convert "$TMP/downloaded.json" 2>&1)"
 contains "a downloaded .json is ignored, not reported as a failure" "$OUT" "No conversion needed"
 [[ -f "$TMP/downloaded.json" ]] && ok "the .json download is left alone" || bad "the .json download was removed"
-echo "▸ 12/21 New: scanned PDF, folder audit, resize modifiers..."
+echo "▸ 12/23 New: scanned PDF, folder audit, resize modifiers..."
 # A picture-only PDF has no text layer; Vision reads the rendered pages.
 if [[ -n "${FONT:-}" ]]; then
     magick -size 900x300 xc:white -font "$FONT" -pointsize 64 -fill black \
@@ -286,7 +299,7 @@ OUT="$("$BIN" --dry-run "$TMP/small+1200px.jpg" --keep 2>&1)"
 PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
 contains "resize +1200px never enlarges" "$(magick identify -format '%wx%h' "$PROBE" 2>/dev/null)" "400x300"
 rm -f "$PROBE"
-echo "▸ 13/21 Batch 1 formats..."
+echo "▸ 13/23 Batch 1 formats..."
 if command -v rsvg-convert >/dev/null 2>&1; then
     printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#1a73e8"/><text x="20" y="80" font-family="Helvetica" font-size="40" fill="#fff">RC</text></svg>' > "$TMP/logo.svg"
     cp "$TMP/logo.svg" "$TMP/logo.png"
@@ -325,7 +338,7 @@ magick "$TMP/flat.png" "$TMP/design.psd" 2>/dev/null
 cp "$TMP/design.psd" "$TMP/design-copy.png"
 "$BIN" --convert "$TMP/design-copy.png" >/dev/null 2>&1
 contains "PSD becomes a PNG" "$(file -b "$TMP/design-copy.png")" "PNG image data"
-echo "▸ 14/21 Audio modifiers..."
+echo "▸ 14/23 Audio modifiers..."
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=2" -b:a 128k "$TMP/base128.mp3"
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=2" "$TMP/basecd.wav"
@@ -349,7 +362,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
     cp "$TMP/basecd.wav" "$TMP/cd+128kbps.wav"
     contains "lossless targets explain themselves" "$("$BIN" --dry-run "$TMP/cd+128kbps.wav" 2>&1)" "lossless format"
 fi
-echo "▸ 15/21 Batch 2 formats..."
+echo "▸ 15/23 Batch 2 formats..."
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=160x120:rate=10:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/clip.flv" 2>/dev/null
     cp "$TMP/clip.flv" "$TMP/fromflv.mp4"
@@ -409,7 +422,7 @@ pandoc "$TMP/plain.md" -o "$TMP/book.epub" 2>/dev/null
 cp "$TMP/book.epub" "$TMP/novel.docx"
 "$BIN" --convert "$TMP/novel.docx" >/dev/null 2>&1
 contains "an EPUB renamed .docx really becomes Word" "$(file -b "$TMP/novel.docx")" "Microsoft Word 2007+"
-echo "▸ 16/21 Edge cases (names, damaged files, permissions)..."
+echo "▸ 16/23 Edge cases (names, damaged files, permissions)..."
 magick -size 200x150 xc:'#2b6cb0' "$TMP/src.png" 2>/dev/null
 for name in "my photo (1)" "café ☕" "हिंदी नाम" "ગુજરાતી નામ"; do
     cp "$TMP/src.png" "$TMP/$name.jpg"
@@ -436,7 +449,7 @@ for i in $(seq -w 1 50); do
 done
 contains "50 files convert in a batch" "$VOL" "50"
 
-echo "▸ 17/21 Format matrix (every writable target)..."
+echo "▸ 17/23 Format matrix (every writable target)..."
 magick -size 240x180 gradient:red-blue "$TMP/m-src.png" 2>/dev/null
 for tgt in jpg webp tiff gif bmp avif ico; do
     cp "$TMP/m-src.png" "$TMP/m.$tgt"
@@ -499,7 +512,7 @@ check "image +40kb lands under 40 KB ($FITSIZE bytes)" "[[ $FITSIZE -gt 0 && $FI
 contains "the size promise keeps a real JPEG" "$(file -b "$TMP/fit.jpg" 2>/dev/null)" "JPEG image data"
 contains "free space is reported" "$("$BIN" --space "$TMP" 2>&1)" "free:"
 
-echo "▸ 18/21 Release packaging and timing..."
+echo "▸ 18/23 Release packaging and timing..."
 BUNDLE="build/RenameConvert.app"
 VERSION_IN_SCRIPT="$(sed -n 's/^VERSION="\(.*\)"$/\1/p' build_app.sh | head -1)"
 contains "bundle version matches build_app.sh" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "$VERSION_IN_SCRIPT"
@@ -525,7 +538,7 @@ START="$(python3 -c 'import time;print(time.time())')"
 ELAPSED="$(python3 -c "import time;print(round(time.time()-$START, 2))")"
 FAST="$(awk -v e="$ELAPSED" 'BEGIN{print (e < 3) ? "yes" : "no"}')"
 contains "image conversion under 3 s (${ELAPSED}s)" "$FAST" "yes"
-echo "▸ 19/21 Privacy modifier (+privacy)..."
+echo "▸ 19/23 Privacy modifier (+privacy)..."
 # A real camera photo with GPS, make, model, dates and exposure settings.
 PRIVACY_FIXTURE="Tests/fixtures/gps.jpg"
 if [[ -f "$PRIVACY_FIXTURE" ]]; then
@@ -555,27 +568,33 @@ if [[ -f "$PRIVACY_FIXTURE" ]]; then
 
     # A format that cannot be rewritten is refused before any work is done.
     cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.gif"
-    contains "privacy: an unsafe format is refused" "$("$BIN" --convert "$TMP/map+privacy.gif" 2>&1)" "cannot be cleaned the same way"
+    contains "privacy: an unsafe format is refused" "$("$BIN" --convert "$TMP/map+privacy.gif" 2>&1)" "cannot keep a cleaned picture"
 
-    # A photo turned into a PDF or Word embeds the original bytes. Refuse, never label it clean.
-    cp "$PRIVACY_FIXTURE" "$TMP/embed+privacy.pdf"
-    OUT="$("$BIN" --convert "$TMP/embed+privacy.pdf" 2>&1)"
-    contains "privacy: a photo becoming a PDF is refused" "$OUT" "cannot be cleaned the same way"
-    check "privacy: the refused PDF is not written" "[[ ! -e '$TMP/embed.pdf' ]]"
+    # A photo saved as a document embeds the picture inside it. The document scrubber removes
+    # that picture's GPS too, so these now succeed — and must really be clean.
+    if command -v pdfimages >/dev/null 2>&1; then
+        cp "$PRIVACY_FIXTURE" "$TMP/embed+privacy.pdf"
+        contains "privacy: a photo becomes a PDF" "$("$BIN" --convert "$TMP/embed+privacy.pdf" 2>&1)" "[SUCCESS]"
+        mkdir -p "$TMP/pdfimgs"
+        pdfimages -all "$TMP/embed.pdf" "$TMP/pdfimgs/i" >/dev/null 2>&1
+        contains "privacy: the PDF's embedded picture keeps no GPS" "$(for f in "$TMP/pdfimgs"/*; do magick identify -verbose "$f" 2>/dev/null | grep -c 'exif:GPS'; done | paste -sd+ - | bc)" "0"
+    else
+        skip "privacy: embedded picture in a PDF (pdfimages is missing)"
+    fi
     cp "$PRIVACY_FIXTURE" "$TMP/embed+privacy.docx"
-    contains "privacy: a photo becoming Word is refused" "$("$BIN" --convert "$TMP/embed+privacy.docx" 2>&1)" "cannot be cleaned the same way"
-    check "privacy: the refused Word file is not written" "[[ ! -e '$TMP/embed.docx' ]]"
+    contains "privacy: a photo becomes Word" "$("$BIN" --convert "$TMP/embed+privacy.docx" 2>&1)" "[SUCCESS]"
+    unzip -o -q "$TMP/embed.docx" -d "$TMP/docxcheck" 2>/dev/null
+    contains "privacy: the Word file's embedded picture keeps no GPS" "$(for f in "$TMP/docxcheck"/word/media/*; do magick identify -verbose "$f" 2>/dev/null | grep -c 'exif:GPS'; done | paste -sd+ - | bc)" "0"
 
-    # A PDF page becoming a picture has the same problem in reverse: metadata is not scrubbed.
+    # The reverse: a PDF page becoming a picture. The rendered picture is cleaned on the way out.
     magick -size 200x150 xc:white "$TMP/page.png" 2>/dev/null
     magick "$TMP/page.png" "$TMP/page.pdf" 2>/dev/null
     cp "$TMP/page.pdf" "$TMP/page+privacy.jpg"
-    contains "privacy: a PDF page becoming a picture is refused" "$("$BIN" --convert "$TMP/page+privacy.jpg" 2>&1)" "works on pictures only"
-    cp "$TMP/page.pdf" "$TMP/report+privacy.pdf"
-    contains "privacy: a document itself is not claimed as cleaned" "$("$BIN" --convert "$TMP/report+privacy.pdf" 2>&1)" "works on pictures only"
-    check "privacy: the document is untouched" "[[ -e '$TMP/page.pdf' && ! -e '$TMP/report.pdf' ]]"
+    contains "privacy: a PDF page becomes a picture" "$("$BIN" --convert "$TMP/page+privacy.jpg" 2>&1)" "[SUCCESS]"
+    contains "privacy: the rendered picture keeps no GPS" "$(magick identify -verbose "$TMP/page.jpg" 2>/dev/null | grep -c 'exif:GPS')" "0"
+
     cp "$PRIVACY_FIXTURE" "$TMP/alias+privacy.heif"
-    contains "privacy: .heif is refused before any work" "$("$BIN" --convert "$TMP/alias+privacy.heif" 2>&1)" "cannot be cleaned the same way"
+    contains "privacy: .heif is refused before any work" "$("$BIN" --convert "$TMP/alias+privacy.heif" 2>&1)" "cannot keep a cleaned picture"
     check "privacy: the refused .heif is not written" "[[ ! -e '$TMP/alias.heif' ]]"
 
     # Pictures with nothing to remove still convert.
@@ -590,7 +609,7 @@ else
     skip "privacy modifier (Tests/fixtures/gps.jpg is missing)"
 fi
 
-echo "▸ 20/21 Folder conversion (a folder renamed with +modifiers)..."
+echo "▸ 20/23 Folder conversion (a folder renamed with +modifiers)..."
 FOLDER_ROOT="$TMP/folders"
 mkdir -p "$FOLDER_ROOT/holiday+1200px"
 magick -size 2400x1800 xc:skyblue "$FOLDER_ROOT/holiday+1200px/beach.jpg" 2>/dev/null
@@ -636,7 +655,7 @@ FULL="$("$BIN" --folder "$FOLDER_ROOT/many+80" 2>&1)"
 contains "folder: the batch stops at 100 files" "$(printf '%s' "$FULL" | grep '^summary:')" "100 converted"
 contains "folder: the leftovers are counted" "$(printf '%s' "$FULL" | grep '^note:')" "2 more file(s) were left alone"
 
-echo "▸ 21/21 Modifier mistakes and shortcuts..."
+echo "▸ 21/23 Modifier mistakes and shortcuts..."
 # A video height on a still picture: refused, with the picture modifier named.
 cp "$PRIVACY_FIXTURE" "$TMP/heights+1080p.jpg"
 OUT="$("$BIN" --convert "$TMP/heights+1080p.jpg" 2>&1)"
@@ -706,8 +725,142 @@ BAD="$(RENAMECONVERT_PRESETS=$'oops\ntypo = +privacyy' "$BIN" --presets 2>&1)"
 contains "preset: a malformed line is reported" "$BAD" "line 1 skipped"
 contains "preset: a misspelt modifier is reported in the editor" "$BAD" "not a modifier I know"
 
+echo "▸ 22/23 Document privacy (+privacy on PDF, Word, OpenDocument, RTF, HTML and EPUB)..."
+if command -v pandoc >/dev/null 2>&1; then
+    DOC="$TMP/docs"; mkdir -p "$DOC"
+    AUTHOR="Metadata Only"
+
+    # PDF: the author lives in the Info dictionary. (The title page also shows the name as
+    # *content*, which must be left alone — so the check is on pdfinfo's Author field, not text.)
+    if command -v pdfinfo >/dev/null 2>&1; then
+        pandoc -o "$DOC/report.pdf" --pdf-engine=tectonic --metadata author="$AUTHOR" <<< "Hello" 2>/dev/null
+        if [[ -s "$DOC/report.pdf" ]]; then
+            contains "docs: the PDF starts with an author" "$(pdfinfo "$DOC/report.pdf" | grep -c '^Author')" "1"
+            mv "$DOC/report.pdf" "$DOC/report+privacy.pdf"
+            contains "docs: a PDF is cleaned" "$("$BIN" --convert "$DOC/report+privacy.pdf" 2>&1)" "[SUCCESS]"
+            contains "docs: the PDF author is gone" "$(pdfinfo "$DOC/report.pdf" | grep -c '^Author')" "0"
+            contains "docs: the PDF producer is gone" "$(pdfinfo "$DOC/report.pdf" | grep -c '^Producer')" "0"
+            contains "docs: the cleaned PDF still opens" "$(pdfinfo "$DOC/report.pdf" | grep -c '^Pages')" "1"
+        else
+            skip "docs: PDF author (tectonic could not build the fixture)"
+        fi
+    else
+        skip "docs: PDF author (pdfinfo is missing)"
+    fi
+
+    # Word: docProps holds the author; comments and tracked changes hold it again next to the
+    # words. Both must be removed, and the file must stay a valid package.
+    pandoc -o "$DOC/build.docx" <<< "Hello"
+    mkdir -p "$DOC/word-src"
+    unzip -q "$DOC/build.docx" -d "$DOC/word-src"
+    printf '%s' '<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="1" w:author="Reviewer Name" w:initials="RN"><w:p/></w:comment></w:comments>' > "$DOC/word-src/word/comments.xml"
+    (cd "$DOC/word-src" && zip -q -r -X "$DOC/comment+privacy.docx" .)
+    contains "docs: a Word file is cleaned" "$("$BIN" --convert "$DOC/comment+privacy.docx" 2>&1)" "[SUCCESS]"
+    contains "docs: docProps is removed" "$(unzip -Z1 "$DOC/comment.docx" | grep -c docProps)" "0"
+    contains "docs: the comment author is removed" "$(unzip -p "$DOC/comment.docx" word/comments.xml 2>/dev/null | grep -c 'Reviewer Name')" "0"
+    contains "docs: the Word package is still valid" "$(unzip -t "$DOC/comment.docx" 2>/dev/null | grep -c 'No errors detected')" "1"
+    mkdir -p "$DOC/final"; unzip -o -q "$DOC/comment.docx" -d "$DOC/final"
+    contains "docs: [Content_Types] no longer points at docProps" "$(grep -c docProps "$DOC/final/[Content_Types].xml")" "0"
+
+    # OpenDocument: meta.xml holds the author, settings.xml can hold a printer name.
+    pandoc -o "$DOC/report.odt" --metadata author="$AUTHOR" <<< "Hello"
+    check "docs: the ODT starts with an author" "unzip -p '$DOC/report.odt' meta.xml | grep -q '$AUTHOR'"
+    mv "$DOC/report.odt" "$DOC/report+privacy.odt"
+    contains "docs: an ODT is cleaned" "$("$BIN" --convert "$DOC/report+privacy.odt" 2>&1)" "[SUCCESS]"
+    contains "docs: the ODT author is gone" "$(unzip -p "$DOC/report.odt" meta.xml | grep -c "$AUTHOR")" "0"
+    contains "docs: the ODT still has a meta document" "$(unzip -p "$DOC/report.odt" meta.xml | grep -c 'document-meta')" "1"
+    contains "docs: ODT settings are removed" "$(unzip -Z1 "$DOC/report.odt" | grep -c 'settings.xml')" "0"
+
+    # EPUB: the author is in the package document; mimetype must stay the first entry.
+    pandoc -o "$DOC/book.epub" --metadata author="$AUTHOR" <<< "Hello"
+    contains "docs: the EPUB starts with an author" "$(unzip -p "$DOC/book.epub" "$(unzip -Z1 "$DOC/book.epub" | grep '.opf$')" | grep -c "$AUTHOR")" "1"
+    mv "$DOC/book.epub" "$DOC/book+privacy.epub"
+    contains "docs: an EPUB is cleaned" "$("$BIN" --convert "$DOC/book+privacy.epub" 2>&1)" "[SUCCESS]"
+    contains "docs: the EPUB author is gone" "$(unzip -p "$DOC/book.epub" "$(unzip -Z1 "$DOC/book.epub" | grep '.opf$')" | grep -c "$AUTHOR")" "0"
+    contains "docs: the EPUB mimetype is still first" "$(unzip -Z1 "$DOC/book.epub" | head -1)" "mimetype"
+
+    # HTML: the author is a meta tag.
+    pandoc -s -o "$DOC/page.html" --metadata author="$AUTHOR" <<< "Hello"
+    contains "docs: the HTML starts with an author meta tag" "$(grep -ic 'name="author"' "$DOC/page.html")" "1"
+    mv "$DOC/page.html" "$DOC/page+privacy.html"
+    contains "docs: an HTML page is cleaned" "$("$BIN" --convert "$DOC/page+privacy.html" 2>&1)" "[SUCCESS]"
+    contains "docs: the HTML author meta tag is gone" "$(grep -ic 'name="author"' "$DOC/page.html")" "0"
+
+    # RTF: the author is in the {\info} group.
+    printf '{\\rtf1\\ansi{\\info{\\author %s}{\\company Acme}}{\\*\\generator Test;}Hello}' "$AUTHOR" > "$DOC/note+privacy.rtf"
+    contains "docs: the RTF starts with an author" "$(grep -c "$AUTHOR" "$DOC/note+privacy.rtf")" "1"
+    contains "docs: an RTF is cleaned" "$("$BIN" --convert "$DOC/note+privacy.rtf" 2>&1)" "[SUCCESS]"
+    contains "docs: the RTF author and company are gone" "$(grep -c -e "$AUTHOR" -e Acme "$DOC/note.rtf")" "0"
+    contains "docs: the RTF still starts correctly" "$(head -c 12 "$DOC/note.rtf")" "{\\rtf1\\ansi"
+else
+    skip "document privacy (pandoc is missing)"
+fi
+
+# A plain text file has nowhere to hide a name, and the row says so.
+printf 'plain notes\n' > "$TMP/notes+privacy.txt"
+contains "docs: a text file has no hidden properties" "$("$BIN" --convert "$TMP/notes+privacy.txt" 2>&1)" "no hidden properties"
+# A result that can hold neither the picture nor the document properties is refused.
+cp "$TMP/source.md" "$TMP/paper+privacy.gif" 2>/dev/null || printf 'x\n' > "$TMP/paper+privacy.gif"
+contains "docs: an uncleanable result is refused" "$("$BIN" --convert "$TMP/paper+privacy.gif" 2>&1)" "cannot be cleaned"
+if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -f lavfi -i "testsrc=size=160x120:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/tinyclip.mp4" -loglevel error -y >/dev/null 2>&1
+    cp "$TMP/tinyclip.mp4" "$TMP/movie+privacy.mp4"
+    contains "docs: a video's own metadata is refused" "$("$BIN" --convert "$TMP/movie+privacy.mp4" 2>&1)" "cannot be cleaned this way"
+fi
+
+echo "▸ 23/23 Speech to text (a recording renamed to .txt)..."
+if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown fox jumps over the lazy dog" 2>/dev/null && [[ -s "$TMP/speech.aiff" ]]; then
+    # Routing, the written file and the Trash name, without needing the permission dialog.
+    cp "$TMP/speech.aiff" "$TMP/talk.txt"
+    OUT="$(RENAMECONVERT_SPEECH_FAKE='hello from the test hook' "$BIN" --convert "$TMP/talk.txt" 2>&1)"
+    contains "speech: a recording becomes text" "$OUT" "[SUCCESS]"
+    contains "speech: the transcript is written" "$(cat "$TMP/talk.txt")" "hello from the test hook"
+    check "speech: the recording is in the Trash under its real format" "ls \"$HOME/.Trash\" | grep -q 'talk-original'"
+
+    cp "$TMP/speech.aiff" "$TMP/voice+transcribe.md"
+    contains "speech: +transcribe is accepted for .md" "$(RENAMECONVERT_SPEECH_FAKE='notes' "$BIN" --convert "$TMP/voice+transcribe.md" 2>&1)" "[SUCCESS]"
+    contains "speech: +transcribe wrote the .md file" "$(cat "$TMP/voice.md")" "notes"
+
+    cp "$TMP/speech.aiff" "$TMP/read+ocr.txt"
+    contains "speech: +ocr on a recording points at the .txt name" "$("$BIN" --convert "$TMP/read+ocr.txt" 2>&1)" "To turn speech into text, rename it to read.txt"
+    magick -size 20x20 xc:white "$TMP/pic.png" 2>/dev/null
+    cp "$TMP/pic.png" "$TMP/snap+transcribe.jpg"
+    contains "speech: +transcribe on a picture points at +ocr" "$("$BIN" --convert "$TMP/snap+transcribe.jpg" 2>&1 | grep '^result:')" "+ocr"
+    if command -v ffmpeg >/dev/null 2>&1; then
+        [[ -s "$TMP/tinyclip.mp4" ]] || ffmpeg -f lavfi -i "testsrc=size=160x120:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/tinyclip.mp4" -loglevel error -y >/dev/null 2>&1
+        cp "$TMP/tinyclip.mp4" "$TMP/film.txt"
+        contains "speech: a video's soundtrack can be transcribed" "$(RENAMECONVERT_SPEECH_FAKE='words' "$BIN" --convert "$TMP/film.txt" 2>&1)" "[SUCCESS]"
+        cp "$TMP/tinyclip.mp4" "$TMP/film+transcribe.mp4"
+        contains "speech: +transcribe needs a text name" "$("$BIN" --convert "$TMP/film+transcribe.mp4" 2>&1 | grep '^result:')" "writes a text file"
+    fi
+
+    # Without permission the run must say so rather than pretend. (The suite never raises the
+    # system dialog; RENAMECONVERT_SPEECH_PROMPT=0 makes that explicit.)
+    cp "$TMP/speech.aiff" "$TMP/quiet.txt"
+    # The permission belongs to the app it was granted to. The suite itself uses the built
+    # binary; an installed app can be named explicitly with RENAMECONVERT_SPEECH_BIN, and is
+    # only ever run with a time limit so an older build cannot start its GUI and hang the run.
+    SPEECH_BIN="$BIN"
+    if [[ -n "${RENAMECONVERT_SPEECH_BIN:-}" && -x "${RENAMECONVERT_SPEECH_BIN:-}" ]]; then
+        SPEECH_BIN="$RENAMECONVERT_SPEECH_BIN"
+    fi
+    if [[ "$(bounded 15 "$SPEECH_BIN" --speech 2>/dev/null)" == *authorized* ]]; then
+        OUT="$(RENAMECONVERT_SPEECH_PROMPT=0 "$SPEECH_BIN" --convert "$TMP/quiet.txt" 2>&1)"
+        contains "speech: real recognition succeeds" "$OUT" "[SUCCESS]"
+        WORDS="$(tr 'A-Z' 'a-z' < "$TMP/quiet.txt")"
+        contains "speech: the real transcript has the words" "$WORDS" "quick brown fox"
+    else
+        contains "speech: without permission it says so" "$(RENAMECONVERT_SPEECH_PROMPT=0 "$BIN" --convert "$TMP/quiet.txt" 2>&1)" "permission was not granted"
+        skip "speech: real recognition (grant Speech Recognition to the app, then run again)"
+    fi
+else
+    skip "speech to text (say could not make a fixture)"
+fi
+
 # Remove only what this run put in the Trash; anything already there is left alone.
-find "$HOME/.Trash" -maxdepth 1 -type f -name '*-original*' -newer "$STAMP" -delete 2>/dev/null
+# Birth time, not modification time: moving a file to the Trash preserves its original mtime, so
+# `-newer` would match nothing and the residue would pile up in the user's Trash.
+find "$HOME/.Trash" -maxdepth 1 -type f -name '*-original*' -Bnewer "$STAMP" -delete 2>/dev/null
 echo "──────────────────────────────"
 echo "Passed: $PASS   Failed: $FAIL   Skipped: $SKIP"
 if [[ $FAIL -gt 0 ]]; then

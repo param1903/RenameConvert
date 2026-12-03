@@ -1,0 +1,287 @@
+import AVFoundation
+import Foundation
+import Speech
+
+/// Speech to text, on this Mac and nowhere else.
+///
+/// `speech.m4a → speech.txt` (and a video with a soundtrack) is handled by Apple's Speech
+/// framework. On-device recognition is *required* rather than preferred: without that flag the
+/// framework uploads the recording to Apple whenever the language has no local model, which is
+/// the opposite of what this app promises. A language whose model is missing is refused with
+/// where to get it.
+///
+/// Nothing here needs a download managed by the app: macOS supplies the recogniser. The first
+/// use asks for permission (System Settings → Privacy & Security → Speech Recognition).
+enum SpeechEngine {
+    static let displayName = "Apple Speech"
+    static let textTargets: Set<String> = ["txt", "md"]
+
+    /// Bounds a run: recognition has no timeout of its own and can sit for a minute and a half on
+    /// a recording with no speech in it. Twice the length of the audio, floored and capped.
+    static let minimumBudget: TimeInterval = 30
+    static let maximumBudget: TimeInterval = 600
+
+    struct SpeechError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    /// The sentence a row shows when permission is missing, with where to switch it on.
+    static let permissionHelp = "Speech Recognition permission is needed for this: System Settings → Privacy & Security → Speech Recognition, switch RenameConvert on, then rename the recording again. It is never sent to Apple."
+
+    /// Only one recording at a time: handed a batch, the recogniser answers most of them
+    /// "No speech detected".
+    private static let turn = NSLock()
+
+    // MARK: - Status (no prompt)
+
+    static var authorizationStatus: SFSpeechRecognizerAuthorizationStatus {
+        SFSpeechRecognizer.authorizationStatus()
+    }
+
+    static var statusName: String {
+        switch authorizationStatus {
+        case .authorized: return "authorized"
+        case .denied: return "denied"
+        case .restricted: return "restricted"
+        case .notDetermined: return "notDetermined"
+        @unknown default: return "unknown"
+        }
+    }
+
+    /// The language to listen for. The system language is preferred, but if macOS has no
+    /// on-device model for that *region* (`en_IN` on a Mac set up in India, say) the same language
+    /// in another region (`en_US`) is used rather than refusing outright. Recognition still never
+    /// leaves the Mac either way.
+    static var locale: Locale {
+        if let tag = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_LOCALE"] {
+            return Locale(identifier: tag)
+        }
+        let system = Locale.current
+        if onDevice(system) { return system }
+        let code = system.language.languageCode?.identifier ?? "en"
+        let sameLanguage = onDeviceLocales
+            .filter { ($0.language.languageCode?.identifier ?? "") == code }
+            .sorted { $0.identifier < $1.identifier }
+        return sameLanguage.first ?? system
+    }
+
+    /// Locales whose model is already on this Mac. The framework offers far more than it can do
+    /// offline; those would be sent to Apple, so they are not offered here.
+    static var onDeviceLocales: [Locale] {
+        SFSpeechRecognizer.supportedLocales()
+            .filter { onDevice($0) }
+            .sorted { $0.identifier < $1.identifier }
+    }
+
+    static func onDevice(_ locale: Locale) -> Bool {
+        SFSpeechRecognizer(locale: locale)?.supportsOnDeviceRecognition == true
+    }
+
+    /// Whether this process may raise the one-time permission prompt.
+    ///
+    /// Only the menu-bar app may. A crash report proved why: a binary executed *from a terminal*
+    /// is attributed to the terminal as the responsible process, whose Info.plist has no
+    /// `NSSpeechRecognitionUsageDescription`, so macOS kills the process instead of prompting.
+    /// The app, launched normally, has the description and prompts once.
+    private static let promptLock = NSLock()
+    private static var mayPrompt = false
+
+    static func allowPromptFromApp() {
+        promptLock.lock(); mayPrompt = true; promptLock.unlock()
+    }
+
+    private static var promptingAllowed: Bool {
+        promptLock.lock(); defer { promptLock.unlock() }
+        return mayPrompt
+    }
+
+    /// Ask once, and report the answer. Only ever called from the app.
+    @discardableResult
+    static func requestAuthorization() -> SFSpeechRecognizerAuthorizationStatus {
+        let current = SFSpeechRecognizer.authorizationStatus()
+        guard current == .notDetermined else { return current }
+        let semaphore = DispatchSemaphore(value: 0)
+        var answer: SFSpeechRecognizerAuthorizationStatus = .notDetermined
+        SFSpeechRecognizer.requestAuthorization { status in
+            answer = status
+            semaphore.signal()
+        }
+        _ = semaphore.wait(timeout: .now() + 180)
+        return answer
+    }
+
+    // MARK: - Conversion
+
+    static func transcribe(source: URL, output: URL) throws -> EngineRun {
+        let text = try text(of: source)
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw SpeechError(message: "No speech was found in \(source.lastPathComponent). Nothing was written.")
+        }
+        try (trimmed + "\n").write(to: output, atomically: true, encoding: .utf8)
+        var run = EngineRun()
+        run.commands.append("speech: Apple Speech, on this Mac (\(locale.identifier))")
+        return run
+    }
+
+    /// The transcript of a recording or of a video's soundtrack.
+    static func text(of url: URL) throws -> String {
+        // A test hook, so the routing and the written file can be checked without the system
+        // permission dialog. Named like the preset override and documented as a QA switch.
+        if let fake = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_FAKE"] {
+            return fake
+        }
+
+        let chosen = locale
+        guard let recognizer = SFSpeechRecognizer(locale: chosen) else {
+            throw SpeechError(message: "There is no speech recognition for \(chosen.identifier) on this Mac.")
+        }
+        guard recognizer.isAvailable else {
+            throw SpeechError(message: "Speech recognition for \(chosen.identifier) is not available right now.")
+        }
+        // Asked before permission: a language that would have to go to a server is never sent,
+        // and the user is not prompted for something this app will refuse to do.
+        guard recognizer.supportsOnDeviceRecognition else { throw refusal(locale: chosen) }
+
+        switch authorizeForRecognition() {
+        case .authorized:
+            break
+        case .denied, .restricted:
+            throw SpeechError(message: "RenameConvert is not allowed to use Speech Recognition. " + permissionHelp)
+        default:
+            throw SpeechError(message: "Speech Recognition permission was not granted, so \(url.lastPathComponent) was not read. Nothing was written. " + permissionHelp)
+        }
+
+        turn.lock()
+        defer { turn.unlock() }
+
+        // The recogniser is handed the file, and it decides how to open it from the *name*: a file
+        // named `talk.txt` (which is really an M4A) is answered "Cannot Open". A temporary copy
+        // with the format's own extension fixes that; it is deleted immediately afterwards.
+        let spoken = try stageCopy(of: url)
+        defer { try? FileManager.default.removeItem(at: spoken) }
+
+        let request = SFSpeechURLRecognitionRequest(url: spoken)
+        // Always on-device: false would send the recording to Apple for any language without a
+        // local model, which is not what this app promises.
+        request.requiresOnDeviceRecognition = true
+        request.shouldReportPartialResults = true
+        request.addsPunctuation = true
+        request.taskHint = .dictation
+
+        let budget = timeBudget(for: url)
+        return try recognise(recognizer: recognizer, request: request, budget: budget, name: url.lastPathComponent)
+    }
+
+    /// Runs the recogniser and waits for it, collecting each stretch so a long recording is not
+    /// reduced to its final minute.
+    private static func recognise(recognizer: SFSpeechRecognizer,
+                                  request: SFSpeechRecognitionRequest,
+                                  budget: TimeInterval,
+                                  name: String) throws -> String {
+        let semaphore = DispatchSemaphore(value: 0)
+        let lock = NSLock()
+        var parts: [String] = []
+        var failure: Error?
+        var settled = false
+
+        func settle(_ error: Error?) {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !settled else { return }
+            settled = true
+            failure = error
+            semaphore.signal()
+        }
+
+        let task = recognizer.recognitionTask(with: request) { result, error in
+            if let error {
+                settle(error)
+                return
+            }
+            guard let result else { return }
+            let text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+            lock.lock()
+            if !text.isEmpty {
+                if let last = parts.last, text.hasPrefix(last), text != last {
+                    parts[parts.count - 1] = text
+                } else if parts.last != text {
+                    parts.append(text)
+                }
+            }
+            let isFinal = result.isFinal
+            lock.unlock()
+            if isFinal { settle(nil) }
+        }
+
+        if semaphore.wait(timeout: .now() + budget) == .timedOut {
+            task.cancel()
+            throw SpeechError(message: "Nothing was transcribed from \(name) within \(Int(budget)) seconds. Nothing was written.")
+        }
+        task.cancel()
+
+        lock.lock()
+        let heard = parts.joined(separator: " ")
+        let error = failure
+        lock.unlock()
+
+        if let error, heard.isEmpty {
+            if isSilence(error) {
+                throw SpeechError(message: "No speech was found in \(name). Nothing was written.")
+            }
+            throw SpeechError(message: "Speech recognition failed on \(name): \(error.localizedDescription)")
+        }
+        return heard
+    }
+
+    private static func authorizeForRecognition() -> SFSpeechRecognizerAuthorizationStatus {
+        // Only the app asks. The command-line tool reports the current answer, which keeps a
+        // terminal run from being killed for calling a protected API it cannot be granted.
+        let forced = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_PROMPT"] == "1"
+        guard forced || promptingAllowed else { return SFSpeechRecognizer.authorizationStatus() }
+        return requestAuthorization()
+    }
+
+    static func refusal(locale: Locale) -> SpeechError {
+        let installed = onDeviceLocales.prefix(12).map(\.identifier).joined(separator: ", ")
+        let extra = installed.isEmpty
+            ? "No language has a speech model on this Mac yet. Turn on Dictation in System Settings → Keyboard → Dictation (the model downloads once), then try again."
+            : "On this Mac the model is installed for: \(installed). Turn on Dictation for \(locale.identifier) in System Settings → Keyboard → Dictation, or set the language with RENAMECONVERT_SPEECH_LOCALE."
+        return SpeechError(message: "The on-device speech model for \(locale.identifier) is not installed, and a recording is never sent to Apple. \(extra)")
+    }
+
+    /// Nobody spoke. The SDK has no name for this number.
+    static func isSilence(_ error: Error) -> Bool {
+        let error = error as NSError
+        return error.domain == "kAFAssistantErrorDomain" && error.code == 1110
+    }
+
+    /// A copy of `url` named with its *real* format, so the recogniser can open it. Returns the
+    /// original URL unchanged when its name already carries a media extension.
+    private static func stageCopy(of url: URL) throws -> URL {
+        let format = FileSignature.detect(url) ?? url.pathExtension.lowercased()
+        let known = MediaEngine.readable.contains(format)
+        if known, url.pathExtension.lowercased() == format { return url }
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rc-speech-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let copy = folder.appendingPathComponent("speech.\(known ? format : "m4a")")
+        if FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.removeItem(at: copy) }
+        try FileManager.default.copyItem(at: url, to: copy)
+        return copy
+    }
+
+    private static func timeBudget(for url: URL) -> TimeInterval {
+        let asset = AVURLAsset(url: url)
+        var seconds = 0.0
+        let loaded = DispatchSemaphore(value: 0)
+        Task {
+            if let duration = try? await asset.load(.duration) { seconds = CMTimeGetSeconds(duration) }
+            loaded.signal()
+        }
+        _ = loaded.wait(timeout: .now() + 10)
+        guard seconds.isFinite, seconds > 0 else { return minimumBudget }
+        return min(max(seconds * 2, minimumBudget), maximumBudget)
+    }
+}

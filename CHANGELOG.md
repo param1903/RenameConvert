@@ -4,6 +4,53 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] — 2026-12-03
+
+### Added
+
+- **Speech to text, on this Mac.** Rename a recording so it ends in `.txt` (or `.md`) and it becomes
+  the words that were said; a video gives up its soundtrack the same way. Apple's Speech framework
+  does the work and recognition is **forced on-device** — a language whose model is not installed is
+  refused with where to get it, never sent to Apple. The first recording asks for permission once
+  (System Settings → Privacy & Security → Speech Recognition). Long recordings are read in pieces so
+  a three-minute file is not reduced to its last minute; one runs at a time; a silent recording
+  fails with "No speech was found" instead of writing an empty file. `+transcribe` is accepted and
+  named in the modifier list.
+- **`+privacy` for documents.** The author, company, title, dates and software fields are removed
+  from **PDF** (the Info dictionary and the XMP stream), **docx** (`docProps/`, comment and
+  tracked-change authors), **odt** (`meta.xml`, `settings.xml`, thumbnails), **epub**
+  (`dc:creator`/`contributor`/`date`, iTunes/Calibre leftovers), **rtf** (the `{\info}` group and
+  the revision-author table) and **html** (`<meta>` author/generator tags) — and the GPS tucked away
+  inside any picture the document carries. Pictures embedded in a PDF have their EXIF/XMP and IPTC
+  markers turned into comments; pictures in a docx/odt/epub go through the picture scrubber.
+  `report+privacy.pdf` cleans the file in place (no conversion at all).
+- `--speech [request|languages]` — show the permission, ask for it once, or list the languages whose
+  model is on this Mac.
+
+### Changed
+
+- A photo renamed `photo+privacy.pdf` or `photo+privacy.docx` used to be refused; the embedded
+  picture can now be cleaned, so it succeeds — and is verified. The same for a PDF or Word page
+  becoming a picture.
+- A plain-text file has nowhere to hide a property, so `+privacy` on one says exactly that instead
+  of doing nothing quietly. A result that can hold neither the picture nor the document properties
+  (a `.gif`, a spreadsheet) is still refused, by name.
+
+### Notes
+
+- New files: `Sources/Engines/DocumentScrubber.swift`, `Sources/Engines/SpeechEngine.swift`.
+  `build_app.sh` writes `NSSpeechRecognitionUsageDescription` into the app's Info.plist.
+- The PDF rewrite keeps the file's byte length (metadata objects become `null`, references become
+  spaces), so the cross-reference table stays valid and the old bytes are gone, not merely
+  unreferenced. Repacked ZIP documents are checked with `unzip -t` before they replace the original.
+- 39 new checks (sections 22 and 23); suite 261 — one of them is skipped until Speech Recognition
+  has been granted to the app.
+- The speech recogniser opens a file by its extension, so a recording renamed `.txt` was answered
+  `Cannot Open`; it is now given a temporary copy named with its real format. Found by testing the
+  real path, not the fake one.
+- The suite's Trash cleanup now goes by creation time. Moving a file to the Trash keeps its original
+  modification time, so the old `-newer` test matched nothing and the residue quietly accumulated.
+
 ## [0.6.2] — 2026-12-03
 
 ### Fixed
