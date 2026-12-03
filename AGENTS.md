@@ -258,13 +258,15 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
   old behaviour re-encoded the file and reported success while doing nothing asked.
 - `+ocr` is only valid when the target is `txt`/`md`; otherwise the message gives the exact name
   (`name+ocr.txt`).
-- **`+privacy` is checked against the result, not the label.** The router requires the source to be
-  a picture *and* the written extension to be in `MetadataScrubber.supported`
-  (`jpg/jpeg/png/tiff/tif/heic`). `heif` is deliberately absent: it canonicalises to `heic`, but
-  `CGImageDestinationCreateWithURL` cannot open a `public.heif` destination, so it used to encode
-  the picture and then fail with a vague error. Use `parsed.typedExtension`, not `target`, when the
-  question is what will be on disk. A photo→PDF/DOCX embeds the original bytes; those cases used to
-  be labelled "privacy" and are now refused.
+- **`+privacy` is checked against the result, not the label.** The router looks at the extension
+  that will be **written** (`parsed.typedExtension`, not `target`) and at the **source's** kind:
+  a picture result must be in `MetadataScrubber.supported` (jpg/jpeg/png/tiff/tif/heic/webp/avif/gif,
+  plus bmp/ico which are checked rather than rewritten), a document result in
+  `DocumentScrubber.supported`, a sound or video result in the media targets. `heif` is
+  deliberately absent: it canonicalises to `heic`, but `CGImageDestinationCreateWithURL` cannot
+  open a `public.heif` destination, so it used to encode the picture and then fail with a vague
+  error. A photo→PDF/DOCX embeds the original bytes; those cases used to be labelled "privacy"
+  and are now refused. **The router guard and `ModifierRules` must agree** — keep them in step.
 - Documents **are** scrubbed now — see "Document privacy (2026-12-03)" below. The old rule
   ("pictures only") is gone; do not restore it.
 - **`PresetStore`** reads `name = +mod+mod` lines from `UserDefaults` suite
@@ -500,7 +502,7 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **Ogg and Opus are the same container family** in `accepts`; writing `.ogg` produces Opus.
 - **The smoke suite owns its Trash.** It stamps the start time and deletes only `*-original*`
   entries newer than that stamp; anything already in the Trash is left alone.
-- **Section numbering is 1/23 ... 23/23**; keep it when adding sections.
+- **Section numbering is 1/24 ... 24/24**; keep it when adding sections (renumber the rest).
 
 ## Folders (multi-folder watching)
 
