@@ -74,6 +74,13 @@ final class ConversionRouter: @unchecked Sendable {
                 message: "“+\(spelled)” is a file format, not a modifier. Rename it to \(parsed.stem).\(spelled) — or \(parsed.stem)+keep.\(spelled) to keep the original too.")
         }
 
+        // Privacy is a promise about pictures. A video or a document keeps its metadata,
+        // so say so instead of quietly ignoring the modifier.
+        if parsed.has("privacy"), !(detected.map { ImageEngine.readable.contains($0) } ?? false) {
+            return failure(source: source, destination: destination, engine: "None",
+                           message: "+privacy works on pictures only. A video or document keeps its own metadata, so nothing was changed.")
+        }
+
         let temp = folder.appendingPathComponent(".renameconvert-\(UUID().uuidString).\(parsed.typedExtension)")
         defer { try? FileManager.default.removeItem(at: temp) }
 

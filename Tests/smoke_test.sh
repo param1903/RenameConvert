@@ -27,12 +27,12 @@ STAMP="$TMP/.started"
 touch "$STAMP"
 # CI runners start without a Trash; the app needs one to move originals there.
 mkdir -p "$HOME/.Trash" 2>/dev/null
-echo "▸ 1/18 Building (release)…"
+echo "▸ 1/19 Building (release)…"
 if ! swift build -c release > "$TMP/build.log" 2>&1; then cat "$TMP/build.log"; echo "❌ Build failed"; exit 1; fi
 BIN="$(swift build -c release --show-bin-path)/RenameConvert"
 [[ -x "$BIN" ]] || { echo "❌ Binary not found at $BIN"; exit 1; }
 ok "release binary built"
-echo "▸ 2/18 Filename parser…"
+echo "▸ 2/19 Filename parser…"
 OUT="$("$BIN" --parse "clip+mute+5mb.mp4")"
 contains "modifiers before extension" "$OUT" "stem: clip"
 contains "modifier list" "$OUT" "modifiers: mute, 5mb"
@@ -49,11 +49,11 @@ contains "keep modifier parsed" "$OUT" "modifiers: keep"
 contains "keep modifier cleaned from name" "$OUT" "output name: note.pdf"
 OUT="$("$BIN" --parse ".DS_Store" 2>&1)"
 contains "hidden files rejected" "$OUT" "is not a convertible filename"
-echo "▸ 3/18 Tool resolution (no shell PATH)…"
+echo "▸ 3/19 Tool resolution (no shell PATH)…"
 OUT="$("$BIN" --tools)"
 contains "ImageMagick resolved" "$OUT" "magick=/opt/homebrew/bin/magick"
 contains "FFmpeg resolved" "$OUT" "ffmpeg=/opt/homebrew/bin/ffmpeg"
-echo "▸ 4/18 ImageMagick dry runs…"
+echo "▸ 4/19 ImageMagick dry runs…"
 if ! magick -size 320x240 gradient:red-blue "$TMP/base.png" 2>"$TMP/magick.log"; then
     cat "$TMP/magick.log"
     echo "❌ Could not create the test image"
@@ -86,7 +86,7 @@ cp "$TMP/base.png" "$TMP/photo+80.jpg"
 OUT="$("$BIN" --dry-run "$TMP/photo+80.jpg" --keep 2>&1)"
 contains "quality modifier becomes -quality 80" "$OUT" "-quality 80"
 rm -f "$TMP/.renameconvert-dryrun.jpg"
-echo "▸ 5/18 Media engine (FFmpeg)…"
+echo "▸ 5/19 Media engine (FFmpeg)…"
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=320x240:rate=15:duration=2" \
         -f lavfi -i "sine=frequency=440:duration=2" \
@@ -130,7 +130,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
 else
     echo "  … ffmpeg missing, skipping"
 fi
-echo "▸ 6/18 Document + OCR engines…"
+echo "▸ 6/19 Document + OCR engines…"
 if command -v pandoc >/dev/null 2>&1; then
     printf '# Smoke test\n\nHello **world**.\n' > "$TMP/source.md"
     pandoc "$TMP/source.md" -o "$TMP/source.docx"
@@ -153,7 +153,7 @@ if [[ -n "$FONT" ]]; then
 else
     echo "  … no usable font, skipping OCR test"
 fi
-echo "▸ 7/18 Trash naming (originals keep their real format)..."
+echo "▸ 7/19 Trash naming (originals keep their real format)..."
 cp "$TMP/scan.png" "$TMP/trashcheck+min.png"
 OUT="$("$BIN" --convert "$TMP/trashcheck+min.png" 2>&1)"
 contains "trash: conversion ran" "$OUT" "original in Trash as trashcheck-original.png"
@@ -164,7 +164,7 @@ cp "$TMP/scan.png" "$TMP/clash-original.png"; cp "$TMP/scan.png" "$TMP/clash+min
 "$BIN" --convert "$TMP/clash+min.png" >/dev/null 2>&1
 [[ -f "$HOME/.Trash/clash-original 2.png" ]] && ok "trash: name clash gets a number" || bad "trash: clash was not renamed"
 rm -f "$HOME/.Trash/trashcheck-original.png" "$HOME/.Trash/clash-original 2.png" "$TMP/trashcheck.png" "$TMP/clash.png" "$TMP/clash-original.png" "$TMP/clash+min.png"
-echo "▸ 8/18 +keep leaves the original in place..."
+echo "▸ 8/19 +keep leaves the original in place..."
 cp "$TMP/scan.png" "$TMP/keeptest+min+keep.png"
 OUT="$("$BIN" --convert "$TMP/keeptest+min+keep.png" 2>&1)"
 contains "keep: conversion ran" "$OUT" "original kept as keeptest-original.png"
@@ -193,7 +193,7 @@ contains "pdf: the print step ran" "$OUT" "exit code: 0"
 cp "$TMP/source.docx" "$TMP/typo+pdf.docx"
 contains "format used as a modifier is explained" "$("$BIN" --convert "$TMP/typo+pdf.docx" 2>&1)" "is a file format, not a modifier"
 [[ -f "$TMP/typo+pdf.docx" ]] && ok "that mistake changes nothing" || bad "typo input was touched"
-echo "▸ 9/18 .app bundle…"
+echo "▸ 9/19 .app bundle…"
 if ./build_app.sh > "$TMP/bundle.log" 2>&1; then ok "build_app.sh completed"
 else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; fi
 [[ -x "build/RenameConvert.app/Contents/MacOS/RenameConvert" ]] && ok "app bundle contains the executable" || bad "app bundle executable missing"
@@ -201,7 +201,7 @@ else bad "build_app.sh failed"; tail -20 "$TMP/bundle.log" | sed 's/^/      /'; 
 [[ -f "build/RenameConvert.app/Contents/Resources/AppIcon.icns" ]] && ok "app icon bundled" || bad "app icon missing"
 [[ -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon.png" && -f "build/RenameConvert.app/Contents/Resources/MenuBarIcon@2x.png" ]] && ok "menu bar icon bundled (1x + 2x)" || bad "menu bar icon missing"
 contains "tectonic is listed by --tools" "$("$BIN" --tools 2>&1)" "tectonic"
-echo "▸ 10/18 New cross-kind conversions..."
+echo "▸ 10/19 New cross-kind conversions..."
 printf '# Note\n\nHello world.\n' > "$TMP/note.md"
 cp "$TMP/note.md" "$TMP/note.png"
 contains "text → picture fits on one page" "$("$BIN" --dry-run "$TMP/note.png" 2>&1)" "exit code: 0"
@@ -224,7 +224,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
     contains "video → picture is reported as a success" "$OUT" "[SUCCESS]"
 fi
 cp "$TMP/report.pdf" "$TMP/read.pdf" 2>/dev/null; cp "$TMP/source.docx" "$TMP/read2.md"; contains "document wrapper still works" "$("$BIN" --dry-run "$TMP/read2.md" 2>&1)" "exit code: 0"
-echo "▸ 11/18 A rename goes through the real router, not just --dry-run..."
+echo "▸ 11/19 A rename goes through the real router, not just --dry-run..."
 cp "$TMP/base.png" "$TMP/renamed.jpg"
 OUT="$("$BIN" --convert "$TMP/renamed.jpg" 2>&1)"
 contains "png bytes renamed .jpg really become a JPEG" "$(file -b "$TMP/renamed.jpg")" "JPEG image data"
@@ -246,7 +246,7 @@ printf '{"a": 1}\n' > "$TMP/downloaded.json"
 OUT="$("$BIN" --convert "$TMP/downloaded.json" 2>&1)"
 contains "a downloaded .json is ignored, not reported as a failure" "$OUT" "No conversion needed"
 [[ -f "$TMP/downloaded.json" ]] && ok "the .json download is left alone" || bad "the .json download was removed"
-echo "▸ 12/18 New: scanned PDF, folder audit, resize modifiers..."
+echo "▸ 12/19 New: scanned PDF, folder audit, resize modifiers..."
 # A picture-only PDF has no text layer; Vision reads the rendered pages.
 if [[ -n "${FONT:-}" ]]; then
     magick -size 900x300 xc:white -font "$FONT" -pointsize 64 -fill black \
@@ -284,7 +284,7 @@ OUT="$("$BIN" --dry-run "$TMP/small+1200px.jpg" --keep 2>&1)"
 PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
 contains "resize +1200px never enlarges" "$(magick identify -format '%wx%h' "$PROBE" 2>/dev/null)" "400x300"
 rm -f "$PROBE"
-echo "▸ 13/18 Batch 1 formats..."
+echo "▸ 13/19 Batch 1 formats..."
 if command -v rsvg-convert >/dev/null 2>&1; then
     printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#1a73e8"/><text x="20" y="80" font-family="Helvetica" font-size="40" fill="#fff">RC</text></svg>' > "$TMP/logo.svg"
     cp "$TMP/logo.svg" "$TMP/logo.png"
@@ -323,7 +323,7 @@ magick "$TMP/flat.png" "$TMP/design.psd" 2>/dev/null
 cp "$TMP/design.psd" "$TMP/design-copy.png"
 "$BIN" --convert "$TMP/design-copy.png" >/dev/null 2>&1
 contains "PSD becomes a PNG" "$(file -b "$TMP/design-copy.png")" "PNG image data"
-echo "▸ 14/18 Audio modifiers..."
+echo "▸ 14/19 Audio modifiers..."
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=2" -b:a 128k "$TMP/base128.mp3"
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=2" "$TMP/basecd.wav"
@@ -347,7 +347,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
     cp "$TMP/basecd.wav" "$TMP/cd+128kbps.wav"
     contains "lossless targets explain themselves" "$("$BIN" --dry-run "$TMP/cd+128kbps.wav" 2>&1)" "lossless format"
 fi
-echo "▸ 15/18 Batch 2 formats..."
+echo "▸ 15/19 Batch 2 formats..."
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=160x120:rate=10:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/clip.flv" 2>/dev/null
     cp "$TMP/clip.flv" "$TMP/fromflv.mp4"
@@ -407,7 +407,7 @@ pandoc "$TMP/plain.md" -o "$TMP/book.epub" 2>/dev/null
 cp "$TMP/book.epub" "$TMP/novel.docx"
 "$BIN" --convert "$TMP/novel.docx" >/dev/null 2>&1
 contains "an EPUB renamed .docx really becomes Word" "$(file -b "$TMP/novel.docx")" "Microsoft Word 2007+"
-echo "▸ 16/18 Edge cases (names, damaged files, permissions)..."
+echo "▸ 16/19 Edge cases (names, damaged files, permissions)..."
 magick -size 200x150 xc:'#2b6cb0' "$TMP/src.png" 2>/dev/null
 for name in "my photo (1)" "café ☕" "हिंदी नाम" "ગુજરાતી નામ"; do
     cp "$TMP/src.png" "$TMP/$name.jpg"
@@ -434,7 +434,7 @@ for i in $(seq -w 1 50); do
 done
 contains "50 files convert in a batch" "$VOL" "50"
 
-echo "▸ 17/18 Format matrix (every writable target)..."
+echo "▸ 17/19 Format matrix (every writable target)..."
 magick -size 240x180 gradient:red-blue "$TMP/m-src.png" 2>/dev/null
 for tgt in jpg webp tiff gif bmp avif ico; do
     cp "$TMP/m-src.png" "$TMP/m.$tgt"
@@ -497,7 +497,7 @@ check "image +40kb lands under 40 KB ($FITSIZE bytes)" "[[ $FITSIZE -gt 0 && $FI
 contains "the size promise keeps a real JPEG" "$(file -b "$TMP/fit.jpg" 2>/dev/null)" "JPEG image data"
 contains "free space is reported" "$("$BIN" --space "$TMP" 2>&1)" "free:"
 
-echo "▸ 18/18 Release packaging and timing..."
+echo "▸ 18/19 Release packaging and timing..."
 BUNDLE="build/RenameConvert.app"
 VERSION_IN_SCRIPT="$(sed -n 's/^VERSION="\(.*\)"$/\1/p' build_app.sh | head -1)"
 contains "bundle version matches build_app.sh" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "$VERSION_IN_SCRIPT"
@@ -512,6 +512,50 @@ START="$(python3 -c 'import time;print(time.time())')"
 ELAPSED="$(python3 -c "import time;print(round(time.time()-$START, 2))")"
 FAST="$(awk -v e="$ELAPSED" 'BEGIN{print (e < 3) ? "yes" : "no"}')"
 contains "image conversion under 3 s (${ELAPSED}s)" "$FAST" "yes"
+echo "▸ 19/19 Privacy modifier (+privacy)..."
+# A real camera photo with GPS, make, model, dates and exposure settings.
+PRIVACY_FIXTURE="Tests/fixtures/gps.jpg"
+if [[ -f "$PRIVACY_FIXTURE" ]]; then
+    cp "$PRIVACY_FIXTURE" "$TMP/street+privacy.jpg"
+    OUT="$("$BIN" --convert "$TMP/street+privacy.jpg" 2>&1)"
+    contains "privacy: conversion succeeded" "$OUT" "[SUCCESS]"
+    META="$(magick identify -verbose "$TMP/street.jpg" 2>/dev/null)"
+    contains "privacy: GPS is gone" "$(printf '%s' "$META" | grep -c 'exif:GPS')" "0"
+    contains "privacy: camera make is gone" "$(printf '%s' "$META" | grep -c 'exif:Make')" "0"
+    contains "privacy: camera model is gone" "$(printf '%s' "$META" | grep -c 'exif:Model')" "0"
+    contains "privacy: date taken is gone" "$(printf '%s' "$META" | grep -c 'exif:DateTimeOriginal')" "0"
+    contains "privacy: exposure is kept" "$(printf '%s' "$META" | grep -c 'exif:ExposureTime')" "1"
+    contains "privacy: aperture is kept" "$(printf '%s' "$META" | grep -c 'exif:FNumber')" "1"
+    SAME_SIZE="$([[ "$(magick identify -format '%wx%h' "$TMP/street.jpg" 2>/dev/null)" == "$(magick identify -format '%wx%h' "$HOME/.Trash/street-original.jpg" 2>/dev/null)" ]] && echo yes || echo no)"
+    contains "privacy: the picture keeps its size" "$SAME_SIZE" "yes"
+
+    # PNG keeps no camera settings through this pipeline; the pixels must be untouched.
+    cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.png"
+    OUT="$("$BIN" --convert "$TMP/map+privacy.png" 2>&1)"
+    contains "privacy: PNG conversion succeeded" "$OUT" "[SUCCESS]"
+    META="$(magick identify -verbose "$TMP/map.png" 2>/dev/null)"
+    contains "privacy: PNG keeps no GPS" "$(printf '%s' "$META" | grep -c 'exif:GPS')" "0"
+    contains "privacy: PNG keeps no camera details" "$(printf '%s' "$META" | grep -c 'exif:Make')" "0"
+    cp "$PRIVACY_FIXTURE" "$TMP/map-ref.png"
+    "$BIN" --convert "$TMP/map-ref.png" >/dev/null 2>&1
+    contains "privacy: PNG pixels are untouched" "$(magick compare -metric AE "$TMP/map-ref.png" "$TMP/map.png" null: 2>&1)" "0"
+
+    # A format that cannot be rewritten is refused before any work is done.
+    cp "$PRIVACY_FIXTURE" "$TMP/map+privacy.gif"
+    contains "privacy: an unsafe format is refused" "$("$BIN" --convert "$TMP/map+privacy.gif" 2>&1)" "cannot be rewritten safely"
+
+    # Pictures with nothing to remove still convert.
+    magick -size 40x30 xc:white "$TMP/blank.png" 2>/dev/null
+    cp "$TMP/blank.png" "$TMP/blank+privacy.jpg"
+    contains "privacy: a clean picture still converts" "$("$BIN" --convert "$TMP/blank+privacy.jpg" 2>&1)" "[SUCCESS]"
+
+    # `min` already strips everything, so the two together must simply work.
+    cp "$PRIVACY_FIXTURE" "$TMP/both+privacy+min.jpg"
+    contains "privacy: works alongside +min" "$("$BIN" --convert "$TMP/both+privacy+min.jpg" 2>&1)" "[SUCCESS]"
+else
+    skip "privacy modifier (Tests/fixtures/gps.jpg is missing)"
+fi
+
 # Remove only what this run put in the Trash; anything already there is left alone.
 find "$HOME/.Trash" -maxdepth 1 -type f -name '*-original*' -newer "$STAMP" -delete 2>/dev/null
 echo "──────────────────────────────"

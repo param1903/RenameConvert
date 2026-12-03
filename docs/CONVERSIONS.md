@@ -113,6 +113,7 @@ Sources: **mp3, m4a, aac, wav, flac, ogg, opus, aiff** → the same list. 64 pai
 | `+force` | with a video height, allow scaling up (adds no detail) | video |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size (quality first, then pixels) | pictures |
+| `+privacy` | remove GPS, camera and author details — keep exposure, lens and orientation | .jpg, .png, .tiff, .heic |
 | `+128kbps` (8–320) | lossy audio bitrate | MP3, M4A, AAC, OGG, OPUS |
 | `+50%` | scale both sides by 50% | pictures |
 | `+keep` | leave the original next to the new file (clean name when the format changes) | everything |

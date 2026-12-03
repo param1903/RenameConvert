@@ -157,6 +157,7 @@ Add them after a `+` in the filename, before the extension. The converted file g
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
 | `+2mb`, `+300kb` | keep the picture under that size — quality first, then pixels | pictures |
+| `+privacy` | remove GPS, camera and author details — keep exposure, lens and orientation | .jpg, .png, .tiff, .heic |
 | `+50%` | scale both sides by 50% | pictures |
 | `+ocr` | read the text in a picture into `.txt` / `.md` | pictures |
 | `+mute` | drop the sound track | video |
@@ -174,6 +175,15 @@ does not gain detail — nothing can invent it.
 
 Audio upscaling is refused instead of faked: renaming a 128 kbps file to `+256kbps` explains that
 re-encoding cannot add quality, and changes nothing.
+
+**`+privacy`** removes what identifies you or the device — GPS, camera make and model, serial
+numbers, the dates taken, the author and any software notes — while keeping the photograph's own
+settings (exposure, aperture, ISO, focal length, lens, orientation). The picture is not re-encoded
+on JPEG, TIFF and HEIC: only its metadata is rewritten, so quality is untouched. PNG is the one
+exception; PNG has nowhere to keep the camera settings that macOS will honour, so a cleaned PNG
+keeps the pixels and loses the settings. `.avif` and `.webp` cannot be rewritten safely and are
+refused with a message rather than silently left dirty. `+privacy` is for pictures only; a video
+keeps its own metadata, so that is refused too.
 
 Modifiers combine: `holiday+min+720p.mp4`.
 
@@ -249,7 +259,7 @@ bash Tests/smoke_test.sh
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 150 checks, no network, no files left behind. The last group renames a file and
+messages — 165 checks, no network, no files left behind. The last group renames a file and
 checks the bytes that come out (`--convert`, the same path the watcher uses), not just that an
 engine would accept the job. It also verifies that a converted document's PDF no longer contains
 LaTeX's substitute font, that a kept original keeps its clean name, that a file whose bytes

@@ -63,15 +63,38 @@ struct ImageEngine {
 
     static func convert(source: URL, target: String, modifiers: [String], output: URL, magick: String,
                         sourceFormat: String? = nil) throws -> EngineRun {
-        if let limit = targetBytes(modifiers) {
-            return try convert(under: limit, source: source, target: target, modifiers: modifiers,
-                               output: output, magick: magick, sourceFormat: sourceFormat)
+        // Refuse before doing any work: there is no point converting a file whose metadata
+        // cannot then be cleaned.
+        if modifiers.contains("privacy"), !modifiers.contains("min"),
+           !MetadataScrubber.supported.contains(target.lowercased()) {
+            var refusal = EngineRun()
+            refusal.exitCode = 1
+            refusal.message = "+privacy works on .jpg, .png, .tiff and .heic pictures. .\(target) cannot be rewritten safely, so nothing was changed."
+            return refusal
         }
-        let invocation = command(source: source, target: target, modifiers: modifiers, output: output,
-                                 magick: magick, sourceFormat: sourceFormat)
-        var run = EngineRun()
-        run.commands.append(invocation.shellCommand)
-        run.absorb(try CommandRunner.run(invocation))
+
+        var run: EngineRun
+        if let limit = targetBytes(modifiers) {
+            run = try convert(under: limit, source: source, target: target, modifiers: modifiers,
+                              output: output, magick: magick, sourceFormat: sourceFormat)
+        } else {
+            let invocation = command(source: source, target: target, modifiers: modifiers, output: output,
+                                     magick: magick, sourceFormat: sourceFormat)
+            run = EngineRun()
+            run.commands.append(invocation.shellCommand)
+            run.absorb(try CommandRunner.run(invocation))
+        }
+        guard run.succeeded, modifiers.contains("privacy"), !modifiers.contains("min") else { return run }
+
+        // `+privacy`: remove GPS, device and author metadata but keep the exposure settings.
+        // ImageMagick can only strip everything, so this is a second, lossless pass.
+        do {
+            try MetadataScrubber.scrub(output)
+        } catch {
+            run.exitCode = 1
+            run.stderr = error.localizedDescription
+            run.message = error.localizedDescription
+        }
         return run
     }
 

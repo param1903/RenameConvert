@@ -239,6 +239,28 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 - **DiskSpace**: refuses when free space < max(64 MB, 4× source). Deliberately generous; the
   failure message names both numbers.
 
+## Privacy metadata (2026-12-03)
+
+- `MetadataScrubber` runs after ImageMagick, because ImageMagick cannot delete one EXIF tag —
+  `-set exif:x ""` and `+set` do nothing; only `-strip` works, and it also removes the ICC profile.
+- **`CGImageDestinationCopyImageSource` filters, it does not replace.** Pass a *fresh*
+  `CGImageMetadata` containing only the tags to keep: those survive, everything else is dropped,
+  and the compressed pixels are copied through (verified: zero differing pixels). Editing a
+  mutable copy of the source metadata does not work — the original block reappears.
+- **PNG ignores all of it.** Its `eXIf` chunk is copied verbatim; ImageIO's PNG writer also
+  ignores metadata passed to `AddImageFromSource`. `stripPNGChunks` removes `eXIf`, `iTXt`,
+  `tEXt`, `zTXt`, `tIME` by hand and copies `IDAT`/`iCCP` byte for byte. Consequence: a cleaned
+  PNG keeps no camera settings — documented in README and the Formats tab.
+- **AVIF cannot be rewritten**: `OSStatus 2 — image type 'public.avif' is not supported for
+  lossless metadata modification`. WebP cannot be written by ImageIO at all. Both are refused
+  before conversion starts, and the message names the formats that do work.
+- ImageMagick's **TIFF writer drops EXIF entirely**, so TIFF has nothing to keep; the scrub is a
+  no-op there rather than a failure.
+- The guard sits at the top of `ImageEngine.convert` so a refused format does no work.
+- Test fixture: `Tests/fixtures/gps.jpg` (63 KB Nikon COOLPIX photo with GPS, from the public
+  `ianare/exif-samples` set, resized). Assertions use `magick identify -verbose`, so the check is
+  independent of the code that wrote the file.
+
 ## Testing notes (2026-12-02)
 
 - **`FileSignature.alreadyMatches` now takes the source URL.** Plain text covers several real
@@ -311,6 +333,12 @@ New work starts only when the user asks for it or reports a bug. Every fix follo
 smoke-suite rules: reproduce it, add the failing check, fix, re-run.
 
 ## Progress log (newest first)
+
+- **2026-12-03 — v0.4.0** — `+privacy`: GPS/camera/serials/dates/author/XMP-IPTC removed, exposure
+  kept, losslessly on JPEG/TIFF/HEIC (PNG by chunk surgery; AVIF/WebP/GIF/video refused). Also
+  fixed the red CI (Ghostscript, now installed by the workflow) and the OCR check that accepted an
+  error message. Suite 165. **Next:** DMG installer (item 5), then folder-level conversion
+  (item 8), then the presets proposal.
 
 - **2026-12-03 — v0.3.6** — image size promises (`+300kb`), a free-space guard (`--space`), and
   CI. Two bugs found while building them: `URL.resourceValues` caches file size (the size loop

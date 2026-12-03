@@ -4,6 +4,37 @@ All notable changes to RenameConvert. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] — 2026-12-03
+
+### Added
+
+- **`+privacy`** — removes what identifies you or the device (GPS, camera make and model, serial
+  numbers, the dates taken, the author, software notes, and all XMP/IPTC) while keeping the
+  photograph's own settings (exposure, aperture, ISO, focal length, lens, orientation).
+  Lossless on JPEG, TIFF and HEIC: the compressed pixels are copied through untouched (verified:
+  zero differing pixels) and only the metadata is rewritten. PNG is cleaned by removing its
+  metadata chunks — its pixels stay identical, but PNG cannot keep the camera settings that macOS
+  will honour. AVIF, WebP, GIF and video are refused with a plain sentence instead of being left
+  dirty. Income: 15 new smoke checks (section 19) and a real GPS photo as a fixture.
+- `--explain "<engine error>"` — the guidance a failed conversion row would show, for QA.
+
+### Fixed
+
+- **A missing Ghostscript is now named.** ImageMagick reads PDF pages through `gs`; without it the
+  row said "exit code 1" and the cause stayed in a log. It now says
+  `brew install ghostscript` and leaves the file alone.
+- **CI installs Ghostscript**, which is why the runner's text→picture and scanned-PDF checks were
+  failing while passing locally.
+- **The scanned-PDF check accepted an error message as success** — it only looked for the word
+  OCR. It now requires the conversion to have actually succeeded.
+
+### Notes
+
+- `CGImageDestinationCopyImageSource` treats the metadata you pass as a **filter** over the
+  source's own: named tags survive, the rest is dropped, and the pixels are copied. Removing tags
+  from a mutable copy of the source metadata does not work — the original block comes back.
+  PNG's `eXIf` chunk ignores all of this and is copied verbatim, hence the chunk surgery.
+
 ## [0.3.6] — 2026-12-03
 
 ### Added
