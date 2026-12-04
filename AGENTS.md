@@ -663,6 +663,16 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-04 — QA (v0.11.0)** — the one skipped suite check was verified by hand on the installed
+  build: Settings → Tools shows **"Allowed."**, and a real M4A named `rc-speech-final.txt` was
+  transcribed through the app's own GUI path (`open -a … --args --picked`, so the app is the
+  responsible process) to *"The quick brown Fox jumps over lazy dog"*. The QA log row read
+  `M4A → TXT · 40 bytes · original in Trash as rc-speech-final-original.m4a`, and the staging copy
+  is proven by the recognition succeeding on a `.txt` name. No code changed; the suite remains
+  408 passed / 0 failed / 1 skipped (that check only skips from the CLI, whose TCC identity is
+  Terminal).
+  **Next:** wait for the user's next bug or feature request.
+
 - **2026-12-04 — v0.11.0** — **the Speech Recognition permission can now be asked for from the app**:
   Settings → Tools has an **Apple Speech** row with an **"Allow speech…"** button that shows what
   macOS says *and* whether the on-device model for your language is installed, then asks in two
