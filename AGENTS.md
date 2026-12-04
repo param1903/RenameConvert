@@ -28,6 +28,7 @@ Package.swift
 build_app.sh
 Sources/App/      RenameConvertApp.swift (@main launcher + CLI), FolderCommand.swift, AppState.swift,
                   StatusItemController.swift (NSStatusItem + tooltip + AppDelegate + SettingsWindow),
+                  SettingsCommand.swift (`--settings <tab>`),
                   RenderPDFCommand.swift (hidden `--render-pdf` helper used by the rich-text engine)
 Sources/Core/     FolderWatcher.swift (+ OutputGuard), FolderPlan.swift, FolderJob.swift,
                   ModifierRules.swift, PresetStore.swift,
@@ -35,15 +36,19 @@ Sources/Core/     FolderWatcher.swift (+ OutputGuard), FolderPlan.swift, FolderJ
                   LaunchAtLogin.swift (SMAppService login item + its Settings view model),
                   ConversionPlanner.swift (which engine for which pair), ConversionRouter.swift
                   (runs it, then trashes the original), ConversionRecord.swift (+ AppInfo,
-                  ConversionOutcome, diagnostic report), BackupManager.swift, FolderCatalog.swift
+                  ConversionOutcome, diagnostic report), BackupManager.swift, FolderCatalog.swift,
+                  SettingsTab.swift (the four Settings tabs), SpeechPermissionSummary.swift
+                  (the wording of the Speech permission, pure functions)
 Sources/Engines/  BinaryResolver.swift, CommandRunner.swift, ToolInstaller.swift, ImageEngine.swift,
-                  MediaEngine.swift, SpeechEngine.swift (Apple Speech, on-device transcription),
+                  MediaEngine.swift, SpeechEngine.swift (Apple Speech, on-device transcription)
+                  + SpeechEngine+PromptSafety.swift (may this process ask macOS at all?),
                   DocumentEngine.swift (pandoc), MetadataScrubber.swift (picture privacy),
                   DocumentScrubber.swift (privacy for pdf/docx/odt/epub/rtf/html),
                   PDFEngine.swift (PDFKit: read a
                   PDF, or typeset a one-page PDF and render it), RichTextPDFEngine.swift (macOS
                   text engine: prints a simple docx/odt/rtf/html with its own fonts), VisionEngine.swift
-Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift (tabs), ToolsView.swift, AboutView.swift
+Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift (tabs), ToolsView.swift, AboutView.swift,
+                  SpeechPermissionView.swift (the "Allow speech…" row and its dialogs)
 Assets/           AppIcon.icns, MenuBarIcon.png + MenuBarIcon@2x.png (template, bundled),
                   MenuBarIcon.svg, AppGlyph.png, make_icon.swift (regenerates the icon)
 Tests/            smoke_test.sh, make_dummy_files.sh
@@ -451,13 +456,30 @@ planner, the engines or the format lists — it catches what a hand-written chec
   straight to `SFSpeechURLRecognitionRequest`** — the name is always a text extension here.
 - **Permission and ad-hoc signing.** TCC keys speech recognition to the code signature, and this app
   is ad-hoc signed, so **every rebuild invalidates a previous grant** — the app has to be allowed
-  again after a code change. The dialog only appears for the app launched by LaunchServices
-  (`open -a`); a binary executed from a terminal is attributed to the caller, whose Info.plist has no
-  usage description, and macOS *kills* it (crash report `termination.namespace = TCC`). That is why
-  the CLI never asks.
+  again after a code change.
+- **The crash was not an app bug — it was macOS refusing a prompt it could not ask.**
+  `termination.namespace = "TCC"` and `__TCC_CRASHING_DUE_TO_PRIVACY_VIOLATION__`: macOS attributes
+  a permission prompt to the process that *started* the app. A binary executed from a terminal is
+  attributed to Terminal, whose Info.plist carries no `NSSpeechRecognitionUsageDescription`, so
+  macOS **kills the app** (exit 134) instead of asking. Measured with a probe bundle and a
+  four-way launch matrix: direct exec → **crashed**; `open -a`, `open <path>` and Finder → **no
+  crash**, and the prompt appeared and was answered.
+- **The signal is `__CFBundleIdentifier` in the environment.** macOS leaves the launching app's
+  bundle identifier there: the app's own (`com.param.renameconvert`) when macOS started it, the
+  terminal's (`com.apple.Terminal`) when a shell did. `SpeechEngine.promptSafety` compares it with
+  `Bundle.main.bundleIdentifier` and refuses **before** asking, with a sentence saying what to do
+  instead. **Keep this check in front of every `requestAuthorization` call** — including the
+  `RENAMECONVERT_SPEECH_PROMPT=1` QA switch, which used to be the way to crash the app on purpose.
+  `TERMINAL_PROGRAM` is *not* a signal: `open -a` inherits it too.
+- **The in-app button (Settings → Tools → Apple Speech).** The app's own dialog first ("Allow speech
+  to text?"), then macOS's one-time prompt; "Not now" backs out with nothing changed. Once macOS has
+  answered, the button becomes "Open System Settings…". The wording lives in
+  `SpeechPermissionSummary` (pure functions, so the suite can check all four states without ever
+  being granted the permission); the state lives in `SpeechPermissionModel`.
 - QA switches for the permission-gated path: `RENAMECONVERT_SPEECH_PROBE=<file>` makes `--speech`
-  write the app's own answer (status + language) to a file; `RENAMECONVERT_QA_LOG=<file>` appends
-  every conversion row. Pass them with `launchctl setenv` before `open -a`, and unset afterwards.
+  write the app's own answer (status + language + whether it may ask) to a file;
+  `RENAMECONVERT_QA_LOG=<file>` appends every conversion row. Pass them with `launchctl setenv`
+  before `open -a`, and unset afterwards.
   Verified end-to-end this way: `rc-speech-final.txt` (M4A bytes) → `The quick brown Fox jumps over
   lazy dog`, original to the Trash as `rc-speech-final-original.m4a`.
 
@@ -640,6 +662,23 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-04 — v0.11.0** — **the Speech Recognition permission can now be asked for from the app**:
+  Settings → Tools has an **Apple Speech** row with an **"Allow speech…"** button that shows what
+  macOS says *and* whether the on-device model for your language is installed, then asks in two
+  dialogs (the app's own words, then macOS's one-time prompt; "Not now" backs out with nothing
+  changed). Once macOS has answered, the button becomes "Open System Settings…". New
+  `--settings <tab>` opens the Settings window on a tab (a wrong name is refused, not guessed).
+  The crash that interrupted the QA of the first attempt was **not an app bug**: macOS attributes
+  a permission prompt to the process that started the app, so a copy started from a terminal was
+  attributed to Terminal — and macOS *kills* a process whose responsible app has no
+  `NSSpeechRecognitionUsageDescription` (exit 134, `termination.namespace = "TCC"`). Proven with a
+  probe bundle and a four-way launch matrix. The app now checks `__CFBundleIdentifier` against its
+  own bundle identifier and refuses **before** asking, with a sentence saying what to do instead;
+  the `RENAMECONVERT_SPEECH_PROMPT=1` QA switch can no longer crash it either. Suite 408 (one
+  check skipped until Speech Recognition is granted to this build).
+  **Next:** re-grant Speech Recognition on this new build (the ad-hoc signature changed) and
+  re-run the real transcript check; otherwise wait for the user's next bug.
 
 - **2026-12-03 — v0.10.1** — three more fixes, all found while **cross-checking the documentation
   against the pairing matrix** (the matrix says a pair converted; the docs said it should not, and
@@ -829,11 +868,15 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
 - Commit the source, `Tests/`, `build_app.sh`, `Package.swift`, `README.md`, `CHANGELOG.md`,
   `docs/` and `AGENTS.md`. Never commit `.build/`, `build/`, or anything that looks like a
   key/token (see `.gitignore`).
-- Ship the app in GitHub **Releases**, not only as source: `./build_app.sh`, zip the `.app` with
-  `ditto -c -k --keepParent` as `RenameConvert-<version>-macos-arm64.zip`, tag `v<version>`,
-  then `gh release create v<version> <zip> --title "RenameConvert <version>" --notes-file <file>`.
+- Ship the app in GitHub **Releases**, not only as source: `./build_app.sh`, then
+  `./Scripts/make_dmg.sh` (which builds **and verifies** `build/RenameConvert-<version>.dmg`), tag
+  `v<version>`, then
+  `gh release create v<version> build/RenameConvert-<version>.dmg --title "RenameConvert <version>" --notes-file <file>`.
   Release notes list what is new and the macOS / Apple Silicon requirement; say plainly that the
   build is ad-hoc signed and not notarised.
+- **A release carries exactly three files** (the user's choice, 2026-12-04): the **`.dmg`** plus
+  GitHub's own **"Source code (zip)"** and **"Source code (tar.gz)"**, which GitHub generates from
+  the tag. **Do not upload a separate `.app` zip** — it would make a fourth file.
 
 ## Testing / QA workflow
 
@@ -855,6 +898,9 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
 - CLI helpers built into the app binary (needed by QA and by us):
   `--tools`, `--parse "<filename>"`, `--dry-run <file>` (converts to a temp file, never touches
   the original), `--convert <file>` (full pipeline, moves original to Trash), `--help`.
+  `--settings <tab>` starts the app and opens the Settings window on `folders`, `formats`, `tools`
+  or `about` — the shortest route to a tab when testing. **A tab name that does not exist is
+  refused** (exit 2, with the list of real ones), never silently replaced by the first tab.
   `--render-pdf <document> <out.pdf>` is internal: the helper process that
   `RichTextPDFEngine.convert` starts, so printing never blocks the menu bar app.
 - **Before calling a fix done, walk the user's exact path** (learned 2026-12-01 the hard way: a

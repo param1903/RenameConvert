@@ -102,7 +102,8 @@ struct ToolsView: View {
             builtInRow("PDFKit", "Reads text from PDFs; joins multi-page PDFs")
             builtInRow("macOS text engine", "Prints Word, ODT, RTF and HTML with their own fonts")
             builtInRow("Apple Vision", "Reads the text in a picture with +ocr")
-            builtInRow("Apple Speech", "Turns a recording's speech into text, on this Mac (asks once for permission)")
+            // Its own row, because it carries the button that asks for the permission.
+            SpeechPermissionRow()
         }
     }
 

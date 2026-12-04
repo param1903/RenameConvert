@@ -26,6 +26,13 @@ enum RenameConvertLauncher {
 /// Terminal helpers used by QA and by Tests/smoke_test.sh.
 /// Returning nil means "no CLI flag given — start the menu bar app".
 enum CLI {
+    /// The Settings tab the app was asked to open (`--settings tools`). Set before the app
+    /// starts; the delegate opens the window on it once the app is running.
+    static var requestedSettingsTab: SettingsTab? {
+        get { SettingsCommand.requestedTab }
+        set { SettingsCommand.requestedTab = newValue }
+    }
+
     @MainActor
     static func handle(_ arguments: [String]) -> Int32? {
         guard let command = arguments.first else { return nil }
@@ -35,6 +42,10 @@ enum CLI {
         case "--help", "-h":
             printUsage()
             return 0
+        case "--settings":
+            // Starts the app (like a normal launch) and opens the Settings window on a tab.
+            // A wrong tab name is reported rather than silently opening the first one.
+            return SettingsCommand.run(rest)
         case "--tools":
             return printTools()
         case "--parse":
@@ -117,21 +128,40 @@ enum CLI {
         return problems.isEmpty ? 0 : 1
     }
 
-    /// `--speech [status|request]` — is speech to text allowed, and is the model for the system
-    /// language on this Mac? `request` asks for permission (the one prompt); `status` never does.
+    /// `--speech [status|request|languages|summary]` — is speech to text allowed, and is the
+    /// model for the system language on this Mac? `request` asks for permission (the one
+    /// prompt); `status` never does; `summary` prints the wording the Settings button uses
+    /// for every state, which is how the suite checks it without being granted anything.
     private static func speech(_ which: String?) -> Int32 {
+        if which == "summary" {
+            speechSummary()
+            return 0
+        }
         print("permission: \(SpeechEngine.statusName)")
-        print("language: \(SpeechEngine.locale.identifier)")
+        print("status: \(SpeechPermissionSummary.statusText(for: SpeechEngine.authorizationStatus))")
+        print("button: \(SpeechPermissionSummary.buttonTitle(for: SpeechEngine.authorizationStatus))")
+        let chosen = SpeechEngine.locale
+        let ready = SpeechEngine.onDevice(chosen)
+        let modelLine = SpeechPermissionSummary.modelText(locale: chosen.identifier, modelReady: ready)
+        print("model: \(modelLine)")
+        print("language: \(chosen.identifier)")
         if let tag = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_LOCALE"] {
             print("language source: RENAMECONVERT_SPEECH_LOCALE=\(tag)")
         }
         // The command line never asks: only the app can be granted speech recognition, and a
         // terminal process that asks is killed by macOS instead of being prompted.
         print("note: permission is requested by the app itself, not from the command line")
+        print("prompt: \(SpeechEngine.promptSafetyDescription)")
         // QA probe: a process launched by LaunchServices can write its own answer somewhere the
         // shell can read, because a directly executed binary gets a different TCC identity.
         if let path = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_PROBE"] {
-            let text = "permission: \(SpeechEngine.statusName)\nlanguage: \(SpeechEngine.locale.identifier)\n"
+            let safe: Bool
+            if case .safe = SpeechEngine.promptSafety { safe = true } else { safe = false }
+            let text = """
+            permission: \(SpeechEngine.statusName)
+            language: \(SpeechEngine.locale.identifier)
+            prompt: \(safe ? "safe" : "blocked")
+            """
             try? text.write(toFile: path, atomically: true, encoding: .utf8)
         }
         if which == "languages" {
@@ -141,6 +171,25 @@ enum CLI {
             return installed.isEmpty ? 1 : 0
         }
         return 0
+    }
+
+    /// The wording of the Settings button, for every state macOS can report. A headless
+    /// path for a piece of behaviour that otherwise only exists on screen — and the only
+    /// way the suite can check it, since a terminal binary is never granted the permission.
+    private static func speechSummary() {
+        let locale = SpeechEngine.locale.identifier
+        for status in [SFSpeechRecognizerAuthorizationStatus.notDetermined,
+                       .authorized, .denied, .restricted] {
+            let name = SpeechPermissionSummary.statusName(for: status)
+            let text = SpeechPermissionSummary.statusText(for: status)
+            let button = SpeechPermissionSummary.buttonTitle(for: status)
+            print("\(name) | \(text) | \(button)")
+        }
+        print("model installed | \(SpeechPermissionSummary.modelText(locale: locale, modelReady: true))")
+        print("model missing | \(SpeechPermissionSummary.modelText(locale: locale, modelReady: false))")
+        print("dialog title: \(SpeechPermissionSummary.dialogTitle)")
+        print("dialog message: \(SpeechPermissionSummary.dialogMessage)")
+        print("prompt safety | \(SpeechEngine.promptSafetyDescription)")
     }
 
     /// `--explain "<engine error>"` — the guidance a failure row would show, for QA.

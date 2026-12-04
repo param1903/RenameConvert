@@ -98,6 +98,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = StatusItemController()
         status = controller
         controller.start()
+        // `--settings tools` (and friends): open the window on the requested tab. The tab is
+        // part of the app's state, so this is the same path the UI uses.
+        if let tab = CLI.requestedSettingsTab {
+            AppState.shared.settingsTab = tab
+            SettingsWindow.shared.show()
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {

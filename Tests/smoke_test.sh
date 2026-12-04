@@ -712,6 +712,12 @@ cp "$PRIVACY_FIXTURE" "$TMP/read+ocr.jpg"
 contains "modifier: +ocr explains its text target" "$("$BIN" --convert "$TMP/read+ocr.jpg" 2>&1)" "Rename it to read+ocr.txt"
 
 # A shortcut expands before the rules run: resize and privacy together.
+#
+# The suite must never read the user's own saved shortcuts: they may have renamed or
+# deleted one in Settings → Formats, and then the built-in list is (correctly) not in
+# use. `--presets defaults` is the deterministic built-in list, and
+# RENAMECONVERT_PRESETS points the app at a specific list for the test.
+DEFAULTS="$("$BIN" --presets defaults 2>&1)"
 cp "$PRIVACY_FIXTURE" "$TMP/short+web-ready.jpg"
 OUT="$(RENAMECONVERT_PRESETS='web-ready = +200px+privacy' "$BIN" --convert "$TMP/short+web-ready.jpg" 2>&1)"
 contains "preset: the shortcut converts" "$OUT" "[SUCCESS]"
@@ -719,7 +725,8 @@ contains "preset: the shortcut resizes" "$(magick identify -format '%wx%h' "$TMP
 contains "preset: the shortcut cleans metadata" "$(magick identify -verbose "$TMP/short.jpg" 2>/dev/null | grep -c 'exif:GPS')" "0"
 contains "preset: --parse shows the expansion" "$(RENAMECONVERT_PRESETS='web-ready = +200px+privacy' "$BIN" --parse "short+web-ready.jpg")" "web-ready"
 cp "$PRIVACY_FIXTURE" "$TMP/nosuch+web-radyy.jpg"
-contains "preset: an unknown shortcut is refused" "$("$BIN" --convert "$TMP/nosuch+web-radyy.jpg" 2>&1)" "not a modifier I know"
+contains "preset: an unknown shortcut is refused" \
+    "$(RENAMECONVERT_PRESETS="$DEFAULTS" "$BIN" --convert "$TMP/nosuch+web-radyy.jpg" 2>&1)" "not a modifier I know"
 contains "preset: a shortcut cannot replace a built-in" "$(RENAMECONVERT_PRESETS='min = +200px' "$BIN" --parse "short+min.jpg")" "modifiers: min"
 contains "preset: a shortcut cannot be a format name" "$(RENAMECONVERT_PRESETS='pdf = +200px' "$BIN" --parse "short+pdf.jpg")" "modifiers: pdf"
 mkdir -p "$TMP/folders/album+shrink"
@@ -728,14 +735,17 @@ contains "preset: a shortcut works on a folder" "$(RENAMECONVERT_PRESETS='shrink
 contains "preset: the folder shortcut resizes" "$(magick identify -format '%wx%h' "$TMP/folders/album/a.jpg" 2>/dev/null)" "200x150"
 
 # The built-in shortcuts are real, usable, and replaceable.
-DEFAULTS="$("$BIN" --presets defaults 2>&1)"
 contains "preset: web-ready is built in" "$DEFAULTS" "web-ready = +1200px"
 contains "preset: share is built in" "$DEFAULTS" "share = +1200px+privacy"
 contains "preset: email is built in" "$DEFAULTS" "email = +2mb"
 contains "preset: podcast is built in" "$DEFAULTS" "podcast = +128kbps"
 
+# The built-in list has to work on its own, with no saved list in the way. The suite
+# must not read the user's own settings: they may have renamed or deleted a shortcut
+# in Settings → Formats, and then the built-in list is (correctly) not in use.
 magick -size 2000x1500 xc:teal "$TMP/big+web-ready.jpg" 2>/dev/null
-contains "preset: a built-in converts without configuration" "$("$BIN" --convert "$TMP/big+web-ready.jpg" 2>&1)" "[SUCCESS]"
+contains "preset: a built-in converts without configuration" \
+    "$(RENAMECONVERT_PRESETS="$DEFAULTS" "$BIN" --convert "$TMP/big+web-ready.jpg" 2>&1)" "[SUCCESS]"
 contains "preset: the built-in resizes" "$(magick identify -format '%wx%h' "$TMP/big.jpg" 2>/dev/null)" "1200x900"
 
 # Saving a list replaces the defaults; saving nothing removes every shortcut.
@@ -949,6 +959,76 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
         cp "$TMP/tinyclip.mp4" "$TMP/film+transcribe.mp4"
         contains "speech: +transcribe needs a text name" "$("$BIN" --convert "$TMP/film+transcribe.mp4" 2>&1 | grep '^result:')" "writes a text file"
     fi
+
+    # --- The Settings button that asks for the permission -----------------------------
+    # A terminal binary can never be granted Speech Recognition (macOS attributes the
+    # request to the terminal), so the wording of the button is what the suite can reach.
+    # `--speech summary` is the headless path for it: every state, one line each.
+    SUMMARY="$("$BIN" --speech summary 2>&1)"
+    contains "speech: the button offers to ask macOS when it was never asked" \
+        "$SUMMARY" "notDetermined | Not asked yet"
+    contains "speech: the button says allowed when it is allowed" \
+        "$SUMMARY" "authorized | Allowed."
+    contains "speech: the button says refused when it is refused" \
+        "$SUMMARY" "denied | Refused."
+    contains "speech: the button says blocked when a policy blocks it" \
+        "$SUMMARY" "restricted | Not allowed on this Mac"
+    contains "speech: the button asks macOS only before the answer is known" \
+        "$SUMMARY" "notDetermined | Not asked yet. macOS will ask once, and remember your answer. | Allow speech"
+    contains "speech: a decided permission can only be changed in System Settings" \
+        "$SUMMARY" "denied | Refused. macOS will not ask again — change it in System Settings. | Open System Settings"
+    contains "speech: the model line says where to get the model" \
+        "$SUMMARY" "turn on Dictation"
+    contains "speech: the model line names the language" \
+        "$SUMMARY" "On-device model for en_"
+    contains "speech: the dialog says the recording never leaves the Mac" \
+        "$SUMMARY" "the recording is never sent to Apple"
+    contains "speech: the dialog says the recognition happens on this Mac" \
+        "$SUMMARY" "The recognition happens on this Mac"
+    contains "speech: the dialog says nothing happens until allowed" \
+        "$SUMMARY" "Nothing happens until you allow it"
+    contains "speech: the dialog offers a way out" \
+        "$SUMMARY" "dialog title: Allow speech to text?"
+    # The live report carries the same wording, so the row on screen cannot drift from it.
+    LIVE="$("$BIN" --speech 2>&1)"
+    contains "speech: the live status has a sentence" "$LIVE" "status: "
+    contains "speech: the live status has a button" "$LIVE" "button: "
+    contains "speech: the live status has the model line" "$LIVE" "model: "
+    contains "speech: the summary says whether macOS can be asked at all" "$SUMMARY" "prompt safety | "
+    contains "speech: the live report says whether macOS can be asked at all" "$LIVE" "prompt: "
+
+    # --- The app must never be killed by asking for the permission the wrong way -------
+    # macOS attributes a permission prompt to the process that started the app. A copy
+    # started from a terminal is attributed to Terminal, whose Info.plist carries no
+    # `NSSpeechRecognitionUsageDescription` — so macOS kills the app instead of asking.
+    # Measured: exit 134 (SIGABRT) and a crash report with `termination.namespace = "TCC"`.
+    # The app now refuses before asking, and says why.
+    BUNDLE_BIN="build/RenameConvert.app/Contents/MacOS/RenameConvert"
+    if [[ -x "$BUNDLE_BIN" ]]; then
+        GUARD="$("$BUNDLE_BIN" --speech 2>&1)"
+        contains "speech: a terminal-started copy refuses to ask macOS" "$GUARD" "prompt: blocked"
+        contains "speech: the refusal names who started the copy" "$GUARD" "started by Terminal"
+        contains "speech: the refusal says what to do instead" "$GUARD" "Open RenameConvert from Applications or Finder"
+        # The old crash path, forced: the prompt is requested anyway.
+        if [[ -s "$TMP/speech.aiff" ]]; then
+            cp "$TMP/speech.aiff" "$TMP/guard.txt"
+            OUT="$(RENAMECONVERT_SPEECH_PROMPT=1 "$BUNDLE_BIN" --convert "$TMP/guard.txt" 2>&1)"; RC=$?
+            check "speech: a terminal-started copy is not killed by asking" "[[ $RC -ne 134 ]]"
+            contains "speech: the refusal is a plain message, not a crash" "$OUT" "permission was not granted"
+            check "speech: the refused recording was left alone" "[[ -f '$TMP/guard.txt' ]]"
+        fi
+    fi
+
+    # --- Opening the Settings window on a tab ----------------------------------------
+    # `--settings tools` is the headless path to the Tools tab, so QA can reach the
+    # speech row without clicking through four tabs. A wrong tab name must be refused
+    # rather than silently opening the first one.
+    contains "settings: the help mentions the flag" "$("$BIN" --help 2>&1)" "--settings [tab]"
+    contains "settings: a wrong tab name is refused" "$("$BIN" --settings nosuchtab 2>&1)" "Unknown tab: nosuchtab"
+    contains "settings: the refusal lists the real tabs" "$("$BIN" --settings nosuchtab 2>&1)" "folders, formats, tools, about"
+    check "settings: a wrong tab name exits non-zero" "[[ $('"$BIN"' --settings nosuchtab >/dev/null 2>&1; echo $?) -ne 0 ]]"
+    check "settings: a missing tab name exits non-zero" "[[ $('"$BIN"' --settings >/dev/null 2>&1; echo $?) -ne 0 ]]"
+    contains "settings: a missing tab name explains itself" "$("$BIN" --settings 2>&1)" "Usage: RenameConvert --settings"
 
     # Without permission the run must say so rather than pretend. (The suite never raises the
     # system dialog; RENAMECONVERT_SPEECH_PROMPT=0 makes that explicit.)

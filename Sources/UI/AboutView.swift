@@ -36,6 +36,7 @@ struct AboutView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     factRow("Watching", folderSummary)
                     factRow("Tools", toolSummary)
+                    factRow("Speech", speechSummary)
                     factRow("Originals", state.keepOriginals
                         ? "Kept next to the converted file, under its clean name"
                         : "Moved to the Trash, renamed “-original”")
@@ -90,5 +91,16 @@ struct AboutView: View {
     private var toolSummary: String {
         let missing = state.tools.filter { !$0.isAvailable }.map { $0.tool.displayName }
         return missing.isEmpty ? "All installed" : "Missing: " + missing.joined(separator: ", ")
+    }
+
+    /// Whether a recording may become text. A status, not a count of what is missing —
+    /// the permission is the user's to give, so it is reported, never listed as a fault.
+    private var speechSummary: String {
+        switch SpeechEngine.authorizationStatus {
+        case .authorized: return "Allowed — a recording can become text"
+        case .denied: return "Refused — change it in Settings → Tools"
+        case .restricted: return "Not allowed on this Mac"
+        default: return "Not asked yet — allow it in Settings → Tools"
+        }
     }
 }

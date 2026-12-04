@@ -7,11 +7,13 @@ struct SettingsView: View {
     @StateObject private var audit = AuditModel()
 
     var body: some View {
-        TabView {
-            foldersTab.tabItem { Label("Folders", systemImage: "folder") }
-            FormatsView().tabItem { Label("Formats", systemImage: "square.grid.2x2") }
-            ToolsView().tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }
-            AboutView().tabItem { Label("About", systemImage: "info.circle") }
+        // The selected tab lives in AppState, so the app can open a particular tab on
+        // purpose (`--settings tools`) instead of always landing on Folders.
+        TabView(selection: $state.settingsTab) {
+            foldersTab.tabItem { Label("Folders", systemImage: "folder") }.tag(SettingsTab.folders)
+            FormatsView().tabItem { Label("Formats", systemImage: "square.grid.2x2") }.tag(SettingsTab.formats)
+            ToolsView().tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }.tag(SettingsTab.tools)
+            AboutView().tabItem { Label("About", systemImage: "info.circle") }.tag(SettingsTab.about)
         }
         .frame(width: 620, height: 600)
         .sheet(isPresented: $audit.showing) { AuditSheet(model: audit) }

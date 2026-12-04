@@ -23,8 +23,12 @@ enum CLIUsage {
           --explain <error>       Show the guidance a failed conversion would give
           --folder <path>         Apply a folder's +modifiers to the pictures inside it
           --presets [defaults]    Show the active shortcuts (or the built-in list)
-          --speech [languages]    Show the Speech Recognition permission (the app asks for it)
+          --speech [languages|summary]  Show the Speech Recognition permission (the app asks
+                                  for it); "languages" lists the models on this Mac,
+                                  "summary" prints the wording of the Settings button
           --login status|on|off   Show or set "open at login"
+          --settings [tab]        Open the Settings window on a tab:
+                                  folders, formats, tools or about
 
         Supported now:
           images:    jpg png webp heic tiff gif bmp avif ico, plus pdf

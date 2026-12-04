@@ -8,6 +8,45 @@ All notable changes to RenameConvert. The format follows
 
 _Nothing yet._
 
+## [0.11.0] — 2026-12-04
+
+### Added
+
+- **Ask for Speech Recognition permission from the app.** Settings → Tools now has an **Apple
+  Speech** row with an **"Allow speech…"** button, so the permission can be granted before the
+  first recording instead of at the moment one is needed. The row shows what macOS currently says
+  and whether the on-device model for your language is installed — both facts, because a granted
+  permission without a model still cannot transcribe.
+  The flow is two dialogs on purpose: the app's own words first ("Allow speech to text?" — what
+  happens, and that the recording never leaves the Mac), then macOS's one-time prompt. **"Not now"**
+  backs out with nothing changed. Once macOS has answered, the button becomes **"Open System
+  Settings…"**, which is the only place an answered permission can be changed.
+- **`RenameConvert --settings <tab>`** — starts the app and opens the Settings window on a tab
+  (`folders`, `formats`, `tools`, `about`). It is the shortest route to a tab when testing. A name
+  that does not exist is refused with the list of real ones, rather than silently opening the first
+  tab.
+
+### Fixed
+
+- **The app could be killed by macOS while asking for the Speech Recognition permission.** A crash
+  report proved the cause: macOS attributes a permission prompt to the process that started the app,
+  so a copy of RenameConvert started **from a Terminal window** was attributed to Terminal — whose
+  Info.plist carries no `NSSpeechRecognitionUsageDescription`. macOS does not ask in that case; it
+  **kills the app** (`termination.namespace = "TCC"`, exit 134). The app now checks who started it
+  and refuses *before* asking, with an explanation and the way out ("Open RenameConvert from
+  Applications or Finder"). The command line never asked in the first place, and still does not.
+
+### Notes
+
+- The crash was diagnosed with a probe bundle and a four-way launch matrix: the same bundle, run
+  from a terminal, crashed; launched by `open -a`, by `open <path>` or from Finder, it prompted and
+  worked. The signal is the `__CFBundleIdentifier` macOS leaves in the environment — the app's own
+  identifier when macOS started it, the terminal's when a shell did.
+- `--speech` now prints a `prompt:` line saying whether this process may ask macOS at all, which is
+  what lets the suite check the refusal without ever being granted the permission.
+- Suite: **408 checks, 0 failures, 1 skipped** (the real transcript, until Speech Recognition is
+  granted to this build).
+
 ## [0.10.1] — 2026-12-03
 
 ### Fixed
@@ -660,4 +699,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.9.0]: https://github.com/param1903/RenameConvert/compare/v0.8.1...v0.9.0
 [0.10.0]: https://github.com/param1903/RenameConvert/compare/v0.9.0...v0.10.0
 [0.10.1]: https://github.com/param1903/RenameConvert/compare/v0.10.0...v0.10.1
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.10.1...HEAD
+[0.11.0]: https://github.com/param1903/RenameConvert/compare/v0.10.1...v0.11.0
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.11.0...HEAD

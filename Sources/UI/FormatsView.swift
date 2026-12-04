@@ -121,7 +121,7 @@ struct FormatsView: View {
                 .font(.caption2).foregroundStyle(.tertiary)
             Text("Re-encoding at a higher bitrate than the original is refused: it cannot add quality.")
                 .font(.caption2).foregroundStyle(.tertiary)
-            Text("Speech to text happens on this Mac with Apple Speech. The first recording asks for permission once (System Settings → Privacy & Security → Speech Recognition); a language whose model is missing is refused, never sent to Apple.")
+            Text("Speech to text happens on this Mac with Apple Speech. You can allow it up front in Settings → Tools (Apple Speech); until then, the first recording asks for permission once. A language whose model is missing is refused, never sent to Apple.")
                 .font(.caption2).foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }

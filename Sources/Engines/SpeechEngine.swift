@@ -45,13 +45,7 @@ enum SpeechEngine {
     }
 
     static var statusName: String {
-        switch authorizationStatus {
-        case .authorized: return "authorized"
-        case .denied: return "denied"
-        case .restricted: return "restricted"
-        case .notDetermined: return "notDetermined"
-        @unknown default: return "unknown"
-        }
+        SpeechPermissionSummary.statusName(for: authorizationStatus)
     }
 
     /// The language to listen for. The system language is preferred, but if macOS has no
@@ -89,6 +83,8 @@ enum SpeechEngine {
     /// is attributed to the terminal as the responsible process, whose Info.plist has no
     /// `NSSpeechRecognitionUsageDescription`, so macOS kills the process instead of prompting.
     /// The app, launched normally, has the description and prompts once.
+    ///
+    /// Whether *this* process may prompt is `promptSafety` — see `SpeechEngine+PromptSafety.swift`.
     private static let promptLock = NSLock()
     private static var mayPrompt = false
 
@@ -99,6 +95,21 @@ enum SpeechEngine {
     private static var promptingAllowed: Bool {
         promptLock.lock(); defer { promptLock.unlock() }
         return mayPrompt
+    }
+
+
+    /// Ask macOS for the Speech Recognition permission, from the app's own UI.
+    ///
+    /// Only the app may prompt: a binary run from a terminal is attributed to the
+    /// terminal as the responsible process, whose Info.plist has no
+    /// `NSSpeechRecognitionUsageDescription`, so macOS kills the process instead of
+    /// prompting. The command line keeps reporting the status and never asking.
+    ///
+    /// The call waits for the user's answer, so it must not run on the main thread.
+    static func askForPermission() -> SFSpeechRecognizerAuthorizationStatus {
+        guard promptingAllowed else { return SFSpeechRecognizer.authorizationStatus() }
+        guard case .safe = promptSafety else { return SFSpeechRecognizer.authorizationStatus() }
+        return requestAuthorization()
     }
 
     /// Ask once, and report the answer. Only ever called from the app.
@@ -243,8 +254,11 @@ enum SpeechEngine {
     private static func authorizeForRecognition() -> SFSpeechRecognizerAuthorizationStatus {
         // Only the app asks. The command-line tool reports the current answer, which keeps a
         // terminal run from being killed for calling a protected API it cannot be granted.
+        // The QA switch can force the *request*, but never past the safety check: macOS
+        // answers a prompt from a terminal-launched process with a kill, not with a question.
         let forced = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_PROMPT"] == "1"
         guard forced || promptingAllowed else { return SFSpeechRecognizer.authorizationStatus() }
+        guard case .safe = promptSafety else { return SFSpeechRecognizer.authorizationStatus() }
         return requestAuthorization()
     }
 

@@ -22,6 +22,9 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(keepOriginals, forKey: Self.keepKey) }
     }
 
+    /// Which Settings tab is showing. The app can open a tab on purpose.
+    @Published var settingsTab: SettingsTab = .folders
+
     @Published var isPaused = false {
         didSet { watchers.values.forEach { $0.setPaused(isPaused) } }
     }

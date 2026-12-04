@@ -139,11 +139,17 @@ markdown**.
 
 Recognition is **forced on-device** (`requiresOnDeviceRecognition = true`): a language whose model
 is not installed on the Mac is refused with where to get it, never sent to Apple. The first use
-asks once for permission (System Settings → Privacy & Security → Speech Recognition). Long
-recordings are accumulated stretch by stretch, so a three-minute file is not reduced to its last
+asks once for permission (System Settings → Privacy & Security → Speech Recognition), and the
+permission can also be asked for up front in **Settings → Tools → Apple Speech → "Allow speech…"** —
+the app's own words first, then macOS's one-time prompt; "Not now" backs out with nothing changed.
+Long recordings are accumulated stretch by stretch, so a three-minute file is not reduced to its last
 minute. One recognition runs at a time; a batch is queued. A recording with no speech fails with
 "No speech was found" rather than writing an empty file. Check what is available with
 `RenameConvert --speech` and `RenameConvert --speech languages`.
+
+macOS can only show that prompt when *macOS* started the app. A copy started from a Terminal
+window is attributed to Terminal, so macOS would close the app instead of asking; the app notices
+and says so rather than trying.
 
 ---
 

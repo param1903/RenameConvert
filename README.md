@@ -79,7 +79,8 @@ holds mixed kinds, and one extension cannot be right for all of them.
 1. Get the latest `RenameConvert-<version>.dmg` from
    [Releases](https://github.com/param1903/RenameConvert/releases/latest).
 2. Open it and drag **RenameConvert.app** onto the **Applications** shortcut in the
-   same window. (A `.zip` is published beside it for anyone who prefers one.)
+   same window. (The release also carries the full source, as "Source code (zip)" and
+   "Source code (tar.gz)", if you would rather build it yourself.)
 3. The app is signed locally, not notarised by Apple. On first launch, if macOS
    objects, open **System Settings → Privacy & Security** and choose
    **Open Anyway**, or run:
@@ -215,8 +216,22 @@ on-device model is not installed is refused with where to get it, rather than be
 language (English), so no setup was needed here; you can check with `RenameConvert --speech` and
 list the installed languages with `RenameConvert --speech languages`.
 
+You can also ask for the permission yourself, before the first recording: **Settings → Tools →
+Apple Speech → "Allow speech…"**. The button shows what macOS currently says, whether the
+on-device model for your language is installed, and offers two ways on:
+
+- **"Allow speech…"** — the app's own words first ("Allow speech to text?"), then macOS's one-time
+  prompt. "Not now" backs out with nothing changed.
+- **"Open System Settings…"** — once macOS has answered, that is the only place the answer can be
+  changed.
+
 Because the app is signed locally rather than with an Apple certificate, macOS may ask for Speech
 Recognition again after an update — allow it once more and it works as before.
+
+> **One thing to know:** macOS can only show that prompt when *macOS* started the app. A copy of
+> RenameConvert started from a Terminal window is attributed to Terminal, which has no Speech
+> Recognition description, so macOS would close the app instead of asking. The app now notices this
+> and says so — open it from Applications or Finder instead, and the button works.
 
 Long recordings are read in pieces and the pieces joined, so a three-minute file is not reduced to
 its last minute. A recording with no speech in it fails with "No speech was found" instead of
@@ -366,7 +381,9 @@ Click any history row to show the result in Finder; a failed row offers **Retry*
 - **Formats** — what every format can become, what each modifier does, and your
   own named shortcuts.
 - **Tools** — engine health, versions, and one-click install, plus the macOS
-  pieces (PDFKit, the text engine, Vision, Speech) that need no download.
+  pieces (PDFKit, the text engine, Vision, Speech) that need no download. The
+  **Apple Speech** row also carries the **"Allow speech…"** button, which asks
+  macOS for the Speech Recognition permission.
 - **About** — version, and a diagnostics report to copy if something goes wrong.
 
 ## Command line
@@ -386,12 +403,17 @@ RenameConvert --explain "<error>"     # the guidance a failed conversion would g
 RenameConvert --folder ~/Pictures/trip+1200px  # a folder's modifiers, applied to its pictures
 RenameConvert --presets               # the named shortcuts in use (--presets defaults for the built-ins)
 RenameConvert --speech                # Speech Recognition permission (--speech languages for the list)
+RenameConvert --settings tools        # start the app and open the Settings window on a tab
 RenameConvert --login status          # is it set to open at login?
 RenameConvert --help
 ```
 
 `--folder` takes the **path** to a folder whose name already carries the modifiers
 (`trip+1200px`), not the modifiers on their own.
+
+`--settings` takes a tab name — `folders`, `formats`, `tools` or `about` — and opens the Settings
+window on it. It is the shortest route to a tab when you are testing; a name that does not exist is
+refused with the list of real ones.
 
 ## Project layout
 
@@ -422,7 +444,7 @@ bash Tests/matrix_test.sh         # every source × every target pair
 
 The smoke test covers the filename parser, engine discovery, image, video,
 audio, document, PDF and OCR paths, the safety rules, and the refusal
-messages — 379 checks, no network, no files left behind (one is skipped until Speech
+messages — 408 checks, no network, no files left behind (one is skipped until Speech
 Recognition is granted to the app).
 
 `Tests/matrix_test.sh` is the wide one: it builds one real file per readable
