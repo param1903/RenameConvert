@@ -663,6 +663,13 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-04 — docs (no code change)** — the global-QA pointer in this file now names the new
+  global `qa` skill (`~/.config/opencode/skills/qa/SKILL.md`), which holds the "App projects —
+  smoke suite & QA discipline" contract that moved out of the global `AGENTS.md`. Also added
+  `.opencode/` to `.gitignore`: the `opencode-telemetry` plugin writes its slash-command files
+  there in every project it runs in.
+  **Next:** wait for the user's next bug or feature request.
+
 - **2026-12-04 — Actions history cleanup (v0.11.0, no code change)** — removed the 7 non-green
   workflow runs (3 recent failures, the older `Release 0.3.6` failure, 3 cancelled) and kept all
   17 successful runs, including `fd268ae` (412 passed / 0 failed / 1 skipped). Both workflows stay
@@ -906,8 +913,9 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
 ## Testing / QA workflow
 
 - **The global app rules apply here.** Result-based assertions, no network, no destructive
-  cleanup, a check for every fixed bug — see `~/.config/opencode/AGENTS.md` →
-  "App projects — smoke suite & QA discipline". `Tests/smoke_test.sh` is that suite.
+  cleanup, a check for every fixed bug — see the global `qa` skill
+  (`~/.config/opencode/skills/qa/SKILL.md` → "App projects — smoke suite & QA discipline").
+  `Tests/smoke_test.sh` is that suite.
 
 - `swift build` and `./build_app.sh` must finish with **zero warnings and zero errors**.
 - **Never trust `--dry-run` alone.** It builds a plan, so it skips the router's ignore rule,
