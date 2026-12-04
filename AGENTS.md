@@ -663,6 +663,9 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-04 — docs (no code change)** — reverted the `.opencode/` ignore line: it only existed
+  for the now-removed `opencode-telemetry` plugin. The global-QA pointer to the `qa` skill stays.
+  **Next:** wait for the user's next bug or feature request.
 - **2026-12-04 — docs (no code change)** — the global-QA pointer in this file now names the new
   global `qa` skill (`~/.config/opencode/skills/qa/SKILL.md`), which holds the "App projects —
   smoke suite & QA discipline" contract that moved out of the global `AGENTS.md`. Also added

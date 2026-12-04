@@ -5,9 +5,6 @@ build/
 # macOS
 .DS_Store
 
-# OpenCode plugin-generated slash-command files (opencode-telemetry writes these)
-.opencode/
-
 # Python (the table generator)
 __pycache__/
 *.pyc
