@@ -663,6 +663,15 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-04 — CI fix** — the last three Actions runs failed on two speech-guard checks that
+  hard-coded **"started by Terminal"**. CI runs the bundle binary from a bare shell, where
+  `__CFBundleIdentifier` is absent, so the guard correctly says *"macOS did not start this copy"*.
+  The app was right; the test assumed a Terminal. The suite now tests all three starters
+  explicitly — `com.apple.Terminal`, unset, and the app's own identifier — instead of trusting
+  the ambient environment, so the wording is checked on every machine. Suite 412 passed / 0
+  failed / 1 skipped (the real transcript, which the CLI cannot exercise).
+  **Next:** confirm the Actions run for this push is green.
+
 - **2026-12-04 — QA (v0.11.0)** — the one skipped suite check was verified by hand on the installed
   build: Settings → Tools shows **"Allowed."**, and a real M4A named `rc-speech-final.txt` was
   transcribed through the app's own GUI path (`open -a … --args --picked`, so the app is the

@@ -1005,10 +1005,19 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
     # The app now refuses before asking, and says why.
     BUNDLE_BIN="build/RenameConvert.app/Contents/MacOS/RenameConvert"
     if [[ -x "$BUNDLE_BIN" ]]; then
-        GUARD="$("$BUNDLE_BIN" --speech 2>&1)"
-        contains "speech: a terminal-started copy refuses to ask macOS" "$GUARD" "prompt: blocked"
-        contains "speech: the refusal names who started the copy" "$GUARD" "started by Terminal"
-        contains "speech: the refusal says what to do instead" "$GUARD" "Open RenameConvert from Applications or Finder"
+        # Who started the copy decides the wording, so test both cases explicitly rather than
+        # trusting the ambient environment (CI runs the binary from a bare shell, where
+        # `__CFBundleIdentifier` is absent; a Terminal sets it to com.apple.Terminal).
+        GUARD_TERMINAL="$(env __CFBundleIdentifier=com.apple.Terminal "$BUNDLE_BIN" --speech 2>&1)"
+        contains "speech: a terminal-started copy refuses to ask macOS" "$GUARD_TERMINAL" "prompt: blocked"
+        contains "speech: the refusal names who started the copy" "$GUARD_TERMINAL" "started by Terminal"
+        contains "speech: the refusal says what to do instead" "$GUARD_TERMINAL" "from Applications"
+        GUARD_NONE="$(env -u __CFBundleIdentifier "$BUNDLE_BIN" --speech 2>&1)"
+        contains "speech: a copy with no starter refuses to ask macOS" "$GUARD_NONE" "prompt: blocked"
+        contains "speech: the no-starter refusal explains itself" "$GUARD_NONE" "macOS did not start this copy"
+        contains "speech: the no-starter refusal says what to do instead" "$GUARD_NONE" "from Applications"
+        GUARD_SAFE="$(env __CFBundleIdentifier=com.param.renameconvert "$BUNDLE_BIN" --speech 2>&1)"
+        contains "speech: a macOS-started copy may ask" "$GUARD_SAFE" "prompt: safe"
         # The old crash path, forced: the prompt is requested anyway.
         if [[ -s "$TMP/speech.aiff" ]]; then
             cp "$TMP/speech.aiff" "$TMP/guard.txt"
