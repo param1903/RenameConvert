@@ -663,6 +663,12 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-04 — Actions history cleanup (v0.11.0, no code change)** — removed the 7 non-green
+  workflow runs (3 recent failures, the older `Release 0.3.6` failure, 3 cancelled) and kept all
+  17 successful runs, including `fd268ae` (412 passed / 0 failed / 1 skipped). Both workflows stay
+  active. Commits, tags and the v0.11.0 release are untouched.
+  **Next:** wait for the user's next bug or feature request.
+
 - **2026-12-04 — CI fix** — the last three Actions runs failed on two speech-guard checks that
   hard-coded **"started by Terminal"**. CI runs the bundle binary from a bare shell, where
   `__CFBundleIdentifier` is absent, so the guard correctly says *"macOS did not start this copy"*.
