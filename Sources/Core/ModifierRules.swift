@@ -109,7 +109,12 @@ enum ModifierRules {
         switch kind {
         case .picture:
             switch parsed {
-            case .min, .privacy, .pixels, .percent, .size, .quality, .keep:
+            case .min:
+                // A picture result, or a PDF made from it, can honour +min. A Word/HTML/EPUB
+                // document embeds the picture bytes untouched, so accepting it there would lie.
+                if target == "pdf" || ImageEngine.supported.contains(target) { return nil }
+                return "“+min” shrinks a picture. A .\(target) document embeds the original picture — use +min on the picture first, then convert it."
+            case .privacy, .pixels, .percent, .size, .quality, .keep:
                 return nil
             case .ocr:
                 guard VisionEngine.textTargets.contains(target) else {
@@ -135,7 +140,18 @@ enum ModifierRules {
             case .mute, .force, .height, .size, .keep:
                 return nil
             case .min:
-                return "“+min” is for pictures and audio. For a video, use +5mb (size) or +720p (height)."
+                // A movie can shrink as a movie; a single frame or a GIF has no movie bitrate to
+                // halve, so accepting +min there would silently do nothing.
+                if VisionEngine.textTargets.contains(target) {
+                    return "“+min” makes a movie smaller. A .\(target) file is text — there is no bitrate to lower. Nothing was changed."
+                }
+                if target == "gif" {
+                    return "“+min” does not apply to an animated GIF. Use +480p to make it smaller."
+                }
+                if ImageEngine.supported.contains(target) {
+                    return "“+min” shrinks a movie. A .\(target) is a single frame — convert the video to a picture first, then rename the picture to name+min.\(target)."
+                }
+                return nil
             case .privacy:
                 // A video's own tags are removed by copying the streams and dropping every
                 // tag; a picture result is cleaned by the picture scrubber.
@@ -162,7 +178,12 @@ enum ModifierRules {
 
         case .audio:
             switch parsed {
-            case .min, .bitrate, .size, .keep:
+            case .min:
+                if VisionEngine.textTargets.contains(target) {
+                    return "“+min” makes a recording smaller. A .\(target) file is text — there is no bitrate to lower. Nothing was changed."
+                }
+                return nil
+            case .bitrate, .size, .keep:
                 return nil
             case .quality(let value):
                 return "“+\(value)” is a picture quality setting. For audio, use +128kbps."

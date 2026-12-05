@@ -129,7 +129,7 @@ struct ConversionPlanner {
             if target == "pdf" {
                 return Plan(engine: "\(ImageEngine.displayName) + \(PDFEngine.displayName)", run: {
                     try PDFEngine.pagesToPDF(source: source, target: target, output: output, magick: magick,
-                                                sourceFormat: detected)
+                                                sourceFormat: detected, modifiers: parsed.modifiers)
                 }, reason: nil)
             }
             return Plan(engine: ImageEngine.displayName, run: {
@@ -149,6 +149,18 @@ struct ConversionPlanner {
         if transcribes {
             return Plan(engine: SpeechEngine.displayName, run: {
                 try SpeechEngine.transcribe(source: source, output: output)
+            }, reason: nil)
+        }
+
+        // A rename inside the ISO-BMFF video family is a container change: copy the streams and
+        // let the muxer write the brand the new name asks for. `+keep` may come along; any other
+        // modifier asks for a re-encode, which the ordinary media branch handles.
+        if let detected, MediaEngine.isoBMFFVideo.contains(detected),
+           MediaEngine.isoBMFFVideo.contains(target), detected != target,
+           parsed.modifiers.allSatisfy({ $0 == "keep" }) {
+            guard let ffmpeg = resolver.path(for: .ffmpeg) else { return missing(.ffmpeg)! }
+            return Plan(engine: "\(MediaEngine.displayName) (copy)", run: {
+                try MediaEngine.remux(source: source, target: target, output: output, ffmpeg: ffmpeg)
             }, reason: nil)
         }
 

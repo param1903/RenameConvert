@@ -89,7 +89,11 @@ enum FileSignature {
     ///
     /// The name alone is not evidence: `scan.tiff` renamed `scan.pdf` carries `.pdf` but holds TIFF
     /// bytes, and must still be converted. So the bytes decide, except for the families the sniffer
-    /// reports generically (ZIP containers, plain text, ISO-BMFF video), where the extension is.
+    /// reports generically (ZIP containers and plain text), where the extension is.
+    ///
+    /// ISO-BMFF video is *not* one of those families any more: `mp4`, `mov` and `m4v` are told
+    /// apart from the `ftyp` brand, so `.mov` renamed `.mp4` is a real container change and the
+    /// planner remuxes it instead of silently accepting the old bytes.
     static func alreadyMatches(source: URL, detected: String?, target: String, extensionMatches: Bool) -> Bool {
         guard let detected else { return extensionMatches }
         if detected == target { return true }
@@ -117,7 +121,6 @@ enum FileSignature {
         guard extensionMatches else { return false }
         switch detected {
         case "zip": return DocumentEngine.zipFormat(source) == target
-        case "mp4", "mov", "m4v": return ["mp4", "mov", "m4v"].contains(target)
         default: return false
         }
     }

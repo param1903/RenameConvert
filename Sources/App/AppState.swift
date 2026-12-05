@@ -150,7 +150,13 @@ final class AppState: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.endWorking()
-                if summary.converted > 0 { NSSound(named: "Glass")?.play() }
+                // A batch that had any failure is a failure sound, even if most files worked:
+                // the point is to hear that something needs attention.
+                if summary.failed > 0 {
+                    NSSound(named: "Basso")?.play()
+                } else if summary.converted > 0 {
+                    NSSound(named: "Glass")?.play()
+                }
                 // The modifier is consumed like it is on a file — but never rename a folder
                 // that is itself being watched: that would break its watcher's path.
                 let isWatchedRoot = self.watchedFolders.contains { $0.path == folder.path }
@@ -193,7 +199,11 @@ final class AppState: ObservableObject {
         if let undo = outcome.undo { lastUndo = undo; canUndo = true }
         guard let record = outcome.record else { return }
         insert(record)
-        if record.isSuccess, !isPaused { NSSound(named: "Glass")?.play() }
+        // Glass is the bright success chime; Basso is the low macOS alert. They have to be
+        // distinguishable without looking at the menu bar.
+        if !isPaused {
+            NSSound(named: record.isSuccess ? "Glass" : "Basso")?.play()
+        }
     }
 
     func insert(_ record: ConversionRecord) {

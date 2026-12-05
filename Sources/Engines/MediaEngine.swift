@@ -18,6 +18,10 @@ struct MediaEngine {
     /// Formats with no bitrate to choose: a smaller file means a lossy target.
     static let losslessAudioTargets: Set<String> = ["wav", "flac", "aiff"]
 
+    /// Below this, `+min` refuses instead of producing a video too soft to watch. A deliberate
+    /// starting point, tuned on real files rather than lowered silently.
+    static let minVideoKbps = 120
+
     /// Picture formats FFmpeg can write straight from a video frame.
     static let ffmpegStillFormats: Set<String> = ["jpg", "png", "tiff", "bmp"]
 
@@ -76,6 +80,12 @@ struct MediaEngine {
                 }
                 return run
             }
+            // `+min` with no size limit: one rung down the ladder, then prove it really shrank.
+            if modifiers.contains("min"), requestedBitrate(modifiers) == nil,
+               targetBytes(modifiers) == nil {
+                return try minAudioConvert(source: source, target: target, modifiers: modifiers,
+                                           output: output, ffmpeg: ffmpeg, privacy: privacy)
+            }
             let invocation = audioCommand(source: source, target: target, modifiers: modifiers,
                                           output: output, ffmpeg: ffmpeg, privacy: privacy)
             run.commands.append(invocation.shellCommand)
@@ -101,10 +111,33 @@ struct MediaEngine {
             return run
         }
 
-        if let limit = targetBytes(modifiers),
-           let duration = probeDuration(source, ffmpeg: ffmpeg),
-           duration > 1 {
-            var videoKbps = bitrate(targetBytes: limit, duration: duration, hasAudio: !muted)
+        // A size promise: an explicit `+5mb`, or `+min` = "at most half of what this file is now".
+        // The promise is verified in bytes — a re-encode that misses it is a failure, not a
+        // success with a bigger file.
+        let explicitLimit = targetBytes(modifiers)
+        let minLimit = explicitLimit == nil && modifiers.contains("min")
+            ? max(1, BackupManager.fileSize(source) / 2) : nil
+        if let limit = explicitLimit ?? minLimit {
+            guard let duration = probeDuration(source, ffmpeg: ffmpeg), duration > 1 else {
+                let message = minLimit != nil
+                    ? "This video is too short to measure a reliable half-size target. Nothing was changed — use +720p instead."
+                    : "RenameConvert could not measure this video, so it cannot keep it under \(BackupManager.humanSize(limit)). Nothing was changed."
+                run.exitCode = 1
+                run.stderr = message
+                run.message = message
+                return run
+            }
+            // Reserve audio bits only when the source really has a sound track.
+            let hasAudio = !muted && hasAudioStream(source, ffmpeg: ffmpeg)
+            let rawKbps = rawBitrate(targetBytes: limit, duration: duration, hasAudio: hasAudio)
+            if minLimit != nil, rawKbps < minVideoKbps {
+                let message = "This video is already small (\(BackupManager.humanSize(BackupManager.fileSize(source)))). Halving it would leave about \(rawKbps) kbps for the picture, which is too low to look right. Nothing was changed — use +5mb or +720p instead."
+                run.exitCode = 1
+                run.stderr = message
+                run.message = message
+                return run
+            }
+            var videoKbps = bitrate(targetBytes: limit, duration: duration, hasAudio: hasAudio)
             for attempt in 0 ..< 3 {
                 let audioKbps = muted ? nil : audioBitrate(videoKbps: videoKbps)
                 let passLog = FileManager.default.temporaryDirectory
@@ -125,11 +158,19 @@ struct MediaEngine {
 
                 let produced = BackupManager.fileSize(output)
                 if produced <= limit { return run }
-                if attempt == 2 { return run }
+                if attempt == 2 { break }
                 try? FileManager.default.removeItem(at: output)
                 let ratio = Double(limit) / Double(max(produced, 1))
                 videoKbps = max(64, Int(Double(videoKbps) * ratio * 0.95))
             }
+            let produced = BackupManager.fileSize(output)
+            if produced > limit {
+                let message = "Even at the lowest bitrate this video is \(BackupManager.humanSize(produced)) — larger than the \(BackupManager.humanSize(limit)) target. Nothing was changed."
+                run.exitCode = 1
+                run.stderr = message
+                run.message = message
+            }
+            return run
         }
 
         let invocation = videoCommand(
@@ -139,6 +180,50 @@ struct MediaEngine {
         )
         run.commands.append(invocation.shellCommand)
         run.absorb(try CommandRunner.run(invocation))
+        return run
+    }
+
+    /// `+min` for audio: one rung down the ladder, verified in bytes, with one more try when the
+    /// first result did not shrink (a VBR file or a heavy container can defeat the estimate).
+    private static func minAudioConvert(source: URL, target: String, modifiers: [String], output: URL,
+                                        ffmpeg: String, privacy: Bool) throws -> EngineRun {
+        var run = EngineRun()
+        let sourceBytes = BackupManager.fileSize(source)
+        let duration = probeDuration(source, ffmpeg: ffmpeg)
+        let channels = audioChannels(source, ffmpeg: ffmpeg) ?? 2
+        // The bytes decide what the source is: a video's size is mostly picture, so it must not
+        // be used as an audio bitrate.
+        let sourceKbps = audioSourceKbps(source: source, detected: FileSignature.detect(source),
+                                         bytes: sourceBytes, duration: duration, ffmpeg: ffmpeg)
+        guard let sourceKbps,
+              let first = minLadderTarget(sourceKbps: sourceKbps, channels: channels) else {
+            let message = minRefusal(sourceKbps: sourceKbps, channels: channels)
+            run.exitCode = 1
+            run.stderr = message
+            run.message = message
+            return run
+        }
+
+        var candidates = [first]
+        if let next = nextLowerLadder(first, channels: channels) { candidates.append(next) }
+        for candidate in candidates {
+            try? FileManager.default.removeItem(at: output)
+            let invocation = audioCommand(source: source, target: target, modifiers: modifiers,
+                                          output: output, ffmpeg: ffmpeg, privacy: privacy,
+                                          bitrateOverride: candidate)
+            run.commands.append(invocation.shellCommand)
+            run.absorb(try CommandRunner.run(invocation))
+            guard run.succeeded else { return run }
+            if BackupManager.fileSize(output) < sourceBytes {
+                run.note = "\(candidate) kbps"
+                return run
+            }
+        }
+
+        let message = "Even at \(candidates.last ?? first) kbps this recording did not come out smaller than \(BackupManager.humanSize(sourceBytes)). Nothing was changed."
+        run.exitCode = 1
+        run.stderr = message
+        run.message = message
         return run
     }
 
@@ -214,8 +299,9 @@ struct MediaEngine {
                                      privacy: Bool = false,
                                      bitrateOverride: Int? = nil) -> CommandInvocation {
         var args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source.path, "-vn"]
-        // A size limit decides the bitrate; otherwise the name may ask for one, or +min means 96.
-        let bitrate = bitrateOverride ?? requestedBitrate(modifiers) ?? (modifiers.contains("min") ? 96 : nil)
+        // A size limit or `+min` passes an explicit rate; otherwise the name may ask for one.
+        // `+min` without a rate is resolved against the source in `convert` before reaching here.
+        let bitrate = bitrateOverride ?? requestedBitrate(modifiers)
         let rate = { (fallback: Int) -> String in bitrate.map { "\($0)k" } ?? "\(fallback)k" }
         switch target {
         case "mp3": args += ["-c:a", "libmp3lame", "-b:a", rate(192)]

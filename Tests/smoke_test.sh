@@ -139,6 +139,89 @@ if command -v ffmpeg >/dev/null 2>&1; then
     "$BIN" --convert "$TMP/up+720p+force.mp4" >/dev/null 2>&1
     contains "+force allows the upscale" \
         "$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$TMP/up.mp4" 2>/dev/null)" "720"
+
+    # Renaming inside the MP4/MOV family is a container change, not a no-op.
+    cp "$TMP/clip.mov" "$TMP/rc-remux.mp4"
+    OUT="$("$BIN" --convert "$TMP/rc-remux.mp4" 2>&1)"
+    contains "mov renamed mp4 is a real MP4" "$(file -b "$TMP/rc-remux.mp4" 2>/dev/null)" "MP4"
+    contains "mov renamed mp4 reports the lossless copy" "$OUT" "MOV → MP4"
+    check "the remuxed file declares the isom brand" \
+        '[[ "$(od -An -tx1 -j8 -N4 "$TMP/rc-remux.mp4" | tr -d " \n")" == "69736f6d" ]]'
+    cp "$TMP/sizesrc.mp4" "$TMP/rc-back.mov"
+    "$BIN" --convert "$TMP/rc-back.mov" >/dev/null 2>&1
+    check "mp4 renamed mov declares the QuickTime brand" \
+        '[[ "$(od -An -tx1 -j8 -N4 "$TMP/rc-back.mov" | tr -d " \n")" == "71742020" ]]'
+    if ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=160x120:rate=10:duration=1" \
+        -c:v prores_ks -profile:v 3 "$TMP/rc-prores-source.mov" 2>/dev/null; then
+        cp "$TMP/rc-prores-source.mov" "$TMP/rc-prores.mp4"
+        OUT="$("$BIN" --convert "$TMP/rc-prores.mp4" 2>&1)"
+        contains "streams an MP4 cannot hold are refused" "$OUT" "without re-encoding"
+        contains "the ProRes original is left alone" "$(file -b "$TMP/rc-prores.mp4")" "QuickTime"
+    else
+        skip "ProRes encoder unavailable — remux refusal not checked"
+    fi
+
+    # +min on audio: one rung down a ladder, verified in bytes.
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=3" \
+        -ac 2 -c:a libmp3lame -b:a 320k "$TMP/rc-320+min.mp3"
+    BEFORE=$(stat -f%z "$TMP/rc-320+min.mp3")
+    "$BIN" --convert "$TMP/rc-320+min.mp3" >/dev/null 2>&1
+    contains "audio +min steps 320 kbps down to 96" \
+        "$(ffprobe -v error -select_streams a:0 -show_entries stream=bit_rate -of csv=p=0 "$TMP/rc-320.mp3" 2>/dev/null)" "96000"
+    check "audio +min really shrank the file" '(( $(stat -f%z "$TMP/rc-320.mp3") < BEFORE ))'
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=3" \
+        -ac 2 -c:a libmp3lame -b:a 64k "$TMP/rc-64+min.mp3"
+    "$BIN" --convert "$TMP/rc-64+min.mp3" >/dev/null 2>&1
+    contains "audio +min steps 64 kbps down to 48" \
+        "$(ffprobe -v error -select_streams a:0 -show_entries stream=bit_rate -of csv=p=0 "$TMP/rc-64.mp3" 2>/dev/null)" "48000"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=3" \
+        -ac 1 -c:a libmp3lame -b:a 40k "$TMP/rc-mono+min.mp3"
+    "$BIN" --convert "$TMP/rc-mono+min.mp3" >/dev/null 2>&1
+    contains "mono audio +min may go to 32 kbps" \
+        "$(ffprobe -v error -select_streams a:0 -show_entries stream=bit_rate -of csv=p=0 "$TMP/rc-mono.mp3" 2>/dev/null)" "32000"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=3" \
+        -ac 2 -c:a libmp3lame -b:a 48k "$TMP/rc-floor+min.mp3"
+    OUT="$("$BIN" --convert "$TMP/rc-floor+min.mp3" 2>&1)"
+    contains "a 48 kbps stereo file is refused by name" "$OUT" "48 kbps stereo floor"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=3" \
+        -ac 2 -c:a libmp3lame -b:a 320k "$TMP/rc-explicit+min+128kbps.mp3"
+    "$BIN" --convert "$TMP/rc-explicit+min+128kbps.mp3" >/dev/null 2>&1
+    contains "an explicit bitrate wins over +min" \
+        "$(ffprobe -v error -select_streams a:0 -show_entries stream=bit_rate -of csv=p=0 "$TMP/rc-explicit.mp3" 2>/dev/null)" "128000"
+
+    # +min on video: at most half the source, verified; refuse when that would be mush.
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=640x360:rate=30:duration=4" \
+        -f lavfi -i "sine=frequency=440:duration=4" -c:v libx264 -preset veryfast -b:v 800k \
+        -pix_fmt yuv420p -c:a aac -b:a 64k -shortest "$TMP/rc-video+min.mp4"
+    BEFORE=$(stat -f%z "$TMP/rc-video+min.mp4")
+    OUT="$("$BIN" --convert "$TMP/rc-video+min.mp4" 2>&1)"
+    AFTER=$(stat -f%z "$TMP/rc-video.mp4" 2>/dev/null || echo 0)
+    check "video +min is at most half the source" '(( AFTER > 0 && AFTER <= BEFORE / 2 + 4096 ))'
+    contains "video +min still produces H.264" \
+        "$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$TMP/rc-video.mp4" 2>/dev/null)" "h264"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=320x240:rate=30:duration=2" \
+        -c:v libx264 -preset veryfast -b:v 80k -pix_fmt yuv420p "$TMP/rc-tiny+min.mp4"
+    OUT="$("$BIN" --convert "$TMP/rc-tiny+min.mp4" 2>&1)"
+    contains "a video already too small for +min is refused" "$OUT" "already small"
+    cp "$TMP/clip.mov" "$TMP/rc-frame+min.jpg"
+    OUT="$("$BIN" --convert "$TMP/rc-frame+min.jpg" 2>&1)"
+    contains "a single frame cannot be +min'd" "$OUT" "single frame"
+    cp "$TMP/clip.mov" "$TMP/rc-anim+min.gif"
+    OUT="$("$BIN" --convert "$TMP/rc-anim+min.gif" 2>&1)"
+    contains "an animated GIF cannot be +min'd" "$OUT" "does not apply to an animated GIF"
+    cp "$TMP/clip.mov" "$TMP/rc-movietext+min.txt"
+    OUT="$("$BIN" --convert "$TMP/rc-movietext+min.txt" 2>&1)"
+    contains "a movie cannot be +min'd into text" "$OUT" "file is text"
+    cp "$TMP/rc-64.mp3" "$TMP/rc-soundtext+min.txt"
+    OUT="$("$BIN" --convert "$TMP/rc-soundtext+min.txt" 2>&1)"
+    contains "a recording cannot be +min'd into text" "$OUT" "file is text"
+    cp Tests/fixtures/gps.jpg "$TMP/rc-photo+min.docx"
+    OUT="$("$BIN" --convert "$TMP/rc-photo+min.docx" 2>&1)"
+    contains "a photo cannot be +min'd into a document" "$OUT" "embeds the original picture"
+    cp "$TMP/rc-video.mp4" "$TMP/rc-miss+10kb.mp4"
+    OUT="$("$BIN" --convert "$TMP/rc-miss+10kb.mp4" 2>&1)"
+    contains "an impossible video size promise now fails" "$OUT" "larger than the 10 KB target"
+
     rm -f "$TMP/clip.mov" "$TMP"/.renameconvert-dryrun.*
 else
     echo "  … ffmpeg missing, skipping"
@@ -197,6 +280,13 @@ fi
 rm -f "$TMP/keepdoc.docx" "$TMP/keepdoc.pdf"
 cp "$TMP/scan.png" "$TMP/photo.pdf"
 contains "image → PDF goes through ImageMagick + PDFKit" "$("$BIN" --dry-run "$TMP/photo.pdf" 2>&1)" "engine: ImageMagick + PDFKit"
+# +min on a photo that becomes a PDF is a real size instruction, not a silent no-op.
+cp Tests/fixtures/gps.jpg "$TMP/rc-plain.pdf"
+"$BIN" --convert "$TMP/rc-plain.pdf" >/dev/null 2>&1
+cp Tests/fixtures/gps.jpg "$TMP/rc-small+min.pdf"
+"$BIN" --convert "$TMP/rc-small+min.pdf" >/dev/null 2>&1
+check "photo → PDF honours +min" '(( $(stat -f%z "$TMP/rc-small.pdf") < $(stat -f%z "$TMP/rc-plain.pdf") ))'
+contains "the +min PDF is still a PDF" "$(file -b "$TMP/rc-small.pdf")" "PDF document"
 cp "$TMP/scan.png" "$TMP/photo.docx"
 contains "photo → Word embeds the picture" "$("$BIN" --dry-run "$TMP/photo.docx" 2>&1)" "exit code: 0"
 cp "$TMP/base.png" "$TMP/same2.png"
@@ -352,11 +442,11 @@ if command -v ffmpeg >/dev/null 2>&1; then
     PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
     contains "+96kbps produces a 96 kbps file" "$(rate "$PROBE")" "96000"
     rm -f "$PROBE"
-    # +min is a 96 kbps setting for audio.
+    # +min is one rung down from the source: 128 kbps becomes 64 kbps.
     cp "$TMP/base128.mp3" "$TMP/tiny+min.mp3"
     OUT="$("$BIN" --dry-run "$TMP/tiny+min.mp3" --keep 2>&1)"
     PROBE="$(sed -n 's/^probe file: //p' <<< "$OUT")"
-    contains "+min compresses audio to 96 kbps" "$(rate "$PROBE")" "96000"
+    contains "+min steps 128 kbps audio down to 64" "$(rate "$PROBE")" "64000"
     rm -f "$PROBE"
     # Lossless targets cannot take a bitrate.
     cp "$TMP/basecd.wav" "$TMP/cd+128kbps.wav"

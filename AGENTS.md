@@ -40,7 +40,7 @@ Sources/Core/     FolderWatcher.swift (+ OutputGuard), FolderPlan.swift, FolderJ
                   SettingsTab.swift (the four Settings tabs), SpeechPermissionSummary.swift
                   (the wording of the Speech permission, pure functions)
 Sources/Engines/  BinaryResolver.swift, CommandRunner.swift, ToolInstaller.swift, ImageEngine.swift,
-                  MediaEngine.swift, SpeechEngine.swift (Apple Speech, on-device transcription)
+                  MediaEngine.swift (+Audio, +Privacy, +Remux), SpeechEngine.swift (Apple Speech, on-device transcription)
                   + SpeechEngine+PromptSafety.swift (may this process ask macOS at all?),
                   DocumentEngine.swift (pandoc), MetadataScrubber.swift (picture privacy),
                   DocumentScrubber.swift (privacy for pdf/docx/odt/epub/rtf/html),
@@ -184,7 +184,9 @@ Rules of thumb:
   A video renamed `.gif` must animate, not take a still frame.
 
 - **Audio modifiers (0.2.2):** `+128kbps` / `+96k` sets a lossy bitrate (8-320) for MP3, M4A,
-  AAC and OGG; `+min` means 96 kbps. **Upscaling is refused** in `MediaEngine.audioRefusal` when
+  AAC and OGG. `+min` is *relative to the source*: one rung down the ladder 96 → 80 → 64 → 48 → 32
+  (stereo stops at 48, mono at 32), verified in bytes and retried one rung lower if the result did
+  not shrink; at the floor it refuses with a plain message instead of growing the file. **Upscaling is refused** in `MediaEngine.audioRefusal` when
   the requested bitrate exceeds the source (ffprobe, in bps — convert to kbps before comparing).
   Lossless targets (WAV/FLAC/AIFF) reject a bitrate with an explanation. Refusals set
   `EngineRun.message`, which `ConversionRouter` puts in the row instead of "exit code 1".
@@ -228,6 +230,35 @@ planner, the engines or the format lists — it catches what a hand-written chec
   is that a bigger file must be asked for deliberately.
 - Images still clamp silently (`+1200px` never enlarges); audio refuses without an override.
   Keep those three behaviours distinct and documented.
+
+## ISO-BMFF renames and `+min` (2026-12-05)
+
+- **`mp4` / `mov` / `m4v` are no longer one "already matching" family.** `FileSignature.alreadyMatches`
+  needs the exact format now, because the sniffer knows the `ftyp` brand. A `.mov` renamed `.mp4` is
+  a container change, not a no-op: `ConversionPlanner` sends it to `MediaEngine.remux`
+  (`-map 0:v -map 0:a? -map 0:s? -c copy -movflags +faststart`) and the engine refuses if the
+  output brand is not the one the name asks for. Measured 2026-12-05: a 335 KB QuickTime file became
+  `ftypisom` with the same streams in under a second; ProRes → MP4 fails with a sentence naming
+  +720p. **`-map 0` is wrong here** — a timecode track makes the MP4 muxer refuse the whole file.
+- **`+min` on video** = half the current file size through the existing two-pass size loop, same
+  resolution. Below `MediaEngine.minVideoKbps` (120 kbps for the picture) it refuses rather than
+  producing mush. The size loop now *fails* when the promise is missed (it used to return success
+  with a bigger file); `+5mb` gets the same honesty. Audio bits are reserved only when the source
+  really has a sound track (`hasAudioStream`), so a silent screen recording is not refused for a
+  phantom 64 kbps.
+- **`+min` on audio** = one rung down 96 → 80 → 64 → 48 → 32 (stereo floor 48, mono 32), chosen
+  from the source's bitrate, verified in bytes, with one lower retry. At the floor it refuses with
+  a plain sentence. Explicit `+128kbps` and `+2mb` still win.
+- **A frame, a GIF, text or a Word document is not a place for `+min`:** `clip+min.jpg`, `.gif`,
+  `movie+min.txt`, `sound+min.txt` and `photo+min.docx` are refused by name rather than silently
+  ignored. A **photo becoming a PDF does honour `+min`** — `PDFEngine.pagesToPDF` takes the
+  modifiers and writes quality 78 plus `-strip` (measured 66,291 → 50,129 bytes).
+
+## Sound feedback (2026-12-05)
+
+- **Glass = success, Basso = failure**, played in `AppState.apply` for a single file and at the end
+  of a folder batch (any failure wins, even when other files converted). Basso is the low macOS
+  alert; do not replace it with another success chime — the point is telling them apart by ear.
 
 ## ZIP / Office notes (2026-12-02)
 
@@ -591,7 +622,16 @@ planner, the engines or the format lists — it catches what a hand-written chec
 
 ## Roadmap
 
-**Nothing is parked.** The two items agreed on 2026-12-03 shipped in **v0.9.0**:
+**Nothing is parked.** Both items from 2026-12-05 shipped the same day:
+
+1. **A `.mov` → `.mp4` rename is a real MP4.** Renames inside the ISO-BMFF video family
+   (`mp4`/`mov`/`m4v`) run a lossless `-c copy` remux (`MediaEngine+Remux.swift`) and prove the new
+   brand; streams the target cannot hold are refused in plain words.
+2. **`+min` means "shrink relative to the source, never grow."** Pictures are unchanged, audio
+   follows the documented ladder, video lands at half the source size — every result is verified
+   in bytes, and a missed promise is a failure.
+
+The two items agreed on 2026-12-03 shipped in **v0.9.0**:
 
 1. **Lossless video/audio metadata removal** for `+privacy` — `MediaEngine+Privacy.swift`.
 2. **`--privacy-check <file>`** QA hook + a hand-built PNG-payload ICO fixture (smoke section 24).
@@ -663,6 +703,30 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-05 — remux + `+min` (v0.12.0)** — `.mov` → `.mp4` (and the rest of the ISO-BMFF
+  family) is now a lossless `-c copy` remux that proves the new brand; ProRes/PCM is refused with a
+  sentence. `+min` is now "shrink relative to the source, never grow": audio one rung down the
+  ladder (96→80→64→48→32, stereo floor 48, mono 32, bytes verified, one retry, refusal at the
+  floor), video at most half the source size through the two-pass loop, refused below 120 kbps;
+  image unchanged; photo → PDF honours it, while `+min` into text or Word is refused by name. The
+  size loop now reports a missed promise instead of a false success. Suite 435 passed / 0 failed /
+  1 skipped (the known Speech check).
+  **Next:** released as v0.12.0 (DMG + source); wait for the user's next bug.
+  Release: https://github.com/param1903/RenameConvert/releases/tag/v0.12.0
+- **2026-12-05 — docs (no code change)** — recorded two user requests after measuring today's
+  behaviour: (1) a `.mov` renamed `.mp4` is **silently ignored** by the ISO-BMFF family rule (bytes
+  unchanged, still `ftypqt`), so the user wants a real MP4 — parked with a **lossless `-c copy`
+  remux** as the proposed fix (tested: `ftypisom`, same size, instant), not a re-encode; (2) a
+  middle-ground `+min` for video — measured on ~1 MB clips, CRF 28 alone was −40 % on clean screen
+  content but **bigger** (+4 %/+22 %/+68 %) on camera-noise clips, so the proposal is CRF 28 with a
+  never-larger fallback to ~80 % of the source size; `+5mb`/`+720p` stay the explicit instructions.
+  Verified image `+min` (quality 78 + strip, 0 EXIF left) and found audio `+min` writes 96 kbps even
+  when the source is lower, so a 64 kbps file grows — the guard is needed there too.
+  **Decision (user approved):** audio = documented bitrate ladder + channel-aware floor + measured
+  bytes + refusal at the floor; video = "at most half the source size" through the two-pass loop,
+  verified. No code changed (user's data-limit pause).
+  **Next:** implement the remux fix first when work resumes, then `+min` (audio ladder + video
+  half-size).
 - **2026-12-04 — docs (no code change)** — reverted the `.opencode/` ignore line: it only existed
   for the now-removed `opencode-telemetry` plugin. The global-QA pointer to the `qa` skill stays.
   **Next:** wait for the user's next bug or feature request.

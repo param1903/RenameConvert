@@ -8,6 +8,45 @@ All notable changes to RenameConvert. The format follows
 
 _Nothing yet._
 
+## [0.12.0] — 2026-12-05
+
+### Added
+
+- **A `.mov` renamed `.mp4` is now a real MP4.** Renames inside the MP4 / MOV / M4V family are a
+  lossless container change: FFmpeg copies the picture, sound and subtitles and rewrites the brand
+  the new name asks for (`-c copy`, `+faststart`). A 335 KB QuickTime screen recording became a real
+  `ftypisom` file in under a second with its streams untouched. Streams the target cannot hold —
+  ProRes video in an MP4, PCM audio — are refused with a sentence that names `+720p` as the way to
+  re-encode; the original is untouched. `+keep` works with the remux too.
+- **`+min` now works on video.** It keeps the resolution and aims for at most half the current file
+  size through the two-pass size loop. Below a 120 kbps picture floor it refuses instead of
+  producing mush; `+5mb` and `+720p` stay the explicit size/height instructions.
+- **`+min` on a photo that becomes a PDF** lowers the page quality and strips its metadata
+  (measured 66,291 → 50,129 bytes), instead of being accepted and ignored.
+- **A failed conversion now sounds different from a successful one.** Success keeps the bright
+  **Glass** chime; failure plays the low macOS **Basso** alert, so a problem is audible without
+  looking at the menu bar. A folder batch with any failure plays Basso instead of Glass.
+
+### Changed
+
+- **Audio `+min` is relative to the source.** Instead of always writing 96 kbps, it steps one rung
+  down the ladder 96 → 80 → 64 → 48 → 32, with a 48 kbps stereo floor and a 32 kbps mono floor.
+  The result is verified in bytes (a VBR file or container overhead can defeat the estimate); if it
+  did not shrink, one lower rung is tried, and at the floor the app refuses in plain words rather
+  than growing the file. An explicit `+128kbps` or `+2mb` still wins.
+- **A missed size promise is a failure.** The video size loop (`+5mb`, `+300kb`, now `+min`) used to
+  stop after three attempts and report success even when the file was still too big. It now checks
+  the bytes and says so, leaving the original untouched.
+
+### Fixed
+
+- **Silent videos no longer lose 64 kbps of their picture budget.** The size maths reserved audio
+  bits for every video; a screen recording with no sound track is now measured without them, so
+  `+min` and `+5mb` do not refuse it for a phantom sound track.
+- **`+min` on a single frame, an animated GIF, a movie/recording turned into text, or a photo turned
+  into a Word/HTML/EPUB document is refused by name** instead of being accepted and silently
+  ignored.
+
 ## [0.11.0] — 2026-12-04
 
 ### Added
@@ -700,4 +739,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.10.0]: https://github.com/param1903/RenameConvert/compare/v0.9.0...v0.10.0
 [0.10.1]: https://github.com/param1903/RenameConvert/compare/v0.10.0...v0.10.1
 [0.11.0]: https://github.com/param1903/RenameConvert/compare/v0.10.1...v0.11.0
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.11.0...HEAD
+[0.12.0]: https://github.com/param1903/RenameConvert/compare/v0.11.0...v0.12.0
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.0...HEAD

@@ -37,7 +37,7 @@ Rename a file in a watched folder:
 ```
 photo.heic        →  photo.jpg        convert, and trash the HEIC
 photo.jpg         →  photo+min.jpg    shrink it hard, clean the name
-clip.mov          →  clip.mp4         re-encode for sharing
+clip.mov          →  clip.mp4         real MP4 (streams copied, not re-encoded)
 song.wav          →  song.mp3         compress the audio
 notes.txt         →  notes.pdf        typeset it
 invoice.pdf       →  invoice.md       pull the text out
@@ -178,6 +178,12 @@ rather than being quietly renamed as if it were Markdown.
 | mp3, m4a, aac, wav, flac, ogg, opus, aiff | any of those |
 | a recording, or a video's soundtrack | txt, md — speech to text, on this Mac |
 
+A rename inside the **MP4 / MOV / M4V** family is a **lossless container change**: the streams are
+copied and the file is rewritten with the brand the new name asks for, so a `.mov` renamed `.mp4`
+really becomes an MP4 (and an MP4 renamed `.mov` really becomes QuickTime). If the streams cannot
+live in the target — ProRes video in an MP4, for example — the app refuses in one sentence instead
+of producing a mislabelled file.
+
 WMV, FLV, TS and M2TS can be **read** but never written — the app does not
 produce them.
 
@@ -243,7 +249,7 @@ Add them after a `+` in the filename, before the extension. The converted file g
 
 | Modifier | Effect | Works on |
 |----------|--------|----------|
-| `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio — not WAV, FLAC or AIFF, which say so |
+| `+min` | pictures: strip metadata and compress hard (quality 78). Audio: one step down a bitrate ladder (96 → 80 → 64 → 48 → 32), never larger. Video: at most half the file size, never larger | pictures, audio, video — not WAV, FLAC or AIFF, which say so |
 | `+80` (1–100) | JPEG/WebP quality | pictures |
 | `+1200px` | fit the longest side to 1200 px (never enlarges) | pictures |
 | `+2mb`, `+300kb`, `+1.5gb` | keep the file under that size — a picture loses quality then pixels, a recording gets a lower bitrate, a film is re-encoded to fit | pictures, audio, video |
@@ -372,6 +378,8 @@ Converting should never cost you a file.
 Click the menu bar icon for the last few conversions, a pause switch, undo, the
 error log, and **Convert a File...** for a file whose name already looks right.
 Click any history row to show the result in Finder; a failed row offers **Retry**, and **Clear All** empties the list (Undo Last keeps working).
+
+A successful conversion plays the short **Glass** chime; a failure plays the low **Basso** alert, so you can tell what happened without looking at the menu bar.
 
 **Settings** has four tabs:
 

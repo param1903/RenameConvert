@@ -13,10 +13,31 @@ extension MediaEngine {
         return Double(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    static func bitrate(targetBytes: Int64, duration: Double, hasAudio: Bool) -> Int {
+    /// What a size target leaves for the picture, with no minimum applied — used to explain a
+    /// `+min` refusal honestly, before the encoder's own floor changes the number.
+    static func rawBitrate(targetBytes: Int64, duration: Double, hasAudio: Bool) -> Int {
         let totalKbps = Double(targetBytes) * 8.0 / duration / 1000.0 * 0.90
         let audio = hasAudio ? (totalKbps > 700 ? 128.0 : 64.0) : 0
-        return max(80, Int(totalKbps - audio))
+        return Int(totalKbps - audio)
+    }
+
+    static func bitrate(targetBytes: Int64, duration: Double, hasAudio: Bool) -> Int {
+        max(80, rawBitrate(targetBytes: targetBytes, duration: duration, hasAudio: hasAudio))
+    }
+
+    /// Whether the source really has a sound track. A silent screen recording must not have
+    /// 64 kbps subtracted from its picture budget just because the code assumes audio exists.
+    static func hasAudioStream(_ source: URL, ffmpeg: String) -> Bool {
+        let ffprobe = (ffmpeg as NSString).deletingLastPathComponent + "/ffprobe"
+        guard FileManager.default.isExecutableFile(atPath: ffprobe) else { return false }
+        let invocation = CommandInvocation(executable: ffprobe, arguments: [
+            "-v", "error", "-select_streams", "a:0",
+            "-show_entries", "stream=index",
+            "-of", "csv=p=0", source.path
+        ])
+        guard let result = try? CommandRunner.run(invocation, timeout: 20),
+              result.exitCode == 0 else { return false }
+        return !result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The bitrate an audio file may use to fit under a size limit.

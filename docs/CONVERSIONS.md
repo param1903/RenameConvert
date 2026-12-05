@@ -120,6 +120,10 @@ Targets: **mp4, mov, m4v, mkv, webm, avi** (video), **mp3, m4a, aac, wav, flac, 
 A frame is taken by FFmpeg; WebP, HEIC and ICO have no FFmpeg writer, so the frame is taken as a
 PNG and ImageMagick writes the picture.
 
+Renaming within **MP4 / MOV / M4V** is a lossless remux (`-c copy`): the picture, sound and
+subtitles are copied and the container brand is rewritten, so `.mov` → `.mp4` is a real MP4. A
+stream the target cannot hold (ProRes in MP4) is refused in plain words.
+
 **WMV, FLV, TS and M2TS can be read but never written** — the app does not produce them.
 
 ## 6. Audio (FFmpeg)
@@ -157,7 +161,7 @@ and says so rather than trying.
 
 | modifier | what it does | works on |
 |----------|--------------|----------|
-| `+min` | strip metadata and compress hard (audio: 96 kbps) | pictures, audio — not WAV, FLAC or AIFF, which say so |
+| `+min` | pictures: strip metadata and compress hard (quality 78). Audio: one step down a bitrate ladder (96 → 80 → 64 → 48 → 32), never larger. Video: at most half the file size, never larger | pictures, audio, video — not WAV, FLAC or AIFF, which say so |
 | `+NN` (1–100) | JPEG/WebP quality, e.g. `photo+80.jpg` | pictures |
 | `+50%` | scale both sides by 50% | pictures |
 | `+1200px` | fit the longest side to 1200 px, never enlarging | pictures |

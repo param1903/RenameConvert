@@ -120,7 +120,7 @@ struct PDFEngine {
     /// ImageMagick writes a separate one-page PDF per frame; PDFKit then assembles them in order.
     /// This is deliberate: ImageMagick's PDF writer on macOS only ever emits the first frame.
     static func pagesToPDF(source: URL, target: String, output: URL, magick: String,
-                           sourceFormat: String? = nil) throws -> EngineRun {
+                           sourceFormat: String? = nil, modifiers: [String] = []) throws -> EngineRun {
         var run = EngineRun()
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("rc-pages-\(UUID().uuidString)")
@@ -132,6 +132,13 @@ struct PDFEngine {
         let input = ImageEngine.inputArgument(source: source, detected: sourceFormat, firstFrame: false)
         var args = [input, "-auto-orient"]
         if sourceFormat == "psd" { args.append("-flatten") }
+        // `+min` on a photo becoming a PDF is a size instruction too: lower the JPEG quality
+        // inside the page and strip its metadata, rather than accepting the modifier and
+        // quietly ignoring it.
+        if let quality = ImageEngine.quality(target: "pdf", modifiers: modifiers) {
+            args += ["-quality", String(quality)]
+        }
+        if modifiers.contains("min") { args.append("-strip") }
         args.append(pattern)
         let render = CommandInvocation(executable: magick, arguments: args)
         run.commands.append(render.shellCommand)

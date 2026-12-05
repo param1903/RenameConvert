@@ -166,7 +166,8 @@ struct ImageEngine {
         guard run.exitCode == 0 else { return run }
 
         if target == "pdf" {
-            let merged = try PDFEngine.pagesToPDF(source: png, target: "pdf", output: output, magick: magick)
+            let merged = try PDFEngine.pagesToPDF(source: png, target: "pdf", output: output, magick: magick,
+                                                  modifiers: modifiers)
             run.commands += merged.commands
             run.exitCode = merged.exitCode
             if !merged.stderr.isEmpty { run.stderr += merged.stderr }

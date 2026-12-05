@@ -199,7 +199,7 @@ private struct ModifierHelp {
     let effect: String
 
     static let all: [ModifierHelp] = [
-        ModifierHelp(name: "+min", effect: "strip metadata and compress hard; 96 kbps for audio\nnot for WAV, FLAC or AIFF — they say so"),
+        ModifierHelp(name: "+min", effect: "pictures: strip metadata and compress hard (quality 78)\naudio: one step down a bitrate ladder (96 → 80 → 64 → 48 → 32), never larger\nvideo: at most half the file size, never larger\nnot for WAV, FLAC or AIFF — they say so"),
         ModifierHelp(name: "+80 (1–100)", effect: "JPEG / WebP quality"),
         ModifierHelp(name: "+1200px", effect: "fit the longest side, never enlarging"),
         ModifierHelp(name: "+50%", effect: "scale both sides by 50%"),
