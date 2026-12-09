@@ -40,6 +40,15 @@ STAMP="$TMP/.started"
 touch "$STAMP"
 # CI runners start without a Trash; the app needs one to move originals there.
 mkdir -p "$HOME/.Trash" 2>/dev/null
+# The privacy fixture is *generated*: the project ships no third-party photograph. It carries
+# camera make/model, dates, exposure settings and GPS, so both "removed" and "kept" can be checked.
+GPS_FIXTURE="$TMP/rc-gps-fixture.jpg"
+if ! python3 Tests/make_gps_fixture.py "$GPS_FIXTURE" > "$TMP/gps-fixture.log" 2>&1; then
+    cat "$TMP/gps-fixture.log"; echo "❌ Could not build the GPS fixture (needs magick + python3)"; exit 1
+fi
+if ! magick identify -verbose "$GPS_FIXTURE" 2>/dev/null | grep -q 'exif:GPSLatitude'; then
+    echo "❌ The generated GPS fixture carries no EXIF"; exit 1
+fi
 echo "▸ 1/25 Building (release)…"
 if ! swift build -c release > "$TMP/build.log" 2>&1; then cat "$TMP/build.log"; echo "❌ Build failed"; exit 1; fi
 BIN="$(swift build -c release --show-bin-path)/RenameConvert"
@@ -215,7 +224,7 @@ if command -v ffmpeg >/dev/null 2>&1; then
     cp "$TMP/rc-64.mp3" "$TMP/rc-soundtext+min.txt"
     OUT="$("$BIN" --convert "$TMP/rc-soundtext+min.txt" 2>&1)"
     contains "a recording cannot be +min'd into text" "$OUT" "file is text"
-    cp Tests/fixtures/gps.jpg "$TMP/rc-photo+min.docx"
+    cp "$GPS_FIXTURE" "$TMP/rc-photo+min.docx"
     OUT="$("$BIN" --convert "$TMP/rc-photo+min.docx" 2>&1)"
     contains "a photo cannot be +min'd into a document" "$OUT" "embeds the original picture"
     cp "$TMP/rc-video.mp4" "$TMP/rc-miss+10kb.mp4"
@@ -281,9 +290,9 @@ rm -f "$TMP/keepdoc.docx" "$TMP/keepdoc.pdf"
 cp "$TMP/scan.png" "$TMP/photo.pdf"
 contains "image → PDF goes through ImageMagick + PDFKit" "$("$BIN" --dry-run "$TMP/photo.pdf" 2>&1)" "engine: ImageMagick + PDFKit"
 # +min on a photo that becomes a PDF is a real size instruction, not a silent no-op.
-cp Tests/fixtures/gps.jpg "$TMP/rc-plain.pdf"
+cp "$GPS_FIXTURE" "$TMP/rc-plain.pdf"
 "$BIN" --convert "$TMP/rc-plain.pdf" >/dev/null 2>&1
-cp Tests/fixtures/gps.jpg "$TMP/rc-small+min.pdf"
+cp "$GPS_FIXTURE" "$TMP/rc-small+min.pdf"
 "$BIN" --convert "$TMP/rc-small+min.pdf" >/dev/null 2>&1
 check "photo → PDF honours +min" '(( $(stat -f%z "$TMP/rc-small.pdf") < $(stat -f%z "$TMP/rc-plain.pdf") ))'
 contains "the +min PDF is still a PDF" "$(file -b "$TMP/rc-small.pdf")" "PDF document"
@@ -629,8 +638,8 @@ ELAPSED="$(python3 -c "import time;print(round(time.time()-$START, 2))")"
 FAST="$(awk -v e="$ELAPSED" 'BEGIN{print (e < 3) ? "yes" : "no"}')"
 contains "image conversion under 3 s (${ELAPSED}s)" "$FAST" "yes"
 echo "▸ 19/25 Privacy modifier (+privacy)..."
-# A real camera photo with GPS, make, model, dates and exposure settings.
-PRIVACY_FIXTURE="Tests/fixtures/gps.jpg"
+# A generated camera photo with GPS, make, model, dates and exposure settings.
+PRIVACY_FIXTURE="$GPS_FIXTURE"
 if [[ -f "$PRIVACY_FIXTURE" ]]; then
     cp "$PRIVACY_FIXTURE" "$TMP/street+privacy.jpg"
     OUT="$("$BIN" --convert "$TMP/street+privacy.jpg" 2>&1)"
@@ -722,7 +731,7 @@ if [[ -f "$PRIVACY_FIXTURE" ]]; then
     cp "$PRIVACY_FIXTURE" "$TMP/both+privacy+min.jpg"
     contains "privacy: works alongside +min" "$("$BIN" --convert "$TMP/both+privacy+min.jpg" 2>&1)" "[SUCCESS]"
 else
-    skip "privacy modifier (Tests/fixtures/gps.jpg is missing)"
+    bad "privacy modifier (the generated GPS fixture is missing)"
 fi
 
 echo "▸ 20/25 Folder conversion (a folder renamed with +modifiers)..."
@@ -1262,7 +1271,10 @@ PY
     check "privacy check: the refused file exits 1" "[[ $RC -eq 1 ]]"
     AFTER="$(shasum "$TMP/smuggled.ico" | cut -d' ' -f1)"
     contains "privacy check: the refused file was left alone" "$AFTER" "$BEFORE"
-    contains "privacy check: the smuggled icon really holds the GPS" "$(magick identify -verbose "$TMP/smuggled.ico" 2>/dev/null | grep -c 'exif:GPS')" "1"
+    # How many GPS tags the payload exposes is the fixture's business — one is enough to prove the
+    # smuggled payload really carries them, which is what makes the refusal above meaningful.
+    GPS_TAGS="$(magick identify -verbose "$TMP/smuggled.ico" 2>/dev/null | grep -c 'exif:GPS')"
+    check "privacy check: the smuggled icon really holds the GPS" "[[ $GPS_TAGS -ge 1 ]]"
 else
     skip "privacy-check hook (the GPS fixture or python3 is missing)"
 fi

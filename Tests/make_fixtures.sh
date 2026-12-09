@@ -44,25 +44,20 @@ magick -size 640x480 gradient:'#1e3c72-#f7971e' "${TXT[@]}" -gravity center -poi
     -annotate +0-40 'RenameConvert' -pointsize 26 -fill '#ffeecc' \
     -annotate +0+30 'INVOICE 12345 — Total 42.00' "$D/base.png" 2>/dev/null
 
-# A photo with real EXIF (GPS, camera make/model, dates) — the privacy fixture.
-if [[ -f "$HERE/fixtures/gps.jpg" ]]; then
-    cp "$HERE/fixtures/gps.jpg" "$D/src.jpg"
-    magick "$D/src.jpg" "$D/src.png" 2>/dev/null
-    magick "$D/src.jpg" "$D/src.webp" 2>/dev/null
-    magick "$D/src.jpg" "$D/src.heic" 2>/dev/null
-    magick "$D/src.jpg" "$D/src.tiff" 2>/dev/null
-    magick "$D/src.jpg" "$D/src.gif" 2>/dev/null
-    magick "$D/src.jpg" "$D/src.bmp" 2>/dev/null
-    magick "$D/src.jpg" "$D/src.avif" 2>/dev/null
-    # ImageMagick's ICO writer refuses anything larger than 256×256, so the icon is resized.
-    magick "$D/src.jpg" -resize 64x64 "$D/src.ico" 2>/dev/null
+# A photo with real EXIF (GPS, camera make/model, dates) — the privacy fixture. It is generated
+# rather than copied from a sample set, so the repository ships no third-party photograph; the
+# same script feeds the smoke suite.
+if python3 "$HERE/make_gps_fixture.py" "$D/src.jpg" >/dev/null 2>&1; then
+    :
 else
-    magick "$D/base.png" -quality 92 "$D/src.jpg" 2>/dev/null
-    for ext in png webp heic tiff gif bmp avif; do
-        magick "$D/base.png" "$D/src.$ext" 2>/dev/null
-    done
-    magick "$D/base.png" -resize 64x64 "$D/src.ico" 2>/dev/null
+    echo "✗ Could not build the GPS fixture (needs magick + python3)" >&2
+    exit 2
 fi
+for ext in png webp heic tiff gif bmp avif; do
+    magick "$D/src.jpg" "$D/src.$ext" 2>/dev/null
+done
+# ImageMagick's ICO writer refuses anything larger than 256×256, so the icon is resized.
+magick "$D/src.jpg" -resize 64x64 "$D/src.ico" 2>/dev/null
 say "pictures: jpg png webp heic tiff gif bmp avif ico"
 
 # A drawing (librsvg reads it; the app never writes SVG back).

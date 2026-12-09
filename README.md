@@ -13,7 +13,7 @@ using the tools already on your Mac.
 
 macOS 14+ · Apple Silicon · Swift & SwiftUI · no third-party dependencies
 
-[Changelog](CHANGELOG.md) · [Releases](https://github.com/param1903/RenameConvert/releases)
+[Changelog](CHANGELOG.md) · [Releases](https://github.com/param1903/RenameConvert/releases) · [MIT License](LICENSE)
 
 </div>
 
@@ -435,6 +435,8 @@ Tests/             smoke test, the full source × target matrix, fixture generat
 Scripts/           the DMG builder
 Assets/            app icon and menu bar glyph
 CHANGELOG.md       what changed in each version
+LICENSE            MIT licence
+THIRD-PARTY-NOTICES.md   artwork notices, and the tools the app runs but does not ship
 build_app.sh       builds, signs and optionally installs the .app
 ```
 
@@ -500,4 +502,14 @@ Log** puts the full command and output on the clipboard.
 
 ## License
 
-Private project. Not licensed for redistribution.
+[MIT](LICENSE) © 2026 param1903.
+
+RenameConvert is free to use, change and share — in your own projects, at work, or in something you
+sell. It comes with no warranty of any kind. The app never deletes your files (originals go to the
+Trash), but you are responsible for what you convert.
+
+The app is built on macOS's own frameworks and calls Homebrew tools — ImageMagick, FFmpeg, Pandoc,
+Tectonic, librsvg, Ghostscript — as separate programs. None of them is bundled in the `.app` or the
+DMG, and each keeps its own licence. The menu bar glyph and app icon are derived from Lucide's
+`repeat` icon (ISC, based on Feather's MIT). The exact notices are in
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).

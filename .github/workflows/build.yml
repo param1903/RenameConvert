@@ -1,10 +1,14 @@
 name: Build and test
 
+# Runs when a release tag is pushed, on a pull request, or by hand. Ordinary commits to main do
+# not start it: the suite is cheap to run locally (`./Tests/smoke_test.sh`) and the point of this
+# workflow is to guard a release and a merge, not every save.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -12,8 +16,6 @@ concurrency:
 
 jobs:
   build:
-    # macOS runner minutes are the expensive ones and this is a private repo, so
-    # the job stays on main + pull requests and stale runs are cancelled above.
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -45,7 +47,7 @@ jobs:
 
       - name: Upload the bundle
         uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request'
         with:
           name: RenameConvert-app
           path: build/RenameConvert.app

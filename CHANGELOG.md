@@ -6,7 +6,18 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **The project is open source under the MIT licence.** `LICENSE` holds the MIT text, and
+  `THIRD-PARTY-NOTICES.md` records the artwork's Lucide (ISC) / Feather (MIT) notices and lists the
+  Homebrew tools the app runs but never ships — with the reminder that bundling Ghostscript (AGPL)
+  or FFmpeg (GPL) would make their licences apply to that bundle. The repository is public.
+- **CI no longer runs on every commit.** `build.yml` now runs for a `v*` release tag, a pull
+  request, or a manual dispatch — a normal commit to `main` starts nothing. The pairing matrix
+  keeps its twice-weekly schedule.
+- **The privacy test photo is generated, not redistributed.** `Tests/make_gps_fixture.py` writes a
+  JPEG carrying camera make/model, author, dates, exposure settings and GPS; the old Nikon sample
+  from an unlicensed dataset is gone, so no third-party photograph ships with the repository.
 
 ## [0.12.0] — 2026-12-05
 

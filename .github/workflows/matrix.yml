@@ -1,9 +1,9 @@
 name: Pairing matrix
 
 # The wide net: every source format × every target format, checked against the
-# bytes that came out. It is slower than the smoke suite, and macOS runner
-# minutes are expensive on a private repo, so it runs on a schedule and on
-# demand rather than on every push. `build.yml` runs the fast suite on every push.
+# bytes that came out. It is slower than the smoke suite, so it runs on a schedule
+# and on demand rather than on every push. `build.yml` runs the fast suite for a
+# release tag or a pull request.
 on:
   schedule:
     # Mondays and Fridays, early morning (off-peak runner time).

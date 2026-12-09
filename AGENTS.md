@@ -386,9 +386,12 @@ planner, the engines or the format lists — it catches what a hand-written chec
 - ImageMagick's **TIFF writer drops EXIF entirely**, so TIFF has nothing to keep; the scrub is a
   no-op there rather than a failure.
 - The guard sits at the top of `ImageEngine.convert` so a refused format does no work.
-- Test fixture: `Tests/fixtures/gps.jpg` (63 KB Nikon COOLPIX photo with GPS, from the public
-  `ianare/exif-samples` set, resized). Assertions use `magick identify -verbose`, so the check is
-  independent of the code that wrote the file.
+- Test fixture: **generated**, not committed — `Tests/make_gps_fixture.py` writes a JPEG with
+  camera make/model, author, dates, exposure settings and GPS (it used to be a Nikon sample from
+  `ianare/exif-samples`, which carries no licence, so it could not ship in a public repo). ImageMagick's
+  `-set exif:` does **not** persist these tags here, so the APP1 block is written by hand; both
+  `make_fixtures.sh` and the smoke suite call the same script. Assertions use
+  `magick identify -verbose`, so the check is independent of the code that wrote the file.
 - **Container formats (2026-12-03, second pass).** WebP, AVIF and GIF cannot be rewritten by
   ImageIO at all, so `MetadataScrubber` does wrapper surgery and the pixels are byte-identical
   (asserted with `magick compare -metric AE` = 0):
@@ -703,6 +706,18 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-09 — open source (no version change)** — the repository is **public** under the **MIT** licence
+  (`LICENSE`), with `THIRD-PARTY-NOTICES.md` for the Lucide (ISC) / Feather (MIT) artwork and the
+  list of Homebrew tools that are run but never shipped. Because a public repo must not
+  redistribute unlicensed material, the Nikon `Tests/fixtures/gps.jpg` was replaced by
+  `Tests/make_gps_fixture.py`, which writes the same EXIF/GPS JPEG by hand (ImageMagick's
+  `-set exif:` does not persist those tags here). `build.yml` no longer runs on every commit: it
+  runs for a `v*` tag, a pull request, or manual dispatch. Main and `v*` tags are protected by
+  rulesets (no deletion, no force-push, PR + `build` check), with the owner account and admin role
+  as bypass actors so solo work is not blocked; Actions keeps read-only `GITHUB_TOKEN` and needs
+  approval for outside pull requests. Suite: 435 passed / 0 failed / 1 skipped.
+  **Next:** wait for the user's next bug; the matrix still runs Mondays and Fridays.
+
 - **2026-12-05 — remux + `+min` (v0.12.0)** — `.mov` → `.mp4` (and the rest of the ISO-BMFF
   family) is now a lossless `-c copy` remux that proves the new brand; ProRes/PCM is refused with a
   sentence. `+min` is now "shrink relative to the source, never grow": audio one rung down the
@@ -953,9 +968,17 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
 
 ## Publishing
 
-- Source lives in `~/code/RenameConvert` and is pushed to the **private** GitHub repo
-  `param1903/RenameConvert` (`origin` = `https://github.com/param1903/RenameConvert.git`).
+- Source lives in `~/code/RenameConvert` and is pushed to the **public** GitHub repo
+  `param1903/RenameConvert` (`origin` = `https://github.com/param1903/RenameConvert.git`), released
+  under the **MIT** licence (`LICENSE`; artwork notices in `THIRD-PARTY-NOTICES.md`).
   `gh` is logged in as `param1903`, so releases and repo work happen from the terminal.
+- **The repo is protected the way the Advaita Granthaah repo is** (2026-12-09): two rulesets,
+  *main protection* on `refs/heads/main` (no deletion, no non-fast-forward, pull request required
+  with 0 approvals and the `build` status check) and *release tags protection* on `refs/tags/v*`
+  (no deletion, no update). Both carry bypass actors — repository admin role and the `param1903`
+  account — so solo maintenance is not blocked. Actions: default `GITHUB_TOKEN` permissions are
+  **read**, and pull-request workflows from **all** outside collaborators need approval. Do not
+  remove the bypass actors without deciding to work through pull requests.
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
 - **Every repo gets a README, always**, and every release gets a **CHANGELOG.md** entry
