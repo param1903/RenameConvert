@@ -720,7 +720,7 @@ A testing pass over the whole app. One real bug was found in the safety path and
   bytes, then move the original to the Trash as `<name>-original.<real format>`.
 
 <!-- Version links -->
-[0.1.0]: https://github.com/param1903/RenameConvert/releases/tag/v0.1.0
+[0.1.0]: https://github.com/param1903/RenameConvert/tree/v0.1.0
 [0.1.1]: https://github.com/param1903/RenameConvert/compare/v0.1.0...v0.1.1
 [0.1.2]: https://github.com/param1903/RenameConvert/compare/v0.1.1...v0.1.2
 [0.1.3]: https://github.com/param1903/RenameConvert/compare/v0.1.2...v0.1.3

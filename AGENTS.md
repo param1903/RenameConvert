@@ -981,7 +981,10 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   remove the bypass actors without deciding to work through pull requests. Both workflows were
   re-enabled on 2026-12-09 (they had been disabled by hand while minutes were scarce); a public
   repo's standard runners are free, so the trigger list above is what keeps runs down.
-  Secret scanning and push protection are on (free for public repos).
+  Secret scanning and push protection are on (free for public repos). The 29 releases older
+  than v0.11.0 were converted to **drafts** on 2026-12-09 (hidden publicly, reversible, tags and
+  assets kept) so the Releases page shows only v0.12.0 and v0.11.0; a draft is restored with
+  `gh api -X PATCH repos/param1903/RenameConvert/releases/<id> -F draft=false`.
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
 - **Every repo gets a README, always**, and every release gets a **CHANGELOG.md** entry
