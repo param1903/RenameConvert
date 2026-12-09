@@ -978,7 +978,10 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   (no deletion, no update). Both carry bypass actors — repository admin role and the `param1903`
   account — so solo maintenance is not blocked. Actions: default `GITHUB_TOKEN` permissions are
   **read**, and pull-request workflows from **all** outside collaborators need approval. Do not
-  remove the bypass actors without deciding to work through pull requests.
+  remove the bypass actors without deciding to work through pull requests. Both workflows were
+  re-enabled on 2026-12-09 (they had been disabled by hand while minutes were scarce); a public
+  repo's standard runners are free, so the trigger list above is what keeps runs down.
+  Secret scanning and push protection are on (free for public repos).
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
 - **Every repo gets a README, always**, and every release gets a **CHANGELOG.md** entry
