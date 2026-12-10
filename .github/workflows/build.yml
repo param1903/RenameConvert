@@ -1,12 +1,11 @@
 name: Build and test
 
-# Runs when a release tag is pushed, on a pull request, or by hand. Ordinary commits to main do
-# not start it: the suite is cheap to run locally (`./Tests/smoke_test.sh`) and the point of this
-# workflow is to guard a release and a merge, not every save.
+# Runs on a pull request, or by hand. Local builds are authoritative (user instruction,
+# 2026-12-10): releases are built and verified on the development Mac, so pushing a release
+# tag or a commit to main deliberately does not start a GitHub build. The suite is cheap to
+# run locally (`./Tests/smoke_test.sh`); this workflow guards a merge, not every save.
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
   pull_request:
     branches: [main]
 

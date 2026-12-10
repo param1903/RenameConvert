@@ -1064,9 +1064,11 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   reporting an update done — a stale install is the classic "still shows the old version" bug.
 - **Patch releases are automatic — do not ask each time (standing user instruction,
   2026-12-10).** When a fix lands on `main` with the suite green, bump the patch version, update
-  the changelog and progress log, build and self-verify the DMG, tag, push, wait for the tag's CI
-  run, and publish the GitHub Release in the same session. The repo is **public**, so standard
-  Actions runners are free — never hold back a CI or release step over runner minutes.
+  the changelog and progress log, build and self-verify the DMG locally, tag, push, and publish
+  the GitHub Release in the same session. **Local builds are authoritative** (user instruction,
+  2026-12-10): do not trigger GitHub test builds routinely — `build.yml` no longer runs on
+  release tags (pull requests and manual dispatch only), and pushing code to `main` is always
+  fine because it triggers nothing. The pairing matrix keeps only its Mon/Fri schedule.
 - **Annotated tags carry the noreply tagger.** Commits have always used
   `***@users.noreply.github.com`, but the `v0.1.5`–`v0.12.0` annotated tags were created under a
   personal Gmail git identity and exposed it in every tag object (found and scrubbed 2026-12-10 by
