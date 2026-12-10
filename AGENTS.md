@@ -1031,6 +1031,12 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   `gh api -X PATCH repos/param1903/RenameConvert/releases/<id> -F draft=false`.
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
+- **Updating the installed app is part of every release and every fix install (standing user
+  instruction, 2026-12-10): quit the old running copy first, install the new build to
+  `/Applications`, relaunch it, and verify the running bundle reports the new version
+  (`CFBundleShortVersionString` on `/Applications/RenameConvert.app` plus a fresh pid/start time)
+  before telling the user the system copy is updated. Never leave a previous build running while
+  reporting an update done — a stale install is the classic "still shows the old version" bug.
 - **Patch releases are automatic — do not ask each time (standing user instruction,
   2026-12-10).** When a fix lands on `main` with the suite green, bump the patch version, update
   the changelog and progress log, build and self-verify the DMG, tag, push, wait for the tag's CI
