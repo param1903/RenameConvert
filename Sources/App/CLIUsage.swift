@@ -19,6 +19,8 @@ enum CLIUsage {
                                   the file itself is never touched)
           --audit <folder>        List files whose contents disagree with their extension
           --picked <file>        Convert a file the way the "Convert a File…" button does
+          --transcribe <file>    Transcribe a recording the way the Finder Transcribe service
+                                   does (the file keeps its name; the text file lands beside it)
           --space <path>          Show free space as the conversion guard sees it
           --explain <error>       Show the guidance a failed conversion would give
           --folder <path>         Apply a folder's +modifiers to the pictures inside it

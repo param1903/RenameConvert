@@ -58,6 +58,8 @@ enum CLI {
             return privacyCheck(rest.first)
         case "--audit":
             return AuditCommand.run(rest.first)
+        case "--transcribe":
+            return PickedCommand.runTranscribe(rest.first)
         case "--picked":
             return PickedCommand.run(rest.first)
         case "--space":

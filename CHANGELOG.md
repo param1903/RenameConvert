@@ -6,6 +6,90 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.14] — 2026-12-10
+
+### Fixed
+
+- **Transcribe no longer deletes the recording it just transcribed.** When the staged copy
+  was unnecessary (the filename already carried the right media extension — the Finder
+  service path), the recogniser worked directly on the source file and its cleanup then
+  deleted that source. The router subsequently failed at the Trash step and discarded the
+  transcript, while reporting that nothing had changed. Cleanup now only removes a copy
+  it actually made. (Watcher renames never hit this: their source is always named `.txt`.)
+
+## [0.12.13] — 2026-12-10
+
+### Fixed
+
+- **Finder “Transcribe with RenameConvert” now actually transcribes.** The 0.12.12 handler
+  passed the `transcribe` modifier but left the target extension as the recording’s own
+  (`.mp3`), so every invocation was refused instantly (“+transcribe writes a text file”)
+  without even asking for Speech permission. The picked conversion now also carries the
+  `.txt` target, and identical service requests delivered twice in quick succession are
+  treated as one.
+
+## [0.12.12] — 2026-12-10
+
+### Fixed
+
+- **Transcribe from Finder converted twice.** The service renamed the file on disk to
+  `name+transcribe.txt` inside what is usually a watched folder, so the watcher converted the
+  renamed file *and* the service's own picked conversion ran — the second failed because the
+  first had already written the output. The service now passes `transcribe` as a modifier
+  through the picked path without renaming anything, so a request converts exactly once.
+- **Launching the app while it is already running now exits quietly** instead of running a
+  second copy with duplicate watchers.
+
+## [0.12.11] — 2026-12-10
+
+### Fixed
+
+- **Finder Services no longer run twice per click.** With a services provider registered, this
+  macOS delivered each request to both the provider method and the delegate fallback — the
+  second Transcribe failed because the first had already renamed the file. Delivery is now
+  provider‑only, and the Transcribe handler treats an already‑renamed source as done instead
+  of an error.
+
+## [0.12.10] — 2026-12-10
+
+### Fixed
+
+- **Finder Services are named and enable‑able.** With the declaration fixed (0.12.9) the services
+  appeared in System Settings → Keyboard → Keyboard Shortcuts → Services under the bare titles
+  “Convert” / “Transcribe”, **unchecked** — on this macOS new services start disabled there, and
+  disabled services are hidden from Finder's menu. The titles now include the app name
+  (“Convert with RenameConvert”, “Transcribe with RenameConvert”, like “Convert with Forge”),
+  and the README notes the one‑time tick.
+
+## [0.12.9] — 2026-12-10
+
+### Fixed
+
+- **Finder Services still did not appear — the declaration now matches working services
+  exactly.** 0.12.8 added `NSPortName` + `NSSendFileTypes`, but the extra
+  `NSSendTypes = (public.file-url)` entry apparently vetoed Finder's matching (working
+  services on this Mac either omit `NSSendTypes` or use legacy pasteboard names like
+  `NSURLPboardType`). It is removed; the handler also accepts path‑string selections.
+
+## [0.12.8] — 2026-12-10
+
+### Fixed
+
+- **Finder Services now appear in Finder's Services menu.** The 0.12.6/0.12.7 declaration
+  registered them with the system (`pbs -dump` listed them) but Finder filtered them out:
+  working services declare an `NSPortName` and `NSSendFileTypes` (the file types Finder
+  matches a selection against), which ours lacked. Both are now declared — Convert for any
+  file, Transcribe for audio/video files.
+
+## [0.12.7] — 2026-12-10
+
+### Fixed
+
+- **The Finder Services now actually appear in Finder.** Declaring them in Info.plist registers
+  them with the system (visible in `pbs -dump`), but Finder hid the menu entries until the app
+  also registered a live services provider (`NSApp.servicesProvider`) — the Convert and
+  Transcribe entries now show up under right‑click → Services as intended.
+
 ## [0.12.6] — 2026-12-10
 
 ### Added
@@ -845,4 +929,12 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.4]: https://github.com/param1903/RenameConvert/compare/v0.12.3...v0.12.4
 [0.12.5]: https://github.com/param1903/RenameConvert/compare/v0.12.4...v0.12.5
 [0.12.6]: https://github.com/param1903/RenameConvert/compare/v0.12.5...v0.12.6
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.6...HEAD
+[0.12.7]: https://github.com/param1903/RenameConvert/compare/v0.12.6...v0.12.7
+[0.12.8]: https://github.com/param1903/RenameConvert/compare/v0.12.7...v0.12.8
+[0.12.9]: https://github.com/param1903/RenameConvert/compare/v0.12.8...v0.12.9
+[0.12.10]: https://github.com/param1903/RenameConvert/compare/v0.12.9...v0.12.10
+[0.12.11]: https://github.com/param1903/RenameConvert/compare/v0.12.10...v0.12.11
+[0.12.12]: https://github.com/param1903/RenameConvert/compare/v0.12.11...v0.12.12
+[0.12.13]: https://github.com/param1903/RenameConvert/compare/v0.12.12...v0.12.13
+[0.12.14]: https://github.com/param1903/RenameConvert/compare/v0.12.13...v0.12.14
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.14...HEAD

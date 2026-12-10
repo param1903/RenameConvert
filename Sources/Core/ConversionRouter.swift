@@ -37,7 +37,8 @@ final class ConversionRouter: @unchecked Sendable {
     // MARK: - Running
 
     func process(_ source: URL, keepOriginals: Bool = false,
-                 extraModifiers: [String] = [], cancellation: CancellationToken? = nil) -> ConversionOutcome {
+                 extraModifiers: [String] = [], targetExtensionOverride: String? = nil,
+                 cancellation: CancellationToken? = nil) -> ConversionOutcome {
         // Installed for the engines on this (serial) thread: CommandRunner and the speech
         // recogniser poll it, so a user cancellation stops work promptly. The checkpoints
         // below re-check it before the original is ever moved.
@@ -53,6 +54,15 @@ final class ConversionRouter: @unchecked Sendable {
             parsed = ParsedFilename(originalName: parsed.originalName, stem: parsed.stem,
                                     modifiers: expanded, typedExtension: parsed.typedExtension,
                                     targetExtension: parsed.targetExtension)
+        }
+        // A caller that supplies its own modifiers may also dictate the target extension
+        // (the Transcribe Finder service: the file keeps its name, the conversion writes
+        // .txt). Without this the parsed target would stay the source's real extension.
+        if let targetExtensionOverride {
+            let typed = targetExtensionOverride.lowercased()
+            parsed = ParsedFilename(originalName: parsed.originalName, stem: parsed.stem,
+                                    modifiers: parsed.modifiers, typedExtension: typed,
+                                    targetExtension: ParsedFilename.canonical(typed))
         }
         let folder = source.deletingLastPathComponent()
         let destination = folder.appendingPathComponent(parsed.destinationName)

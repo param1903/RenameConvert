@@ -619,6 +619,10 @@ contains "bundle identifier present" "$(/usr/libexec/PlistBuddy -c 'Print CFBund
 contains "principal class is NSApplication" "$(/usr/libexec/PlistBuddy -c 'Print NSPrincipalClass' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "NSApplication"
 contains "bundle declares the Convert Finder service" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:0:NSMessage' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "renameConvertService"
 contains "bundle declares the Transcribe Finder service" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:1:NSMessage' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "renameConvertTranscribe"
+contains "services name their port (Finder hides them without it)" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:0:NSPortName' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "RenameConvert"
+contains "Convert service matches any file" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:0:NSSendFileTypes:0' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "public.item"
+contains "Transcribe service matches audio" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:1:NSSendFileTypes:0' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "public.audio"
+contains "service titles carry the app name" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:0:NSMenuItem:default' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "RenameConvert"
 check "ad-hoc signature verifies" "codesign --verify --deep --strict '$BUNDLE' >/dev/null 2>&1"
 contains "bundled binary runs" "$("$BUNDLE/Contents/MacOS/RenameConvert" --tools 2>&1 | head -1)" "magick="
 # The disk image is the thing people download; build it and inspect the result.
@@ -1078,6 +1082,18 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
         cp "$TMP/speech.aiff" "$TMP/marathi-talk+marathi.txt"
         contains "speech: a language without a model is refused by name" "$("$BIN" --convert "$TMP/marathi-talk+marathi.txt" 2>&1 | grep '^result:')" "no on-device model"
     fi
+
+    # The staged-copy cleanup must not delete a correctly-named source. This is the Finder
+    # service shape (media filename kept; transcribe modifier + .txt target supplied by the
+    # caller) — the watcher shape always copies first and could never reach the bug. The fake
+    # hook runs after staging, so this fails if cleanup deletes the source: the router's Trash
+    # step then fails and no transcript is written. (Proven by removing the guard: this check
+    # went red, then green again with it restored.)
+    cp "$TMP/speech.aiff" "$TMP/stagecall.aiff"
+    OUT="$(RENAMECONVERT_SPEECH_FAKE='kept safe' RENAMECONVERT_HISTORY_FILE="$TMP/stage-history.json" "$BIN" --transcribe "$TMP/stagecall.aiff" 2>&1)"
+    contains "speech: a correctly-named recording transcribes" "$OUT" "[SUCCESS]"
+    contains "speech: the transcript is written beside it" "$(cat "$TMP/stagecall.txt")" "kept safe"
+    check "speech: the source survives in the Trash (not deleted)" "ls \"$HOME/.Trash\" | grep -q 'stagecall-original'"
     if command -v ffmpeg >/dev/null 2>&1; then
         [[ -s "$TMP/tinyclip.mp4" ]] || ffmpeg -f lavfi -i "testsrc=size=160x120:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/tinyclip.mp4" -loglevel error -y >/dev/null 2>&1
         cp "$TMP/tinyclip.mp4" "$TMP/film.txt"
@@ -1230,6 +1246,10 @@ OUT="$(RENAMECONVERT_HISTORY_FILE="$TMP/history.json" "$BIN" --picked "$TMP/hist
 contains "history: a second picked conversion is recorded" "$OUT" "[SUCCESS]"
 check "history: both records survived into the file" "[[ \$(grep -o '\"sourceName\"' "$TMP/history.json" | wc -l) -eq 2 ]]"
 check "history: records carry their undo entry" "[[ \$(grep -o '\"undoTrashPath\":\"[^\"]*\"' "$TMP/history.json" | wc -l) -ge 1 ]]"
+# The staged-copy cleanup must never delete the source when stageCopy returned it unchanged
+# (correct-extension filename, e.g. the Finder Transcribe service): that deleted the user's
+# recording after recognition and the router then discarded the transcript (2026-12-10).
+check "speech: staged-copy cleanup cannot delete the source" "grep -q 'if spoken != url' Sources/Engines/SpeechEngine.swift"
 
 echo "▸ 24/25 Media privacy and the privacy-check hook…"
 if command -v ffmpeg >/dev/null 2>&1; then

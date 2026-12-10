@@ -267,6 +267,20 @@ enum SpeechEngine {
     /// ran out of its time budget with work still unfinished (the text is then partial).
     static func text(of url: URL, locale override: Locale? = nil) throws -> (text: String, timedOut: Bool, locale: String, cancelled: Bool) {
         let chosen = resolveLocale(override: override)
+
+        // Stage first, deliberately: the QA fake hook below then exercises the same staging
+        // and cleanup as real recognition. Returning the fake before staging (the old order)
+        // meant the suite never ran this cleanup at all — which is how deleting the source
+        // there shipped unnoticed on 2026-12-10.
+        let spoken = try stageCopy(of: url)
+        // stageCopy returns the source itself when its name already carries the right
+        // media extension (the Finder-service path) — deleting that would delete the
+        // user's recording after recognition (hit 2026-12-10: router then failed at the
+        // Trash step and discarded the transcript).
+        defer {
+            if spoken != url { try? FileManager.default.removeItem(at: spoken) }
+        }
+
         // A test hook, so the routing and the written file can be checked without the system
         // permission dialog. Named like the preset override and documented as a QA switch.
         if let fake = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_FAKE"] {
@@ -294,11 +308,7 @@ enum SpeechEngine {
         turn.lock()
         defer { turn.unlock() }
 
-        // The recogniser is handed the file, and it decides how to open it from the *name*: a file
-        // named `talk.txt` (which is really an M4A) is answered "Cannot Open". A temporary copy
-        // with the format's own extension fixes that; it is deleted immediately afterwards.
-        let spoken = try stageCopy(of: url)
-        defer { try? FileManager.default.removeItem(at: spoken) }
+        // The recogniser opens the staged copy by name (see stageCopy above).
 
         let request = SFSpeechURLRecognitionRequest(url: spoken)
         // Always on-device: false would send the recording to Apple for any language without a

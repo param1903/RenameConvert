@@ -761,6 +761,24 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-10 — v0.12.6 GitHub release deleted (user instruction: no lies)** — the 0.12.6 release
+  advertised Finder Services that did not yet appear in Finder (fixed across 0.12.7–0.12.10, with
+  further Transcribe fixes in 0.12.12–0.12.14). The release was deleted at the user's request;
+  the `v0.12.6` tag remains. Do not publish a release claiming a feature before it is verified
+  working on this Mac.
+
+- **2026-12-10 — v0.12.14 — staged-copy cleanup must never delete the source** — `stageCopy`
+  returns the source URL itself when the filename already carries the media extension (the
+  Finder-service path; watcher renames are always `.txt`-named so they always copy), and the
+  recognition cleanup `defer` then permanently deleted the user's recording. The router failed
+  at the Trash step ("nothing was changed" — false) and discarded the transcript. Cleanup now
+  deletes only when a copy was actually made (`spoken != url`). The fake QA hook now runs
+  after staging, and a behavioural suite check (`--transcribe` on a correctly-named source:
+  transcript written *and* original survives in the Trash) was proven to fail with the guard
+  removed and pass with it restored — the earlier grep tripwire stays as a second line.
+  Suite 455 passed / 0 failed / 1 skipped. **Next:** Finder Sync extension (approved later item);
+  otherwise wait for the next bug.
+
 - **2026-12-10 — v0.12.13 — Transcribe service carries its .txt target** — 0.12.12's service passed
   `transcribe` as an extra modifier but the parsed target stayed `.mp3`, so every invocation was
   refused by ModifierRules before Speech was even asked ("+transcribe writes a text file").

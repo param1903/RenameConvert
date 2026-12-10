@@ -127,7 +127,8 @@ final class AppState: ObservableObject {
         }
     }
 
-    func enqueue(_ url: URL, manual: Bool = false, reveal: Bool = false) {
+    func enqueue(_ url: URL, manual: Bool = false, reveal: Bool = false, extraModifiers: [String] = [],
+                 targetExtensionOverride: String? = nil) {
         guard manual || !isPaused else { return }
         let router = self.router
         let keep = keepOriginals
@@ -135,7 +136,8 @@ final class AppState: ObservableObject {
         workQueue.async { [weak self] in
             let token = CancellationToken()
             Task { @MainActor in self?.currentCancellation = token; self?.canCancel = true }
-            let outcome = router.process(url, keepOriginals: keep, cancellation: token)
+            let outcome = router.process(url, keepOriginals: keep, extraModifiers: extraModifiers,
+                                         targetExtensionOverride: targetExtensionOverride, cancellation: token)
             Task { @MainActor in
                 guard let self else { return }
                 self.currentCancellation = nil
@@ -200,7 +202,9 @@ final class AppState: ObservableObject {
 
     /// A file the user picked explicitly. Runs exactly like a watcher event, but it works
     /// while watching is paused and does not need the folder to be ticked.
-    func convertPicked(_ url: URL, reveal: Bool = true) { enqueue(url, manual: true, reveal: reveal) }
+    func convertPicked(_ url: URL, reveal: Bool = true, modifiers: [String] = [], targetExtension: String? = nil) {
+        enqueue(url, manual: true, reveal: reveal, extraModifiers: modifiers, targetExtensionOverride: targetExtension)
+    }
 
     // MARK: - Progress
 

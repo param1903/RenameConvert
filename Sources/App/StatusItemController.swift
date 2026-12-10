@@ -117,9 +117,23 @@ final class StatusItemController: NSObject {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var status: StatusItemController?
+    private let serviceProvider = FinderServiceProvider()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // One menu-bar presence per bundle id: a second launch (double-clicking the app
+        // while it is already running) would double every watcher conversion.
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .filter { $0.processIdentifier != ownPID }
+        if !others.isEmpty {
+            NSApp.terminate(nil)
+            return
+        }
         NSApp.setActivationPolicy(.accessory)
+        // Without a live services provider, Finder does not offer this app's services
+        // even though they are declared in Info.plist and listed by `pbs -dump`.
+        NSApp.servicesProvider = serviceProvider
         AppState.shared.start()
         let controller = StatusItemController()
         status = controller
@@ -137,44 +151,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    // MARK: - Finder Services (declared in Info.plist by build_app.sh)
-    //
-    // Right-click a file in Finder → RenameConvert → Convert / Transcribe. The system
-    // puts the selected files' URLs on the general pasteboard and sends this message
-    // with the service's name as `userData`. Both services feed the same picked path
-    // as the popover button, so results, sounds and history behave identically.
+    // NOTE: no `application(_:userData:error:)` delegate fallback here — delivery is
+    // provider-only (see FinderServiceProvider), so each request is handled exactly once.
+}
 
-    func application(_ sender: NSApplication, userData userDataType: String, error: inout NSString?) {
-        let urls = (NSPasteboard.general.readObjects(forClasses: [NSURL.self],
-                                                      options: nil) as? [URL]) ?? []
+/// The live services provider Finder calls for the Convert / Transcribe services.
+/// Right-click a file in Finder → Services → Convert / Transcribe. Both feed the
+/// same picked path as the popover button, so results, sounds and history behave
+/// identically however a conversion was started.
+@MainActor
+final class FinderServiceProvider: NSObject {
+    /// The last request handled, so a duplicate delivery of the same request (this macOS
+    /// has been observed to deliver service invocations twice) converts exactly once.
+    private var lastRequest: (key: String, at: Date)?
+
+    @objc func renameConvertService(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
+        handle(pboard: pboard, transcribe: false, error: error)
+    }
+
+    @objc func renameConvertTranscribe(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
+        handle(pboard: pboard, transcribe: true, error: error)
+    }
+
+    func handle(pboard: NSPasteboard, transcribe: Bool, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
+        var urls = (pboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
+        if urls.isEmpty {
+            // Some senders describe the selection as path strings instead of URLs.
+            urls = (pboard.pasteboardItems ?? []).compactMap { item -> URL? in
+                guard let path = item.string(forType: NSPasteboard.PasteboardType.string) else { return nil }
+                let candidate = URL(fileURLWithPath: path)
+                return FileManager.default.fileExists(atPath: candidate.path) ? candidate : nil
+            }
+        }
         let files = urls.filter {
             (try? $0.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]))?.isDirectory != true
         }
         guard !files.isEmpty else {
-            error = "RenameConvert needs files for this." as NSString
+            error?.pointee = "RenameConvert needs files for this." as NSString
             return
         }
+        let fingerprint = (transcribe ? "transcribe:" : "convert:")
+            + files.map(\.path).sorted().joined(separator: "\n")
+        if let last = lastRequest, last.key == fingerprint,
+           Date().timeIntervalSince(last.at) < 10 { return }
+        lastRequest = (fingerprint, Date())
 
-        if userDataType == "renameConvertTranscribe" {
+        if transcribe {
+            // Do NOT rename the file on disk first: in a watched folder the watcher would
+            // convert the renamed file as well, and the second run fails on the destination
+            // that the first just wrote (hit 2026-12-10). The transcribe modifier and the
+            // .txt target travel with the picked conversion instead, and identical
+            // requests within 10 s are treated as one delivery (see `lastRequest`).
             for url in files {
+                if !FileManager.default.fileExists(atPath: url.path) {
+                    error?.pointee = "\(url.lastPathComponent) no longer exists." as NSString
+                    continue
+                }
                 let detected = FileSignature.detect(url)
                 guard let detected, MediaEngine.readable.contains(detected) else {
-                    error = "\(url.lastPathComponent) is not a recording RenameConvert can transcribe." as NSString
+                    error?.pointee = "\(url.lastPathComponent) is not a recording RenameConvert can transcribe." as NSString
                     continue
                 }
-                let stem = url.deletingPathExtension().lastPathComponent
-                let renamed = url.deletingLastPathComponent()
-                    .appendingPathComponent("\(stem)+transcribe.txt")
-                if FileManager.default.fileExists(atPath: renamed.path) {
-                    error = "\(renamed.lastPathComponent) already exists." as NSString
-                    continue
-                }
-                do {
-                    try FileManager.default.moveItem(at: url, to: renamed)
-                    AppState.shared.convertPicked(renamed)
-                } catch let failure {
-                    error = failure.localizedDescription as NSString
-                }
+                AppState.shared.convertPicked(url, modifiers: ["transcribe"], targetExtension: "txt")
             }
         } else {
             for url in files { AppState.shared.convertPicked(url) }

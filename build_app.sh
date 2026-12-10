@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="RenameConvert"
-VERSION="0.12.6"
+VERSION="0.12.14"
 BUNDLE_ID="com.param.renameconvert"
 MIN_MACOS="14.0"
 APP_BUNDLE="build/${APP_NAME}.app"
@@ -92,17 +92,23 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<PLIST
     <array>
         <dict>
             <key>NSMenuItem</key>
-            <dict><key>default</key><string>Convert</string></dict>
+            <dict><key>default</key><string>Convert with RenameConvert</string></dict>
             <key>NSMessage</key><string>renameConvertService</string>
-            <key>NSSendTypes</key>
-            <array><string>public.file-url</string></array>
+            <key>NSPortName</key><string>RenameConvert</string>
+            <key>NSSendFileTypes</key>
+            <array><string>public.item</string></array>
         </dict>
         <dict>
             <key>NSMenuItem</key>
-            <dict><key>default</key><string>Transcribe</string></dict>
+            <dict><key>default</key><string>Transcribe with RenameConvert</string></dict>
             <key>NSMessage</key><string>renameConvertTranscribe</string>
-            <key>NSSendTypes</key>
-            <array><string>public.file-url</string></array>
+            <key>NSPortName</key><string>RenameConvert</string>
+            <key>NSSendFileTypes</key>
+            <array>
+                <string>public.audio</string>
+                <string>public.movie</string>
+                <string>public.video</string>
+            </array>
         </dict>
     </array>
     <key>NSHumanReadableCopyright</key>

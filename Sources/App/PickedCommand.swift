@@ -3,11 +3,23 @@ import Foundation
 
 /// `--picked <file>` — runs the *GUI* path for "Convert a File..." without clicking, so the
 /// button's behaviour can be tested from the terminal. Prints the history row it produced.
+/// `--transcribe <file>` is the same path the Finder Transcribe service takes: the file keeps
+/// its name, and the `transcribe` modifier + `.txt` target travel with the conversion.
 enum PickedCommand {
     @MainActor
     static func run(_ path: String?) -> Int32 {
+        execute(path, usage: "--picked", modifiers: [], targetExtension: nil)
+    }
+
+    @MainActor
+    static func runTranscribe(_ path: String?) -> Int32 {
+        execute(path, usage: "--transcribe", modifiers: ["transcribe"], targetExtension: "txt")
+    }
+
+    @MainActor
+    private static func execute(_ path: String?, usage: String, modifiers: [String], targetExtension: String?) -> Int32 {
         guard let path else {
-            print("✗ Usage: RenameConvert --picked <file>")
+            print("✗ Usage: RenameConvert \(usage) <file>")
             return 2
         }
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
@@ -19,7 +31,7 @@ enum PickedCommand {
         // History now survives relaunches, so `records.first` may be an old row — wait for
         // a record produced by this run, not merely the first one in the list.
         let knownIDs = Set(state.records.map(\.id))
-        state.convertPicked(url, reveal: false)
+        state.convertPicked(url, reveal: false, modifiers: modifiers, targetExtension: targetExtension)
         // A long recording's transcription legitimately takes minutes; 120s used to give up
         // on it here even though the watcher path (the same engine) had no such limit.
         let deadline = Date().addingTimeInterval(900)
