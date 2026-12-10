@@ -715,7 +715,7 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
-- **2026-12-10 — speech timeout fix + tag email scrub (no version change; installed locally, not released)** —
+- **2026-12-10 — v0.12.1 — speech timeout fix + tag email scrub** —
   a long recording renamed `.txt` failed with "Nothing was transcribed … within 30 seconds": the budget
   was measured from the requested `.txt` name, which `AVURLAsset` cannot open for MP3 bytes, so it fell
   back to the 30 s floor. `SpeechEngine.text(of:)` now measures `timeBudget` from the staged copy;
@@ -728,7 +728,7 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   already all-noreply — and were recreated with the noreply tagger at the same commits/messages and
   force-pushed under the owner bypass; a fresh public clone shows zero Gmail taggers and all 31 releases
   intact. The repo was already public.
-  **Next:** cut v0.12.1 (DMG + release) when the user asks; otherwise wait for the next bug.
+  **Next:** wait for the user's next bug; re-grant Speech Recognition once for the 0.12.1 build.
 
 - **2026-12-09 — open source (no version change)** — the repository is **public** under the **MIT** licence
   (`LICENSE`), with `THIRD-PARTY-NOTICES.md` for the Lucide (ISC) / Feather (MIT) artwork and the
