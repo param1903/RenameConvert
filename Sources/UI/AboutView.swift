@@ -1,9 +1,69 @@
 import AppKit
 import SwiftUI
 
+/// Manual update check against the public GitHub releases — only when the button is
+/// pressed, never on launch. No Sparkle and no background phone-home: one request to the
+/// GitHub API, and the answer is shown (and the release page offered) in the About tab.
+final class UpdateChecker: ObservableObject {
+    enum State: Equatable {
+        case idle
+        case checking
+        case upToDate
+        case available(version: String, url: String)
+        case failed(String)
+    }
+
+    @Published private(set) var state: State = .idle
+
+    func check() {
+        if case .checking = state { return }
+        state = .checking
+        var request = URLRequest(url: URL(string: "https://api.github.com/repos/param1903/RenameConvert/releases/latest")!)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        URLSession.shared.dataTask(with: request) { [weak self] data, _, error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let error {
+                    self.state = .failed("Couldn't check for updates: \(error.localizedDescription)")
+                    return
+                }
+                guard let data,
+                      let parsed = try? JSONDecoder().decode(LatestRelease.self, from: data) else {
+                    self.state = .failed("Couldn't check for updates — GitHub's answer made no sense.")
+                    return
+                }
+                let latest = parsed.tagName.hasPrefix("v") ? String(parsed.tagName.dropFirst()) : parsed.tagName
+                self.state = Self.isNewer(latest, than: AppInfo.version)
+                    ? .available(version: latest, url: parsed.htmlURL)
+                    : .upToDate
+            }
+        }.resume()
+    }
+
+    private struct LatestRelease: Decodable {
+        let tagName: String
+        let htmlURL: String
+
+        enum CodingKeys: String, CodingKey { case tagName = "tag_name", htmlURL = "html_url" }
+    }
+
+    /// Dotted-number comparison ("0.12.10" > "0.12.9"); missing components count as zero.
+    static func isNewer(_ candidate: String, than current: String) -> Bool {
+        let left = candidate.split(separator: ".").map { Int($0) ?? 0 }
+        let right = current.split(separator: ".").map { Int($0) ?? 0 }
+        for index in 0 ..< max(left.count, right.count) {
+            let a = index < left.count ? left[index] : 0
+            let b = index < right.count ? right[index] : 0
+            if a != b { return a > b }
+        }
+        return false
+    }
+}
+
 /// The About tab: what the app is, where it works, and what it depends on.
 struct AboutView: View {
     @EnvironmentObject private var state: AppState
+    @StateObject private var updates = UpdateChecker()
 
     private var appIcon: NSImage? {
         NSImage(named: NSImage.applicationIconName)
@@ -46,6 +106,8 @@ struct AboutView: View {
 
                 Divider().padding(.vertical, 4)
 
+                updateSection
+
                 Text("Idea, requirements and testing: Param.\nBuilt with OpenCode, SwiftUI and free open-source tools.")
                     .font(.caption)
                     .multilineTextAlignment(.center)
@@ -68,6 +130,41 @@ struct AboutView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(20)
+        }
+    }
+
+    @ViewBuilder
+    private var updateSection: some View {
+        switch updates.state {
+        case .idle:
+            Button("Check for Updates") { updates.check() }
+        case .checking:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Checking GitHub for the latest release…")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        case .upToDate:
+            HStack(spacing: 8) {
+                Text("You're up to date (v\(AppInfo.version)).")
+                Button("Check Again") { updates.check() }.buttonStyle(.link)
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        case .available(let version, let url):
+            HStack(spacing: 8) {
+                Text("Version \(version) is available.")
+                Button("Open Release Page") {
+                    if let target = URL(string: url) { NSWorkspace.shared.open(target) }
+                }
+                Button("Check Again") { updates.check() }.buttonStyle(.link)
+            }
+            .font(.caption)
+        case .failed(let message):
+            HStack(spacing: 8) {
+                Text(message).foregroundStyle(.orange)
+                Button("Try Again") { updates.check() }.buttonStyle(.link)
+            }
+            .font(.caption)
         }
     }
 

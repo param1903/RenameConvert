@@ -68,6 +68,12 @@ Rules of thumb:
   use SwiftUI `Settings`/`openSettings()` again.
 - `Info.plist` keeps `LSUIElement = true` **and** `NSPrincipalClass = NSApplication`
   (the latter matches other menu bar apps; without it AppKit never exposes the status item).
+- **Finder Services** live in that same plist (`NSServices`: Convert + Transcribe,
+  `public.file-url` in, nothing back) and are handled by `AppDelegate.application(_:userData:error:)`
+  in `StatusItemController.swift` — Convert feeds the picked path; Transcribe first renames a
+  recording to `name+transcribe.txt`. After installing a build that changes them, run
+  `/usr/bin/pbs -flush` so Finder picks the change up without a relogin. The About tab's update
+  check (`UpdateChecker`) is manual-only: one GitHub API request when pressed, never on launch.
 
 ## Safety rules (never weaken these)
 
@@ -736,6 +742,12 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — v0.12.6 — Finder Services + manual update check** — right-click a file in Finder →
+  RenameConvert → Convert (same picked path) or Transcribe (renames the recording to
+  `+transcribe.txt` first); About gained a manual Check for Updates button (GitHub latest-release
+  API on press only, no background checks, no Sparkle). Suite 447 passed / 0 failed / 1 skipped.
+  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
 
 - **2026-12-10 — v0.12.5 — per-row Undo + Cancel for the running job** — every success record now
   carries its undo entry (persisted with the history), so any row offers Undo, not only Undo Last.

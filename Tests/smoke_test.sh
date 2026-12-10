@@ -617,6 +617,8 @@ VERSION_IN_SCRIPT="$(sed -n 's/^VERSION="\(.*\)"$/\1/p' build_app.sh | head -1)"
 contains "bundle version matches build_app.sh" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "$VERSION_IN_SCRIPT"
 contains "bundle identifier present" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "com.param.renameconvert"
 contains "principal class is NSApplication" "$(/usr/libexec/PlistBuddy -c 'Print NSPrincipalClass' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "NSApplication"
+contains "bundle declares the Convert Finder service" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:0:NSMessage' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "renameConvertService"
+contains "bundle declares the Transcribe Finder service" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:1:NSMessage' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "renameConvertTranscribe"
 check "ad-hoc signature verifies" "codesign --verify --deep --strict '$BUNDLE' >/dev/null 2>&1"
 contains "bundled binary runs" "$("$BUNDLE/Contents/MacOS/RenameConvert" --tools 2>&1 | head -1)" "magick="
 # The disk image is the thing people download; build it and inspect the result.

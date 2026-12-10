@@ -6,6 +6,18 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.6] — 2026-12-10
+
+### Added
+
+- **Finder Services: right‑click a file → RenameConvert → Convert / Transcribe.** Convert runs
+  the same picked conversion as the popover button; Transcribe renames a recording to
+  `name+transcribe.txt` and turns it into text. No folder needs to be watched and no picker
+  dialog is involved.
+- **A manual update check in About.** “Check for Updates” asks GitHub for the latest release
+  when pressed — nothing runs in the background — and offers the release page when a newer
+  version exists.
+
 ## [0.12.5] — 2026-12-10
 
 ### Added
@@ -832,4 +844,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.3]: https://github.com/param1903/RenameConvert/compare/v0.12.2...v0.12.3
 [0.12.4]: https://github.com/param1903/RenameConvert/compare/v0.12.3...v0.12.4
 [0.12.5]: https://github.com/param1903/RenameConvert/compare/v0.12.4...v0.12.5
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.5...HEAD
+[0.12.6]: https://github.com/param1903/RenameConvert/compare/v0.12.5...v0.12.6
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.6...HEAD

@@ -402,6 +402,8 @@ Both sounds can be switched off in Settings → Folders.
 
 While a conversion runs, its row shows a **Cancel** button: the work stops (the tool is stopped, the recogniser is cancelled) and the original is left exactly as it was — conversions are written to a temporary file first, so nothing half‑done is put in place.
 
+In Finder, right‑click a file → **RenameConvert** → **Convert** converts it the same way, and **Transcribe** renames a recording to `name+transcribe.txt` and turns it into text. The About tab also has a manual **Check for Updates** button — it asks GitHub only when pressed; nothing runs in the background.
+
 **Settings** has four tabs:
 
 - **Folders** — Desktop, Documents, Downloads, Movies, Music, Pictures, or any

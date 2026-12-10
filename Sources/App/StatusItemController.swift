@@ -136,6 +136,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsWindow.shared.show()
         return true
     }
+
+    // MARK: - Finder Services (declared in Info.plist by build_app.sh)
+    //
+    // Right-click a file in Finder → RenameConvert → Convert / Transcribe. The system
+    // puts the selected files' URLs on the general pasteboard and sends this message
+    // with the service's name as `userData`. Both services feed the same picked path
+    // as the popover button, so results, sounds and history behave identically.
+
+    func application(_ sender: NSApplication, userData userDataType: String, error: inout NSString?) {
+        let urls = (NSPasteboard.general.readObjects(forClasses: [NSURL.self],
+                                                      options: nil) as? [URL]) ?? []
+        let files = urls.filter {
+            (try? $0.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]))?.isDirectory != true
+        }
+        guard !files.isEmpty else {
+            error = "RenameConvert needs files for this." as NSString
+            return
+        }
+
+        if userDataType == "renameConvertTranscribe" {
+            for url in files {
+                let detected = FileSignature.detect(url)
+                guard let detected, MediaEngine.readable.contains(detected) else {
+                    error = "\(url.lastPathComponent) is not a recording RenameConvert can transcribe." as NSString
+                    continue
+                }
+                let stem = url.deletingPathExtension().lastPathComponent
+                let renamed = url.deletingLastPathComponent()
+                    .appendingPathComponent("\(stem)+transcribe.txt")
+                if FileManager.default.fileExists(atPath: renamed.path) {
+                    error = "\(renamed.lastPathComponent) already exists." as NSString
+                    continue
+                }
+                do {
+                    try FileManager.default.moveItem(at: url, to: renamed)
+                    AppState.shared.convertPicked(renamed)
+                } catch let failure {
+                    error = failure.localizedDescription as NSString
+                }
+            }
+        } else {
+            for url in files { AppState.shared.convertPicked(url) }
+        }
+    }
 }
 
 /// A single Settings window, created on first use and reused afterwards.
