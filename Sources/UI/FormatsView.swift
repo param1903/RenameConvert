@@ -207,6 +207,7 @@ private struct ModifierHelp {
         ModifierHelp(name: "+privacy", effect: "pictures: remove GPS, camera and author details, keep exposure\ndocuments: remove author, company and software fields (PDF, DOCX, ODT, EPUB, RTF, HTML)\nsound and video: remove every tag, keeping the streams untouched"),
         ModifierHelp(name: "+ocr", effect: "read the text in a picture into .txt, .md or .markdown"),
         ModifierHelp(name: "+transcribe", effect: "turn a recording or a video's sound into .txt, .md or .markdown (not needed: name.txt alone works)"),
+        ModifierHelp(name: "+hindi, +english, +hi-in…", effect: "listen in that language when a recording becomes text — only languages with an installed model (Settings → Tools lists them); overrides the picker for this file"),
         ModifierHelp(name: "+mute", effect: "drop the sound track from a video"),
         ModifierHelp(name: "+480p (144–2160)", effect: "scale the video down to that height"),
         ModifierHelp(name: "+force", effect: "with a video height, allow scaling up (adds no detail)"),

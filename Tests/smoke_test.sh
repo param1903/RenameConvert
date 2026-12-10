@@ -1051,6 +1051,31 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
     magick -size 20x20 xc:white "$TMP/pic.png" 2>/dev/null
     cp "$TMP/pic.png" "$TMP/snap+transcribe.jpg"
     contains "speech: +transcribe on a picture points at +ocr" "$("$BIN" --convert "$TMP/snap+transcribe.jpg" 2>&1 | grep '^result:')" "+ocr"
+
+    # Per-file language modifier (+hindi): accepted for a recording becoming text, refused
+    # with guidance elsewhere, and refused by name when no model is installed. The accepted
+    # case needs a Hindi model on the machine (the fake hook bypasses recognition, not the
+    # modifier rules), so it is gated on the installed list and skips with a reason.
+    if "$BIN" --speech languages 2>/dev/null | grep -qx '  hi-IN'; then
+        cp "$TMP/speech.aiff" "$TMP/hindi-talk+hindi.txt"
+        contains "speech: +hindi is accepted for .txt" "$(RENAMECONVERT_SPEECH_FAKE='namaste' "$BIN" --convert "$TMP/hindi-talk+hindi.txt" 2>&1)" "[SUCCESS]"
+        contains "speech: +hindi wrote the transcript" "$(cat "$TMP/hindi-talk.txt")" "namaste"
+        cp "$TMP/speech.aiff" "$TMP/clip+hindi.mp3"
+        contains "speech: +hindi on a sound file points at .txt" "$("$BIN" --convert "$TMP/clip+hindi.mp3" 2>&1 | grep '^result:')" "+hindi.txt"
+        cp "$TMP/pic.png" "$TMP/snap+hindi.jpg"
+        contains "speech: +hindi on a picture points at +ocr" "$("$BIN" --convert "$TMP/snap+hindi.jpg" 2>&1 | grep '^result:')" "+ocr"
+    else
+        skip "speech: +hindi is accepted for .txt (no Hindi model on this machine)"
+        skip "speech: +hindi wrote the transcript (no Hindi model on this machine)"
+        skip "speech: +hindi on a sound file points at .txt (no Hindi model on this machine)"
+        skip "speech: +hindi on a picture points at +ocr (no Hindi model on this machine)"
+    fi
+    if "$BIN" --speech languages 2>/dev/null | grep -qx '  mr-IN'; then
+        skip "speech: a language without a model is refused by name (Marathi model is installed here)"
+    else
+        cp "$TMP/speech.aiff" "$TMP/marathi-talk+marathi.txt"
+        contains "speech: a language without a model is refused by name" "$("$BIN" --convert "$TMP/marathi-talk+marathi.txt" 2>&1 | grep '^result:')" "no on-device model"
+    fi
     if command -v ffmpeg >/dev/null 2>&1; then
         [[ -s "$TMP/tinyclip.mp4" ]] || ffmpeg -f lavfi -i "testsrc=size=160x120:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/tinyclip.mp4" -loglevel error -y >/dev/null 2>&1
         cp "$TMP/tinyclip.mp4" "$TMP/film.txt"

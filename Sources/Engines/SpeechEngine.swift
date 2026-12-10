@@ -51,17 +51,21 @@ enum SpeechEngine {
     /// Where the Settings → Tools language picker stores its choice (empty/absent = automatic).
     static let localeDefaultsKey = "speechLocale"
 
-    /// The language to listen for. Priority: the QA environment pin, then the user's saved
-    /// choice in Settings (only while its model is still installed), then automatic — the
-    /// system language if macOS has a model for that *region* (`en_IN` on a Mac set up in
-    /// India, say), else the same language in another region (`en_US`) rather than refusing
-    /// outright. Recognition still never leaves the Mac either way. There is no per-file
-    /// language detection: the recogniser is created for one locale, so a Hindi recording on
-    /// an Indian-English Mac needs the picker (or the pin), not hope.
-    static var locale: Locale {
+    /// The language to listen for. Priority: the QA environment pin, then a per-file
+    /// language modifier (`+hindi`), then the user's saved choice in Settings (only while
+    /// its model is still installed), then automatic — the system language if macOS has a
+    /// model for that *region* (`en_IN` on a Mac set up in India, say), else the same
+    /// language in another region (`en_US`) rather than refusing outright. Recognition
+    /// still never leaves the Mac either way. There is no automatic per-file language
+    /// detection: the recogniser is created for one locale, so a Hindi recording on an
+    /// Indian-English Mac needs the picker, the pin, or `+hindi` in its name.
+    static var locale: Locale { resolveLocale(override: nil) }
+
+    static func resolveLocale(override: Locale?) -> Locale {
         if let tag = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_LOCALE"] {
             return Locale(identifier: tag)
         }
+        if let override, onDevice(override) { return override }
         if let saved = UserDefaults.standard.string(forKey: localeDefaultsKey), !saved.isEmpty {
             let chosen = Locale(identifier: saved)
             if onDevice(chosen) { return chosen }
@@ -90,6 +94,103 @@ enum SpeechEngine {
 
     static func onDevice(_ locale: Locale) -> Bool {
         SFSpeechRecognizer(locale: locale)?.supportsOnDeviceRecognition == true
+    }
+
+    // MARK: - Filename language modifiers (`+hindi`, `+hi-in`, …)
+
+    private static let localesLock = NSLock()
+    private static var cachedInstalled: (at: Date, locales: [Locale])?
+    private static var cachedSupported: (at: Date, locales: [Locale])?
+
+    /// Installed locales, cached briefly: resolving a filename token must not rebuild
+    /// a recogniser for every offered locale on every conversion.
+    static func installedLocales() -> [Locale] {
+        localesLock.lock(); defer { localesLock.unlock() }
+        if let cached = cachedInstalled, Date().timeIntervalSince(cached.at) < 60 { return cached.locales }
+        let locales = onDeviceLocales
+        cachedInstalled = (Date(), locales)
+        return locales
+    }
+
+    static func supportedLocalesCached() -> [Locale] {
+        localesLock.lock(); defer { localesLock.unlock() }
+        if let cached = cachedSupported, Date().timeIntervalSince(cached.at) < 60 { return cached.locales }
+        let locales = SFSpeechRecognizer.supportedLocales().sorted { $0.identifier < $1.identifier }
+        cachedSupported = (Date(), locales)
+        return locales
+    }
+
+    enum ModifierLocale {
+        case installed(Locale)
+        case missing(Locale)
+    }
+
+    /// Common language names a filename might use, mapped to the locale Apple uses for them.
+    private static let languageAliases: [String: String] = [
+        "english": "en-IN", "hindi": "hi-IN", "mandarin": "zh-CN", "chinese": "zh-CN",
+        "marathi": "mr-IN", "gujarati": "gu-IN", "tamil": "ta-IN", "telugu": "te-IN",
+        "bengali": "bn-IN", "punjabi": "pa-IN", "kannada": "kn-IN", "malayalam": "ml-IN",
+        "urdu": "ur-PK", "japanese": "ja-JP", "korean": "ko-KR", "french": "fr-FR",
+        "german": "de-DE", "spanish": "es-ES", "italian": "it-IT", "portuguese": "pt-PT",
+        "russian": "ru-RU", "arabic": "ar-SA"
+    ]
+
+    /// Resolve one filename token to a speech locale: by language name (`hindi`), by full
+    /// identifier (`hi-in`, `en-us`), or by bare language code (`hi`, `en`). Returns nil
+    /// when the token names no language at all — the caller then treats it as an unknown
+    /// modifier. A recognised language with no installed model is `.missing`, so the row
+    /// can say so (and list what is installed) instead of guessing.
+    static func resolveModifierToken(_ raw: String) -> ModifierLocale? {
+        let key = raw.lowercased().replacingOccurrences(of: "_", with: "-")
+        guard !key.isEmpty else { return nil }
+
+        func byIdentifier(_ id: String, in list: [Locale]) -> Locale? {
+            list.first { $0.identifier.lowercased() == id.lowercased() }
+        }
+        func byLanguage(_ code: String, in list: [Locale]) -> Locale? {
+            let matches = list.filter {
+                ($0.language.languageCode?.identifier ?? "").lowercased() == code
+            }
+            guard !matches.isEmpty else { return nil }
+            let automatic = automaticLocale
+            if matches.contains(automatic) { return automatic }
+            return matches.sorted {
+                let leftTranslit = $0.identifier.contains("translit")
+                let rightTranslit = $1.identifier.contains("translit")
+                if leftTranslit != rightTranslit { return !leftTranslit }
+                return $0.identifier < $1.identifier
+            }.first
+        }
+
+        let installed = installedLocales()
+        let supported = supportedLocalesCached()
+        let locale: Locale
+        if let alias = languageAliases[key],
+           let found = byIdentifier(alias, in: supported) ?? byIdentifier(alias, in: installed) {
+            locale = found
+        } else if let exact = byIdentifier(key, in: installed) ?? byIdentifier(key, in: supported) {
+            locale = exact
+        } else if let byCode = byLanguage(key, in: installed) ?? byLanguage(key, in: supported) {
+            locale = byCode
+        } else if let alias = languageAliases[key] {
+            locale = Locale(identifier: alias)
+        } else {
+            return nil
+        }
+        return onDevice(locale) ? .installed(locale) : .missing(locale)
+    }
+
+    /// The locale a filename's modifiers ask for, if one of them is a language (`+hindi`).
+    static func modifierLocale(in modifiers: [String]) -> Locale? {
+        for raw in modifiers {
+            if case .installed(let locale) = resolveModifierToken(raw) { return locale }
+        }
+        return nil
+    }
+
+    /// Installed identifiers for refusal messages, e.g. "en-IN, hi-IN, zh-CN".
+    static var installedLocaleList: String {
+        installedLocales().map(\.identifier).joined(separator: ", ")
     }
 
     /// Whether this process may raise the one-time permission prompt.
@@ -144,15 +245,15 @@ enum SpeechEngine {
 
     // MARK: - Conversion
 
-    static func transcribe(source: URL, output: URL) throws -> EngineRun {
-        let heard = try text(of: source)
+    static func transcribe(source: URL, output: URL, locale localeOverride: Locale? = nil) throws -> EngineRun {
+        let heard = try text(of: source, locale: localeOverride)
         let trimmed = heard.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw SpeechError(message: "No speech was found in \(source.lastPathComponent). Nothing was written.")
         }
         try (trimmed + "\n").write(to: output, atomically: true, encoding: .utf8)
         var run = EngineRun()
-        run.commands.append("speech: Apple Speech, on this Mac (\(locale.identifier))")
+        run.commands.append("speech: Apple Speech, on this Mac (\(heard.locale))")
         if heard.timedOut {
             run.note = "recognition ran out of time — this transcript may be incomplete"
         }
@@ -161,14 +262,13 @@ enum SpeechEngine {
 
     /// The transcript of a recording or of a video's soundtrack, and whether the recogniser
     /// ran out of its time budget with work still unfinished (the text is then partial).
-    static func text(of url: URL) throws -> (text: String, timedOut: Bool) {
+    static func text(of url: URL, locale override: Locale? = nil) throws -> (text: String, timedOut: Bool, locale: String) {
+        let chosen = resolveLocale(override: override)
         // A test hook, so the routing and the written file can be checked without the system
         // permission dialog. Named like the preset override and documented as a QA switch.
         if let fake = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_FAKE"] {
-            return (fake, false)
+            return (fake, false, chosen.identifier)
         }
-
-        let chosen = locale
         guard let recognizer = SFSpeechRecognizer(locale: chosen) else {
             throw SpeechError(message: "There is no speech recognition for \(chosen.identifier) on this Mac.")
         }
@@ -209,7 +309,8 @@ enum SpeechEngine {
         // cannot open MP3 bytes named `talk.txt`, so the duration load fails there and every
         // long recording timed out at the 30-second floor (found 2026-12-10).
         let budget = timeBudget(for: spoken)
-        return try recognise(recognizer: recognizer, request: request, budget: budget, name: url.lastPathComponent)
+        let heard = try recognise(recognizer: recognizer, request: request, budget: budget, name: url.lastPathComponent)
+        return (heard.text, heard.timedOut, chosen.identifier)
     }
 
     /// Runs the recogniser and waits for it, collecting each stretch so a long recording is not

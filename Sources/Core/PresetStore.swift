@@ -132,6 +132,11 @@ enum PresetStore {
                                         reason: "“\(name)” is a real modifier, so it cannot be a shortcut name"))
                 continue
             }
+            guard SpeechEngine.resolveModifierToken(name) == nil else {
+                problems.append(Problem(line: number, text: line,
+                                        reason: "“\(name)” chooses a speech language (+hindi-style), so it cannot be a shortcut name"))
+                continue
+            }
             guard !ConversionRouter.allFormats.contains(name) else {
                 problems.append(Problem(line: number, text: line,
                                         reason: "“\(name)” is a file format, so it cannot be a shortcut name"))

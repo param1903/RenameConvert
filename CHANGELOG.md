@@ -6,6 +6,20 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.4] — 2026-12-10
+
+### Added
+
+- **Per-file speech language with a `+language` modifier.** `lecture+hindi.txt`,
+  `meeting+english.txt`, `voice+hi-in.txt` — by name, full code, or bare language code —
+  listens in that language for that file only, overriding the Settings picker. A language
+  with no on-device model installed is refused by name, listing the installed languages,
+  and nothing is changed. On other kinds of file the row points at the right tool
+  (OCR detects its own language).
+- **Convert several files at once.** “Convert a File…” now accepts multiple files (converted
+  one after another), and files dropped onto the menu‑bar popover convert through the same
+  path; dropped folders are ignored.
+
 ## [0.12.3] — 2026-12-10
 
 ### Added
@@ -803,4 +817,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.1]: https://github.com/param1903/RenameConvert/compare/v0.12.0...v0.12.1
 [0.12.2]: https://github.com/param1903/RenameConvert/compare/v0.12.1...v0.12.2
 [0.12.3]: https://github.com/param1903/RenameConvert/compare/v0.12.2...v0.12.3
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.3...HEAD
+[0.12.4]: https://github.com/param1903/RenameConvert/compare/v0.12.3...v0.12.4
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.4...HEAD

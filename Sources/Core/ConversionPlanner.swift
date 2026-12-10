@@ -145,10 +145,12 @@ struct ConversionPlanner {
             }, reason: nil)
         }
 
-        // Sound, or the soundtrack of a video, becomes text on this Mac only.
+        // Sound, or the soundtrack of a video, becomes text on this Mac only. A language
+        // modifier (`+hindi`) overrides the Settings picker for this file alone.
         if transcribes {
+            let locale = SpeechEngine.modifierLocale(in: parsed.modifiers)
             return Plan(engine: SpeechEngine.displayName, run: {
-                try SpeechEngine.transcribe(source: source, output: output)
+                try SpeechEngine.transcribe(source: source, output: output, locale: locale)
             }, reason: nil)
         }
 

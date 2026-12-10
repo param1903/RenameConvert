@@ -20,11 +20,11 @@ struct ConvertFileButton: View {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = true
         panel.prompt = "Convert"
-        panel.message = "Choose a file whose contents disagree with its name."
+        panel.message = "Choose a file whose contents disagree with its name. Multiple files convert one after another."
         NSApp.activate(ignoringOtherApps: true)
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        state.convertPicked(url)
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        for url in panel.urls { state.convertPicked(url) }
     }
 }

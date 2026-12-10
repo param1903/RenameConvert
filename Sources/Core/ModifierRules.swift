@@ -54,6 +54,10 @@ enum ModifierRules {
         case height(Int)
         case size(Double, String)
         case bitrate(Int)
+        /// A speech language (`+hindi`, `+hi-in`) whose model is installed — the value is its identifier.
+        case language(String)
+        /// A real language (`+marathi`) with no on-device model on this Mac.
+        case languageMissing(String)
         case unknown
     }
 
@@ -67,6 +71,13 @@ enum ModifierRules {
         case "mute": return .mute
         case "force": return .force
         default: break
+        }
+
+        if let resolved = SpeechEngine.resolveModifierToken(raw) {
+            switch resolved {
+            case .installed(let locale): return .language(locale.identifier)
+            case .missing(let locale): return .languageMissing(locale.identifier)
+            }
         }
 
         if raw.hasSuffix("%"), let value = Double(raw.dropLast()), (1 ... 200).contains(value) {
@@ -106,6 +117,23 @@ enum ModifierRules {
             return unknownMessage(raw)
         }
 
+        if case .languageMissing(let identifier) = parsed {
+            return "“+\(raw)” asks for \(identifier) speech, but no on-device model for it is installed on this Mac — a recording is never sent to Apple. Installed: \(SpeechEngine.installedLocaleList). Turn the model on in System Settings → Keyboard → Dictation, or rename without +\(raw). Nothing was changed."
+        }
+        if case .language = parsed {
+            guard (kind == .audio || kind == .video), VisionEngine.textTargets.contains(target) else {
+                switch kind {
+                case .picture:
+                    return "“+\(raw)” chooses the listening language for a recording. OCR detects the language itself — rename it to \(stem)+ocr.txt."
+                case .document, .pdf:
+                    return "“+\(raw)” chooses the listening language for a recording, not for a document. Nothing was changed."
+                case .audio, .video:
+                    return "“+\(raw)” chooses the listening language when a recording becomes text. Rename it to \(stem)+\(raw).txt."
+                }
+            }
+            return nil
+        }
+
         switch kind {
         case .picture:
             switch parsed {
@@ -114,7 +142,7 @@ enum ModifierRules {
                 // document embeds the picture bytes untouched, so accepting it there would lie.
                 if target == "pdf" || ImageEngine.supported.contains(target) { return nil }
                 return "“+min” shrinks a picture. A .\(target) document embeds the original picture — use +min on the picture first, then convert it."
-            case .privacy, .pixels, .percent, .size, .quality, .keep:
+            case .privacy, .pixels, .percent, .size, .quality, .keep, .language, .languageMissing:
                 return nil
             case .ocr:
                 guard VisionEngine.textTargets.contains(target) else {
@@ -137,7 +165,7 @@ enum ModifierRules {
 
         case .video:
             switch parsed {
-            case .mute, .force, .height, .size, .keep:
+            case .mute, .force, .height, .size, .keep, .language, .languageMissing:
                 return nil
             case .min:
                 // A movie can shrink as a movie; a single frame or a GIF has no movie bitrate to
@@ -183,7 +211,7 @@ enum ModifierRules {
                     return "“+min” makes a recording smaller. A .\(target) file is text — there is no bitrate to lower. Nothing was changed."
                 }
                 return nil
-            case .bitrate, .size, .keep:
+            case .bitrate, .size, .keep, .language, .languageMissing:
                 return nil
             case .quality(let value):
                 return "“+\(value)” is a picture quality setting. For audio, use +128kbps."
@@ -213,7 +241,7 @@ enum ModifierRules {
 
         case .document, .pdf:
             switch parsed {
-            case .keep:
+            case .keep, .language, .languageMissing:
                 return nil
             case .privacy:
                 guard DocumentScrubber.supported.contains(target)
@@ -246,7 +274,7 @@ enum ModifierRules {
     /// A close real modifier or a close spelling of a shaped one (`1200pm` → `1200px`).
     static func suggestion(for raw: String) -> String? {
         var candidates = Array(reserved)
-        candidates += ["80", "1200px", "50%", "720p", "300kb", "2mb", "1.5gb", "128kbps"]
+        candidates += ["80", "1200px", "50%", "720p", "300kb", "2mb", "1.5gb", "128kbps", "hindi", "english", "mandarin"]
 
         var best: (String, Int)?
         for candidate in candidates {

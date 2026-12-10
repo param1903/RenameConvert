@@ -42,6 +42,23 @@ So with several languages installed, pick the recording's language in Settings f
 rename it to `.txt`. Turning on more models happens in System Settings → Keyboard →
 Dictation (the model downloads once) — RenameConvert never downloads a speech model itself.
 
+### Per-file language in the filename
+
+For a single recording, put the language in its name instead of changing Settings:
+
+```bash
+lecture+hindi.txt      # listen in Hindi
+meeting+english.txt    # listen in English (India here)
+voice+hi-in.txt        # by full code — hi-in, en-us, zh-cn all work
+note+hi.txt            # by bare language — hi, en, zh
+```
+
+The modifier only applies when a recording (or a video's soundtrack) becomes text.
+A language with no installed model is refused by name, listing the installed languages
+above, and nothing is changed. It works with `+keep` and `+transcribe` as well.
+Priority when several are given: QA pin (`RENAMECONVERT_SPEECH_LOCALE`) → filename
+modifier → Settings picker → Auto.
+
 ## OCR: 33 languages detected automatically here
 
 Measured from Vision's `supportedRecognitionLanguages()` on the same Mac. `scan+ocr.txt`

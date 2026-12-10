@@ -499,10 +499,12 @@ planner, the engines or the format lists — it catches what a hand-written chec
   samples never showed it. A timeout now returns what was heard with `EngineRun.note` marking the
   transcript incomplete, instead of discarding it.
 - **The transcription language is a user choice, not just the system locale (picker added
-  2026-12-10).** Priority in `SpeechEngine.locale`: `RENAMECONVERT_SPEECH_LOCALE` env pin (QA),
-  then the saved Settings → Tools picker choice (`speechLocale` defaults key, only while its
-  model is installed), then automatic (system, else same-language first). There is no per-file
-  detection — the recogniser is built for one locale. Measured 2026-12-10 on macOS 27.2.1:
+  2026-12-10).** Priority in `SpeechEngine.resolveLocale`: `RENAMECONVERT_SPEECH_LOCALE` env pin (QA),
+  then a per-file language modifier (`+hindi`, `+hi-in`, `+en` — `SpeechEngine.resolveModifierToken`,
+  installed locales cached 60 s; a recognised-but-uninstalled language is refused by name listing
+  the installed ones), then the saved Settings → Tools picker choice (`speechLocale` defaults key,
+  only while its model is installed), then automatic (system, else same-language first). There is
+  no automatic per-file detection — the recogniser is built for one locale. Measured 2026-12-10 on macOS 27.2.1:
   speech on-device models = en-ID/en-IN/en-PH/en-SA/en-US/hi-IN/hi-IN-translit/zh-CN (8 of 62
   offered); Vision OCR auto-detects 33 languages (incl. hi-IN/mr-IN, no gu-IN). Full lists in
   `docs/LANGUAGES.md`; Gujarati is in neither list on that Mac.
@@ -727,6 +729,14 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — v0.12.4 — per-file speech language modifier + multi-select/drag-drop** — `lecture+hindi.txt`
+  (also `+hi-in`, `+en`, `+english`…) listens in that language for that file only, overriding the
+  picker; uninstalled languages are refused by name with the installed list, and the modifier on a
+  picture points at `+ocr`. Convert a File… accepts multiple files, and dropping files on the
+  popover converts them (folders ignored). Suite 444 passed / 0 failed / 1 skipped.
+  **Next:** per-row Undo and Cancel for the running job, then Finder Services + update check;
+  Finder Sync extension after those.
 
 - **2026-12-10 — v0.12.3 — UI batch: failure badge, persistent history, sound toggle** — the status
   item shows a red unread-failure count (set in `AppState.insert`, cleared when the popover opens;

@@ -231,6 +231,11 @@ it starts: a Hindi recording needs Hindi picked first, or it is heard as English
 with an on-device model installed on your Mac are offered (8 here, including Hindi and Mandarin
 Chinese); the full list, and OCR's, is in [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
+For a single recording, the language can go in the filename instead of Settings:
+`lecture+hindi.txt`, `meeting+english.txt`, `voice+hi-in.txt` — a name, a code (`hi-in`,
+`en-us`), or a bare language (`hi`, `en`) all work, for that file only. A language with no
+installed model is refused by name, listing what is installed, and nothing is changed.
+
 You can also ask for the permission yourself, before the first recording: **Settings → Tools →
 Apple Speech → "Allow speech…"**. The button shows what macOS currently says, whether the
 on-device model for your language is installed, and offers two ways on:
@@ -386,6 +391,8 @@ Converting should never cost you a file.
 
 Click the menu bar icon for the last few conversions, a pause switch, undo, the
 error log, and **Convert a File...** for a file whose name already looks right.
+**Convert a File...** accepts several files at once, and dropping files onto the popover
+converts them the same way (folders dropped there are ignored).
 Click any history row to show the result in Finder; a failed row offers **Retry**, and **Clear All** empties the list (Undo Last keeps working).
 The icon carries a red count while failures sit unread — opening the popover clears it — and
 the last 20 conversions are kept across relaunches.

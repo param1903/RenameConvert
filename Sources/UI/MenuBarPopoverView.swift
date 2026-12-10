@@ -16,6 +16,17 @@ struct MenuBarPopoverView: View {
         }
         .frame(width: 390)
         .background(.regularMaterial)
+        // Dropping files here converts them through the same picked path as the button.
+        .dropDestination(for: URL.self) { urls, _ in
+            var accepted = false
+            for url in urls where url.isFileURL {
+                let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+                guard !isDirectory else { continue }
+                state.convertPicked(url, reveal: false)
+                accepted = true
+            }
+            return accepted
+        }
     }
 
     // MARK: - Sections
