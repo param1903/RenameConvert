@@ -730,6 +730,12 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-10 — draft releases deleted (no code change)** — the 29 pre-v0.11.0 draft releases were
+  deleted at the user's request after they found the owner view of the Releases page dominated by
+  old drafts. Their DMG/zip attachments are gone; all 35 tags remain with downloadable source
+  archives. The page now shows only the six published releases (v0.11.0, v0.12.0–v0.12.4), newest
+  first, for owner and public alike.
+
 - **2026-12-10 — v0.12.4 — per-file speech language modifier + multi-select/drag-drop** — `lecture+hindi.txt`
   (also `+hi-in`, `+en`, `+english`…) listens in that language for that file only, overriding the
   picker; uninstalled languages are refused by name with the installed list, and the modifier on a
@@ -1050,10 +1056,11 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   remove the bypass actors without deciding to work through pull requests. Both workflows were
   re-enabled on 2026-12-09 (they had been disabled by hand while minutes were scarce); a public
   repo's standard runners are free, so the trigger list above is what keeps runs down.
-  Secret scanning and push protection are on (free for public repos). The 29 releases older
-  than v0.11.0 were converted to **drafts** on 2026-12-09 (hidden publicly, reversible, tags and
-  assets kept) so the Releases page shows only v0.12.0 and v0.11.0; a draft is restored with
-  `gh api -X PATCH repos/param1903/RenameConvert/releases/<id> -F draft=false`.
+  Secret scanning and push protection are on (free for public repos). The 29 pre-v0.11.0 releases
+  were converted to **drafts** on 2026-12-09, then **deleted outright on 2026-12-10** at the user's
+  request (their DMG/zip attachments are gone; all 35 `v*` tags remain, so each old version's
+  source archive is still downloadable from its tag). The Releases page now lists only the six
+  published releases, newest first, for owner and public alike.
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
 - **Updating the installed app is part of every release and every fix install (standing user
