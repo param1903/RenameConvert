@@ -60,6 +60,10 @@ enum CLI {
             return AuditCommand.run(rest.first)
         case "--transcribe":
             return PickedCommand.runTranscribe(rest.first)
+        case "--formats":
+            return formatsList(rest.first)
+        case "--to":
+            return PickedCommand.runTo(ext: rest.first, path: rest.dropFirst().first)
         case "--picked":
             return PickedCommand.run(rest.first)
         case "--space":
@@ -79,6 +83,24 @@ enum CLI {
         default:
             return nil
         }
+    }
+
+    /// `--formats <file>` — the exact list the Finder Convert chooser would offer for
+    /// this file, one extension per line (QA: the chooser's behaviour without the GUI).
+    @MainActor
+    private static func formatsList(_ path: String?) -> Int32 {
+        guard let path else {
+            print("✗ Usage: RenameConvert --formats <file>")
+            return 2
+        }
+        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            print("✗ File not found: \(url.path)")
+            return 2
+        }
+        let options = FormatChooser.supportedOptions(for: url)
+        for option in options { print(option.ext) }
+        return options.isEmpty ? 1 : 0
     }
 
     private static func printTools() -> Int32 {

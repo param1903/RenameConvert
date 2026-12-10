@@ -314,9 +314,16 @@ planner, the engines or the format lists — it catches what a hand-written chec
 - **The smoke suite's `check()` helper must exist.** It was called twice without ever being
   defined; the shell printed nothing and the assertions vanished. If a check seems to pass
   suspiciously quietly, verify the helper exists.
+- **Stale binaries from mtime skew and concurrent builds (hit 2026-12-10).** Editing tools can
+  leave source mtimes older than build outputs, so SwiftPM skips recompiling "changed" files
+  and suites pass on old code (a whole `--formats` CLI case was missing from the binary while
+  the suite stayed green). After edits, `touch` the edited `.swift` files before building,
+  never run two `swift build`s at once (backgrounded shells keep building — check
+  `pgrep -lf swift` first), and when behaviour looks stale verify the binary itself
+  (mtime, `strings | grep` for the new symbol) before debugging the code.
 - **CI** (`.github/workflows/build.yml`) installs the five engines with Homebrew and runs the
-  suite. macOS runner minutes are expensive on a private repo, so it runs on `main`, pull
-  requests and manual dispatch, with concurrency cancellation.
+  suite. Local builds are authoritative (2026-12-10): it runs on pull requests and manual
+  dispatch only — never on pushes or release tags — with concurrency cancellation.
 - **The pairing matrix runs in its own workflow** (`.github/workflows/matrix.yml`), on a schedule
   (Mondays and Fridays) and on demand — not on every push, because 1,548 pairs is far slower than
   the smoke suite and the runner minutes are not free. It also **fails if the committed
@@ -760,6 +767,21 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — v0.12.15 — Convert service chooses the format in a panel** — one Services entry
+  (no per-format entries): `FormatChooser.supportedOptions` trial-plans every candidate against
+  the real planner for the file's bytes (current format excluded, `+ocr` variant tried for text
+  targets), so the panel only offers reachable formats; a multi-file selection offers the
+  intersection. Picking converts via `convertPicked` with that target (+ modifiers per file
+  re-trialled). Transcribe stays the one-click text shortcut. Suite 464 passed / 0 failed /
+  1 skipped (enumeration is behaviourally checked via `--formats` — picture offers PDF and
+  never MP4, recording offers TXT and never JPG, document offers PDF and never MP4 — and the
+  panel itself is GUI-verified by the user before publishing). Also fixed in this cycle:
+  `destinationName` ignored a target-extension override when no modifiers were present, so
+  chooser conversions wrote the new format's bytes into the old filename (PDF named `.jpg`);
+  it now follows the typed extension whenever that differs from the name on disk — proven
+  both ways via `--to pdf` (old rule: success row, PDF bytes in `.jpg`, no `.pdf` file).
+  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
 
 - **2026-12-10 — v0.12.6 GitHub release deleted (user instruction: no lies)** — the 0.12.6 release
   advertised Finder Services that did not yet appear in Finder (fixed across 0.12.7–0.12.10, with

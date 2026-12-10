@@ -6,6 +6,24 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.15] — 2026-12-10
+
+### Added
+
+- **“Convert with RenameConvert” now asks which format.** One Services entry (no list of
+  per‑format entries): it opens a small panel offering only the formats this file can
+  actually become — confirmed against the conversion planner for these bytes, current
+  format excluded — then converts to your pick. With several files selected, only formats
+  every file can become are offered. ⌘1–9 choose quickly, Esc cancels.
+
+### Fixed
+
+- **Chooser conversions without modifiers wrote the new format into the old filename**
+  (a PDF named `.jpg`). `destinationName` now follows the typed extension whenever it differs
+  from the name on disk, not only when modifiers are present. Proven both ways: with the old
+  rule a `--to pdf` conversion reported success while producing no `.pdf` file; with the fix
+  the `.pdf` lands beside the trashed original.
+
 ## [0.12.14] — 2026-12-10
 
 ### Fixed
@@ -937,4 +955,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.12]: https://github.com/param1903/RenameConvert/compare/v0.12.11...v0.12.12
 [0.12.13]: https://github.com/param1903/RenameConvert/compare/v0.12.12...v0.12.13
 [0.12.14]: https://github.com/param1903/RenameConvert/compare/v0.12.13...v0.12.14
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.14...HEAD
+[0.12.15]: https://github.com/param1903/RenameConvert/compare/v0.12.14...v0.12.15
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.15...HEAD

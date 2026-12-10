@@ -164,6 +164,7 @@ final class FinderServiceProvider: NSObject {
     /// The last request handled, so a duplicate delivery of the same request (this macOS
     /// has been observed to deliver service invocations twice) converts exactly once.
     private var lastRequest: (key: String, at: Date)?
+    private let chooser = FormatChooser()
 
     @objc func renameConvertService(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
         handle(pboard: pboard, transcribe: false, error: error)
@@ -215,7 +216,24 @@ final class FinderServiceProvider: NSObject {
                 AppState.shared.convertPicked(url, modifiers: ["transcribe"], targetExtension: "txt")
             }
         } else {
-            for url in files { AppState.shared.convertPicked(url) }
+            // One Convert entry, with the format chosen in the panel: offer only what
+            // every selected file can become (the planner confirms each pairing).
+            var options = FormatChooser.supportedOptions(for: files[0])
+            if files.count > 1 {
+                let common = Set(files.dropFirst().flatMap { FormatChooser.supportedOptions(for: $0).map(\.ext) })
+                options = options.filter { common.contains($0.ext) }
+            }
+            guard !options.isEmpty else {
+                error?.pointee = "RenameConvert cannot convert \(files[0].lastPathComponent) to another format." as NSString
+                return
+            }
+            chooser.choose(fileName: files[0].lastPathComponent, fileCount: files.count, options: options) { option in
+                guard let option else { return }
+                for url in files {
+                    let mods = FormatChooser.modifiers(for: url, ext: option.ext) ?? option.modifiers
+                    AppState.shared.convertPicked(url, modifiers: mods, targetExtension: option.ext)
+                }
+            }
         }
     }
 }

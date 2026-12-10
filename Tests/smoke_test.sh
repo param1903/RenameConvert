@@ -1094,6 +1094,25 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
     contains "speech: a correctly-named recording transcribes" "$OUT" "[SUCCESS]"
     contains "speech: the transcript is written beside it" "$(cat "$TMP/stagecall.txt")" "kept safe"
     check "speech: the source survives in the Trash (not deleted)" "ls \"$HOME/.Trash\" | grep -q 'stagecall-original'"
+
+    # The Convert chooser's offer list, through the same --formats surface the panel uses.
+    # Kind allowlists keep a picture from being offered video (the planner alone accepts it
+    # via FFmpeg) and keep pdf on offer for pictures and documents.
+    contains "formats: a picture offers pdf" "$("$BIN" --formats "$TMP/base.png" 2>/dev/null)" "pdf"
+    check "formats: a picture is not offered mp4" "! \"$BIN\" --formats \"$TMP/base.png\" 2>/dev/null | grep -qx mp4"
+    contains "formats: a recording offers txt" "$("$BIN" --formats "$TMP/speech.aiff" 2>/dev/null)" "txt"
+    check "formats: a recording is not offered jpg" "! \"$BIN\" --formats \"$TMP/speech.aiff\" 2>/dev/null | grep -qx jpg"
+    contains "formats: a document offers pdf" "$("$BIN" --formats "$TMP/source.md" 2>/dev/null)" "pdf"
+    check "formats: a document is not offered mp4" "! \"$BIN\" --formats \"$TMP/source.md\" 2>/dev/null | grep -qx mp4"
+
+    # Destination naming for an override conversion with no modifiers (the chooser's common
+    # case): the output must carry the chosen extension, not the source filename. With the
+    # old destinationName rule this wrote PDF bytes into a file still named .jpg.
+    cp "$TMP/base.png" "$TMP/to-test.jpg"
+    OUT="$(RENAMECONVERT_HISTORY_FILE="$TMP/stage-history.json" "$BIN" --to pdf "$TMP/to-test.jpg" 2>&1)"
+    contains "formats: --to pdf converts" "$OUT" "[SUCCESS]"
+    check "formats: the pdf lands in a .pdf file" "file -b \"$TMP/to-test.pdf\" 2>/dev/null | grep -q PDF"
+    check "formats: the misnamed original is in the Trash" "ls \"$HOME/.Trash\" | grep -q 'to-test-original.png'"
     if command -v ffmpeg >/dev/null 2>&1; then
         [[ -s "$TMP/tinyclip.mp4" ]] || ffmpeg -f lavfi -i "testsrc=size=160x120:duration=1" -c:v libx264 -pix_fmt yuv420p "$TMP/tinyclip.mp4" -loglevel error -y >/dev/null 2>&1
         cp "$TMP/tinyclip.mp4" "$TMP/film.txt"

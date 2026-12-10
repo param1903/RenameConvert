@@ -402,7 +402,7 @@ Both sounds can be switched off in Settings → Folders.
 
 While a conversion runs, its row shows a **Cancel** button: the work stops (the tool is stopped, the recogniser is cancelled) and the original is left exactly as it was — conversions are written to a temporary file first, so nothing half‑done is put in place.
 
-In Finder, right‑click a file → **Services** → **Convert with RenameConvert** converts it the same way, and **Transcribe with RenameConvert** renames a recording to `name+transcribe.txt` and turns it into text. If they are not listed, enable them once in System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders (tick both RenameConvert entries) — new services start switched off there. The About tab also has a manual **Check for Updates** button — it asks GitHub only when pressed; nothing runs in the background.
+In Finder, right‑click a file → **Services** → **Convert with RenameConvert** opens a small panel offering only the formats this file can become (your pick converts it, in any folder), and **Transcribe with RenameConvert** turns a recording into text beside it in one step. If they are not listed, enable them once in System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders (tick both RenameConvert entries) — new services start switched off there. The About tab also has a manual **Check for Updates** button — it asks GitHub only when pressed; nothing runs in the background.
 
 **Settings** has four tabs:
 

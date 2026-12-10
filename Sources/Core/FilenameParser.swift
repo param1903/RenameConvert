@@ -14,9 +14,14 @@ struct ParsedFilename {
 
     var hasModifiers: Bool { !modifiers.isEmpty }
 
-    /// Modifiers are instructions, not part of the finished filename.
+    /// Modifiers are instructions, not part of the finished filename. The typed
+    /// extension also wins whenever it differs from the name on disk — that is the
+    /// case when a caller overrides the target (the Finder Convert chooser): without
+    /// it, a no-modifier override conversion wrote the new format's bytes into the
+    /// old filename (a PDF named `.jpg`, found 2026-12-10).
     var destinationName: String {
-        hasModifiers ? "\(stem).\(typedExtension)" : originalName
+        let onDiskExtension = (originalName as NSString).pathExtension.lowercased()
+        return (hasModifiers || typedExtension != onDiskExtension) ? "\(stem).\(typedExtension)" : originalName
     }
 
     var modifierSummary: String {

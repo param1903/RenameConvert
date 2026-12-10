@@ -16,6 +16,17 @@ enum PickedCommand {
         execute(path, usage: "--transcribe", modifiers: ["transcribe"], targetExtension: "txt")
     }
 
+    /// `--to <ext> <file>` — the Finder Convert chooser's path for one format: no
+    /// modifiers, the chosen extension supplied by the caller.
+    @MainActor
+    static func runTo(ext: String?, path: String?) -> Int32 {
+        guard let ext, let path else {
+            print("✗ Usage: RenameConvert --to <ext> <file>")
+            return 2
+        }
+        return execute(path, usage: "--to", modifiers: [], targetExtension: ext)
+    }
+
     @MainActor
     private static func execute(_ path: String?, usage: String, modifiers: [String], targetExtension: String?) -> Int32 {
         guard let path else {
