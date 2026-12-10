@@ -723,15 +723,17 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
-- **2026-12-10 — speech language picker + LANGUAGES.md (on main, not yet released)** — Settings →
+- **2026-12-10 — v0.12.2 — speech language picker + LANGUAGES.md** — Settings →
   Tools → Apple Speech now has a “Transcription language” picker (Auto = system language, or any
   installed on-device locale; saved in the `speechLocale` defaults key). Previously every recording
   was listened to in the system locale only (`en-IN` here), so Hindi speech came out as English —
   the `launchctl setenv RENAMECONVERT_SPEECH_LOCALE` pin was the only workaround. `docs/LANGUAGES.md`
   records the measured lists (speech 8 on-device, Vision OCR 33 auto-detected incl. Hindi/Marathi;
   Gujarati in neither) and the README links to it. Suite 436 passed / 0 failed / 1 skipped (the new
-  pin check is headless; the picker choice itself is GUI-verified manually).
-  **Next:** cut v0.12.2 (DMG + release) when the user asks.
+  pin check is headless; the picker choice itself is GUI-verified manually with a Hindi recording
+  (Auto gave Roman fragments, Hindi gave Devanagari; screenshot showed the picker on Hindi (India)
+  with the green Allowed dot). Released automatically per the standing instruction below.
+  **Next:** wait for the user's next bug; re-grant Speech Recognition once for the 0.12.2 build.
 
 - **2026-12-10 — v0.12.1 — speech timeout fix + tag email scrub** —
   a long recording renamed `.txt` failed with "Nothing was transcribed … within 30 seconds": the budget
@@ -1029,6 +1031,11 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   `gh api -X PATCH repos/param1903/RenameConvert/releases/<id> -F draft=false`.
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
+- **Patch releases are automatic — do not ask each time (standing user instruction,
+  2026-12-10).** When a fix lands on `main` with the suite green, bump the patch version, update
+  the changelog and progress log, build and self-verify the DMG, tag, push, wait for the tag's CI
+  run, and publish the GitHub Release in the same session. The repo is **public**, so standard
+  Actions runners are free — never hold back a CI or release step over runner minutes.
 - **Annotated tags carry the noreply tagger.** Commits have always used
   `***@users.noreply.github.com`, but the `v0.1.5`–`v0.12.0` annotated tags were created under a
   personal Gmail git identity and exposed it in every tag object (found and scrubbed 2026-12-10 by

@@ -6,6 +6,8 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.2] — 2026-12-10
+
 ### Fixed
 
 - **You can now choose the transcription language in the app.** Settings → Tools → Apple Speech
@@ -778,4 +780,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.11.0]: https://github.com/param1903/RenameConvert/compare/v0.10.1...v0.11.0
 [0.12.0]: https://github.com/param1903/RenameConvert/compare/v0.11.0...v0.12.0
 [0.12.1]: https://github.com/param1903/RenameConvert/compare/v0.12.0...v0.12.1
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.1...HEAD
+[0.12.2]: https://github.com/param1903/RenameConvert/compare/v0.12.1...v0.12.2
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.2...HEAD
