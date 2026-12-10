@@ -130,23 +130,27 @@ enum SpeechEngine {
     // MARK: - Conversion
 
     static func transcribe(source: URL, output: URL) throws -> EngineRun {
-        let text = try text(of: source)
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let heard = try text(of: source)
+        let trimmed = heard.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw SpeechError(message: "No speech was found in \(source.lastPathComponent). Nothing was written.")
         }
         try (trimmed + "\n").write(to: output, atomically: true, encoding: .utf8)
         var run = EngineRun()
         run.commands.append("speech: Apple Speech, on this Mac (\(locale.identifier))")
+        if heard.timedOut {
+            run.note = "recognition ran out of time — this transcript may be incomplete"
+        }
         return run
     }
 
-    /// The transcript of a recording or of a video's soundtrack.
-    static func text(of url: URL) throws -> String {
+    /// The transcript of a recording or of a video's soundtrack, and whether the recogniser
+    /// ran out of its time budget with work still unfinished (the text is then partial).
+    static func text(of url: URL) throws -> (text: String, timedOut: Bool) {
         // A test hook, so the routing and the written file can be checked without the system
         // permission dialog. Named like the preset override and documented as a QA switch.
         if let fake = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_FAKE"] {
-            return fake
+            return (fake, false)
         }
 
         let chosen = locale
@@ -186,7 +190,10 @@ enum SpeechEngine {
         request.addsPunctuation = true
         request.taskHint = .dictation
 
-        let budget = timeBudget(for: url)
+        // The budget is measured from the staged copy, not the requested name: AVFoundation
+        // cannot open MP3 bytes named `talk.txt`, so the duration load fails there and every
+        // long recording timed out at the 30-second floor (found 2026-12-10).
+        let budget = timeBudget(for: spoken)
         return try recognise(recognizer: recognizer, request: request, budget: budget, name: url.lastPathComponent)
     }
 
@@ -195,7 +202,7 @@ enum SpeechEngine {
     private static func recognise(recognizer: SFSpeechRecognizer,
                                   request: SFSpeechRecognitionRequest,
                                   budget: TimeInterval,
-                                  name: String) throws -> String {
+                                  name: String) throws -> (text: String, timedOut: Bool) {
         let semaphore = DispatchSemaphore(value: 0)
         let lock = NSLock()
         var parts: [String] = []
@@ -220,9 +227,15 @@ enum SpeechEngine {
             let text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
             lock.lock()
             if !text.isEmpty {
-                if let last = parts.last, text.hasPrefix(last), text != last {
-                    parts[parts.count - 1] = text
-                } else if parts.last != text {
+                if let last = parts.last {
+                    if text == last || last.hasPrefix(text) {
+                        // The same snapshot again, or an older one arriving late.
+                    } else if text.hasPrefix(last) || SpeechEngine.revises(text, last) {
+                        parts[parts.count - 1] = text
+                    } else {
+                        parts.append(text)
+                    }
+                } else {
                     parts.append(text)
                 }
             }
@@ -231,10 +244,7 @@ enum SpeechEngine {
             if isFinal { settle(nil) }
         }
 
-        if semaphore.wait(timeout: .now() + budget) == .timedOut {
-            task.cancel()
-            throw SpeechError(message: "Nothing was transcribed from \(name) within \(Int(budget)) seconds. Nothing was written.")
-        }
+        let timedOut = semaphore.wait(timeout: .now() + budget) == .timedOut
         task.cancel()
 
         lock.lock()
@@ -242,13 +252,50 @@ enum SpeechEngine {
         let error = failure
         lock.unlock()
 
+        if timedOut {
+            // Keep whatever was heard rather than writing nothing (a very long recording
+            // can outrun the capped budget); the row is labelled incomplete in `transcribe`.
+            guard !heard.isEmpty else {
+                throw SpeechError(message: "Nothing was transcribed from \(name) within \(Int(budget)) seconds. Nothing was written.")
+            }
+            return (heard, true)
+        }
         if let error, heard.isEmpty {
             if isSilence(error) {
                 throw SpeechError(message: "No speech was found in \(name). Nothing was written.")
             }
             throw SpeechError(message: "Speech recognition failed on \(name): \(error.localizedDescription)")
         }
-        return heard
+        return (heard, false)
+    }
+
+    /// Whether `text` is a revised snapshot of the transcript already in `last`, rather than
+    /// the start of a new stretch of speech. Partial results are snapshots of everything heard
+    /// so far, and a punctuation or wording revision ("you" → "you,") breaks the prefix chain
+    /// the old merge relied on — which appended the whole growing transcript again and again
+    /// (found 2026-12-10 on a 15-second clip). Snapshots of one transcript stay similar in
+    /// length and share a long common prefix or suffix; a new stretch starts unrelated text.
+    private static func revises(_ text: String, _ last: String) -> Bool {
+        guard text.count >= last.count * 4 / 5 else { return false }
+        return commonPrefixLength(text, last) >= 20 || commonSuffixLength(text, last) >= 20
+    }
+
+    private static func commonPrefixLength(_ a: String, _ b: String) -> Int {
+        var n = 0
+        for (x, y) in zip(a, b) {
+            guard x == y else { break }
+            n += 1
+        }
+        return n
+    }
+
+    private static func commonSuffixLength(_ a: String, _ b: String) -> Int {
+        var n = 0
+        for (x, y) in zip(a.reversed(), b.reversed()) {
+            guard x == y else { break }
+            n += 1
+        }
+        return n
     }
 
     private static func authorizeForRecognition() -> SFSpeechRecognizerAuthorizationStatus {

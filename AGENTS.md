@@ -488,6 +488,15 @@ planner, the engines or the format lists — it catches what a hand-written chec
   `stageCopy` copies the source to a temporary file named with its *real* format (`FileSignature
   .detect`) and recognises that; the copy is deleted afterwards. **Never pass the source URL
   straight to `SFSpeechURLRecognitionRequest`** — the name is always a text extension here.
+- **The time budget is measured from the staged copy, never the requested name (fixed 2026-12-10).**
+  `timeBudget(for:)` on `talk.txt` fails with "Cannot Open" for MP3 bytes, so the duration read
+  returned 0 and every recording needing >30 s of processing timed out at the floor — short suite
+  samples never showed it. A timeout now returns what was heard with `EngineRun.note` marking the
+  transcript incomplete, instead of discarding it.
+- **Partial results are revised snapshots, not appends.** A punctuation/wording revision ("you" →
+  "you,") breaks the prefix chain; `SpeechEngine.revises` treats a snapshot as a revision (replace)
+  when it keeps ≥80% of the length and shares a ≥20-char common prefix or suffix, otherwise as a new
+  stretch (append). The old prefix-only merge restarted the whole transcript at every revision.
 - **Permission and ad-hoc signing.** TCC keys speech recognition to the code signature, and this app
   is ad-hoc signed, so **every rebuild invalidates a previous grant** — the app has to be allowed
   again after a code change.
@@ -705,6 +714,21 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — speech timeout fix + tag email scrub (no version change; installed locally, not released)** —
+  a long recording renamed `.txt` failed with "Nothing was transcribed … within 30 seconds": the budget
+  was measured from the requested `.txt` name, which `AVURLAsset` cannot open for MP3 bytes, so it fell
+  back to the 30 s floor. `SpeechEngine.text(of:)` now measures `timeBudget` from the staged copy;
+  revised partial snapshots are merged via common prefix/suffix (`revises`) instead of appended, and a
+  timeout keeps what was heard with an "incomplete" note in the row. `--picked`'s deadline is 900 s.
+  Verified end-to-end on the user's 18m50s MP3 through the watcher: 22 KB / 4,191-word transcript to the
+  end of the file, opening phrase once, original in Trash as `.mp3`. Suite 435 passed / 0 failed / 1 skipped
+  (real-speech group gated on a direct-binary grant; the new 160-loop long-recording check lives there).
+  Separately, the 24 annotated tags (`v0.1.5`–`v0.12.0`) carried a personal Gmail **tagger** — commits were
+  already all-noreply — and were recreated with the noreply tagger at the same commits/messages and
+  force-pushed under the owner bypass; a fresh public clone shows zero Gmail taggers and all 31 releases
+  intact. The repo was already public.
+  **Next:** cut v0.12.1 (DMG + release) when the user asks; otherwise wait for the next bug.
 
 - **2026-12-09 — open source (no version change)** — the repository is **public** under the **MIT** licence
   (`LICENSE`), with `THIRD-PARTY-NOTICES.md` for the Lucide (ISC) / Feather (MIT) artwork and the
@@ -987,6 +1011,12 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   `gh api -X PATCH repos/param1903/RenameConvert/releases/<id> -F draft=false`.
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
+- **Annotated tags carry the noreply tagger.** Commits have always used
+  `***@users.noreply.github.com`, but the `v0.1.5`–`v0.12.0` annotated tags were created under a
+  personal Gmail git identity and exposed it in every tag object (found and scrubbed 2026-12-10 by
+  recreating the tags at the same commits and force-pushing under the owner bypass; all 31 releases
+  stayed attached by tag name). Before tagging a release, check `git config user.email` is the
+  noreply address — a tagger identity is public forever in the tag object.
 - **Every repo gets a README, always**, and every release gets a **CHANGELOG.md** entry
   (Keep a Changelog format) before tagging. Keep both accurate when features change:
   what the app does, install, supported conversions, safety rules, build and test commands,

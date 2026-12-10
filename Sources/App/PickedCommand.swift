@@ -17,7 +17,9 @@ enum PickedCommand {
         }
         let state = AppState.shared
         state.convertPicked(url, reveal: false)
-        let deadline = Date().addingTimeInterval(120)
+        // A long recording's transcription legitimately takes minutes; 120s used to give up
+        // on it here even though the watcher path (the same engine) had no such limit.
+        let deadline = Date().addingTimeInterval(900)
         while Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))
             if let record = state.records.first {

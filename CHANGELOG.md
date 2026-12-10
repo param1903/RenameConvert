@@ -19,6 +19,20 @@ All notable changes to RenameConvert. The format follows
   JPEG carrying camera make/model, author, dates, exposure settings and GPS; the old Nikon sample
   from an unlicensed dataset is gone, so no third-party photograph ships with the repository.
 
+### Fixed
+
+- **A long recording renamed `.txt` now transcribes instead of timing out at 30 seconds.** The time
+  budget was measured from the requested name (`talk.txt`), which AVFoundation cannot open for MP3
+  bytes; it is now measured from the staged copy the recogniser actually reads. Partial results that
+  revise earlier punctuation are merged instead of appended again (a 15-second clip used to produce
+  the transcript restarting itself at every revision), and a budget timeout now keeps what was heard,
+  labelled incomplete in the row. Verified on an 18m50s MP3: 22 KB transcript, 4,191 words, start to
+  finish, original in the Trash under its real format.
+- **The 24 annotated release tags no longer carry a personal email address.** All 64 commits already
+  used the GitHub noreply identity; the tag objects `v0.1.5`–`v0.12.0` were recreated with that same
+  noreply tagger, pointing at exactly the same commits with the same messages. All 31 releases and
+  their assets are intact.
+
 ## [0.12.0] — 2026-12-05
 
 ### Added

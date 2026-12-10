@@ -1153,6 +1153,31 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
         contains "speech: real recognition succeeds" "$OUT" "[SUCCESS]"
         WORDS="$(tr 'A-Z' 'a-z' < "$TMP/quiet.txt")"
         contains "speech: the real transcript has the words" "$WORDS" "quick brown fox"
+        # Regression (2026-12-10): a long recording renamed .txt failed with "Nothing was
+        # transcribed ... within 30 seconds" because the time budget was measured from the
+        # .txt name, which AVFoundation cannot open. Looping the fixture makes a recording
+        # that takes longer than 30s to transcribe, so this can only pass when the budget
+        # comes from the staged copy. The phrase count also guards the partial-results
+        # merge: revised snapshots appended again would run far past the loop count.
+        if command -v ffmpeg >/dev/null 2>&1; then
+            LOOPS=160
+            ffmpeg -hide_banner -loglevel error -y -stream_loop $((LOOPS - 1)) -i "$TMP/speech.aiff" -c copy "$TMP/long.aiff" >/dev/null 2>&1
+            if [[ -s "$TMP/long.aiff" ]]; then
+                cp "$TMP/long.aiff" "$TMP/longtalk.txt"
+                OUT="$(RENAMECONVERT_SPEECH_PROMPT=0 "$SPEECH_BIN" --convert "$TMP/longtalk.txt" 2>&1)"
+                contains "speech: a long recording renamed .txt is transcribed" "$OUT" "[SUCCESS]"
+                LONG="$(tr 'A-Z' 'a-z' < "$TMP/longtalk.txt")"
+                COUNT="$(printf '%s' "$LONG" | grep -o "quick brown fox" | wc -l | tr -d ' ')"
+                # The loops butt-joint with no silence, so the recogniser occasionally repeats
+                # a phrase at a boundary (179 measured for 160 loops); the bound only has to
+                # catch the old merge, which appended the growing transcript at every revision.
+                check "speech: the long transcript is one copy, not repeated snapshots" "[[ $COUNT -ge 100 && $COUNT -le 220 ]]"
+            else
+                skip "speech: long recording (the looped fixture could not be made)"
+            fi
+        else
+            skip "speech: long recording (ffmpeg is missing)"
+        fi
     else
         contains "speech: without permission it says so" "$(RENAMECONVERT_SPEECH_PROMPT=0 "$BIN" --convert "$TMP/quiet.txt" 2>&1)" "permission was not granted"
         skip "speech: real recognition (grant Speech Recognition to the app, then run again)"
