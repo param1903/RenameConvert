@@ -32,6 +32,10 @@ final class AppState: ObservableObject {
     /// Failures since the popover was last opened — shown as a badge on the menu bar icon.
     @Published private(set) var unreadFailures = 0
 
+    /// Whether a conversion is running that the Cancel button can stop.
+    @Published private(set) var canCancel = false
+    private var currentCancellation: CancellationToken?
+
     /// Which Settings tab is showing. The app can open a tab on purpose.
     @Published var settingsTab: SettingsTab = .folders
 
@@ -129,9 +133,13 @@ final class AppState: ObservableObject {
         let keep = keepOriginals
         beginWorking(url)
         workQueue.async { [weak self] in
-            let outcome = router.process(url, keepOriginals: keep)
+            let token = CancellationToken()
+            Task { @MainActor in self?.currentCancellation = token; self?.canCancel = true }
+            let outcome = router.process(url, keepOriginals: keep, cancellation: token)
             Task { @MainActor in
                 guard let self else { return }
+                self.currentCancellation = nil
+                self.canCancel = false
                 self.endWorking()
                 if outcome.record != nil || outcome.undo != nil {
                     self.apply(outcome)
@@ -157,12 +165,16 @@ final class AppState: ObservableObject {
         let keep = keepOriginals
         beginWorking(folder)
         workQueue.async { [weak self] in
+            let token = CancellationToken()
+            Task { @MainActor in self?.currentCancellation = token; self?.canCancel = true }
             let summary = FolderJob.run(folder: folder, modifiers: plan.modifiers,
-                                        router: router, keepOriginals: keep) { record in
+                                        router: router, keepOriginals: keep, cancellation: token) { record in
                 Task { @MainActor in self?.insert(record) }
             }
             Task { @MainActor in
                 guard let self else { return }
+                self.currentCancellation = nil
+                self.canCancel = false
                 self.endWorking()
                 // A batch that had any failure is a failure sound, even if most files worked:
                 // the point is to hear that something needs attention.
@@ -180,7 +192,7 @@ final class AppState: ObservableObject {
                 self.insert(ConversionRecord.make(
                     source: folder, destination: nil, engine: "Folder",
                     status: summary.failed > 0 ? .failed : .success,
-                    message: "\(summary.converted) converted, \(summary.failed) failed, \(summary.skipped) skipped. Originals are in the Trash."
+                    message: "\(summary.converted) converted, \(summary.failed) failed, \(summary.skipped) skipped. Originals are in the Trash.\(token.isCancelled ? " Cancelled — remaining files were not processed." : "")"
                 ))
             }
         }
@@ -250,6 +262,12 @@ final class AppState: ObservableObject {
         if unreadFailures > 0 { unreadFailures = 0 }
     }
 
+    /// Stop the conversion currently on the work queue. Its temp output is discarded
+    /// and the original is left exactly as it was.
+    func cancelCurrent() {
+        currentCancellation?.cancel()
+    }
+
     // MARK: - Persistent history (previous sessions' rows survive a relaunch)
 
     /// Where the history lives. The override exists for QA, so picked-mode checks never
@@ -278,10 +296,22 @@ final class AppState: ObservableObject {
 
     func undoLast() {
         guard let entry = lastUndo else { return }
+        restore(entry)
+    }
+
+    /// Undo one specific conversion from its history row, not only the most recent one.
+    func undo(record: ConversionRecord) {
+        guard let entry = record.trashEntry else { return }
+        restore(entry)
+    }
+
+    private func restore(_ entry: BackupManager.TrashEntry) {
         do {
             let message = try backup.restore(entry)
-            lastUndo = nil
-            canUndo = false
+            if lastUndo?.outputURL == entry.outputURL {
+                lastUndo = nil
+                canUndo = false
+            }
             insert(ConversionRecord.make(
                 source: entry.originalURL, destination: entry.outputURL, engine: "Undo",
                 status: .success, message: message

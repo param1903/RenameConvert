@@ -107,6 +107,13 @@ struct MenuBarPopoverView: View {
                 Text(timerInterval: started ... Date.distantFuture, countsDown: false)
                     .font(.caption2).monospacedDigit().foregroundStyle(.tertiary)
             }
+            if state.canCancel {
+                Button("Cancel") { state.cancelCurrent() }
+                    .buttonStyle(.link)
+                    .font(.caption2)
+                    .foregroundStyle(.red)
+                    .help("Stop this conversion. The original will not be changed.")
+            }
         }
     }
 
@@ -135,7 +142,8 @@ struct MenuBarPopoverView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(state.records) { record in
-                            ConversionRow(record: record, onRetry: { state.retry(record) })
+                            ConversionRow(record: record, onRetry: { state.retry(record) },
+                                            onUndo: { state.undo(record: record) })
                             if record.id != state.records.last?.id {
                                 Divider().padding(.leading, 22)
                             }

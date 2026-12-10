@@ -6,6 +6,7 @@ import SwiftUI
 struct ConversionRow: View {
     let record: ConversionRecord
     var onRetry: (() -> Void)? = nil
+    var onUndo: (() -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
@@ -25,6 +26,12 @@ struct ConversionRow: View {
                         .buttonStyle(.link)
                         .font(.caption2)
                         .help("Try this conversion again")
+                }
+                if let onUndo, record.trashEntry != nil, fileExists(record.destinationPath) {
+                    Button("Undo", action: onUndo)
+                        .buttonStyle(.link)
+                        .font(.caption2)
+                        .help("Put the original back and move this converted copy to the Trash")
                 }
             }
 

@@ -37,7 +37,14 @@ final class ConversionRouter: @unchecked Sendable {
     // MARK: - Running
 
     func process(_ source: URL, keepOriginals: Bool = false,
-                 extraModifiers: [String] = []) -> ConversionOutcome {
+                 extraModifiers: [String] = [], cancellation: CancellationToken? = nil) -> ConversionOutcome {
+        // Installed for the engines on this (serial) thread: CommandRunner and the speech
+        // recogniser poll it, so a user cancellation stops work promptly. The checkpoints
+        // below re-check it before the original is ever moved.
+        let token = cancellation ?? CancellationToken()
+        CancellationToken.installForCurrentThread(token)
+        defer { CancellationToken.clearForCurrentThread() }
+
         guard var parsed = ParsedFilename.parse(source.lastPathComponent) else { return .ignored }
         if !extraModifiers.isEmpty { parsed = parsed.adding(extraModifiers) }
         // Presets are typing shortcuts: expand them before any rule looks at the modifiers.
@@ -149,11 +156,20 @@ final class ConversionRouter: @unchecked Sendable {
 
         let report: EngineRun
         do { report = try run() } catch {
+            if token.isCancelled {
+                return failure(source: source, destination: destination, engine: plan.engine,
+                               message: "Cancelled. The original was not changed.")
+            }
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: "Could not start \(plan.engine): \(error.localizedDescription)")
         }
         let commands = report.commands.joined(separator: "\n")
 
+        if token.isCancelled || report.cancelled {
+            return failure(source: source, destination: destination, engine: plan.engine,
+                           message: "Cancelled. The original was not changed.",
+                           command: commands, exitCode: report.exitCode, stderr: report.stderr)
+        }
         if report.timedOut {
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: "\(plan.engine) took too long and was stopped.",
@@ -197,6 +213,14 @@ final class ConversionRouter: @unchecked Sendable {
                                    command: commands, exitCode: report.exitCode, stderr: report.stderr)
                 }
             }
+        }
+
+        // Last checkpoint before the original is touched: a cancellation that landed while
+        // the (already written) temp file was being scrubbed still changes nothing.
+        if token.isCancelled {
+            return failure(source: source, destination: destination, engine: plan.engine,
+                           message: "Cancelled. The original was not changed.",
+                           command: commands, exitCode: report.exitCode, stderr: report.stderr)
         }
 
         // The original keeps its real format. When that format differs from the converted one,
@@ -243,13 +267,13 @@ final class ConversionRouter: @unchecked Sendable {
         if let trashURL { message += " · original in Trash as \(trashURL.lastPathComponent)" }
         else { message += " · original kept as \(keptURL.lastPathComponent)" }
 
+        let undo = BackupManager.TrashEntry(
+            originalURL: trashURL == nil ? keptURL : source, trashURL: trashURL, outputURL: destination)
         let record = ConversionRecord.make(
             source: source, destination: destination, engine: plan.engine, status: .success,
             message: message, command: commands, exitCode: report.exitCode,
-            stderr: report.stderr.isEmpty ? nil : report.stderr, bytes: bytes
+            stderr: report.stderr.isEmpty ? nil : report.stderr, bytes: bytes, undo: undo
         )
-        let undo = BackupManager.TrashEntry(
-            originalURL: trashURL == nil ? keptURL : source, trashURL: trashURL, outputURL: destination)
         return ConversionOutcome(record: record, undo: undo)
     }
 

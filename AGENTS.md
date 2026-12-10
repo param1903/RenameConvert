@@ -92,6 +92,13 @@ Rules of thumb:
    `-original` tag is only used when the converted file would take the same name (same-format
    conversions such as `photo.png` → `photo+min.png`) or when the clean name is already taken.
    Undo then removes the converted copy and leaves the original alone.
+   **Per-row Undo:** every success record carries its `TrashEntry` paths
+   (`undoOriginalPath`/`undoTrashPath`/`undoOutputPath`, persisted with the history), so any
+   row can be undone, not only the latest. **Cancellation:** one `CancellationToken` per job
+   on the serial work queue, installed on the worker thread by `ConversionRouter`;
+   `CommandRunner` polls it in 0.25 s slices and terminates the tool, the speech recogniser
+   polls it the same way, and the router re-checks before the original is ever moved — a
+   cancelled job discards its temp output and changes nothing.
 6. **Loop protection:** `FolderWatcher` debounces 0.3 s, ignores hidden files, `OutputGuard`
    marks produced URLs (10 s TTL), and ordinary renames are ignored entirely — but only when the
    **bytes** already match the new extension (`FileSignature.alreadyMatches`). The extension
@@ -729,6 +736,13 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — v0.12.5 — per-row Undo + Cancel for the running job** — every success record now
+  carries its undo entry (persisted with the history), so any row offers Undo, not only Undo Last.
+  The working row's Cancel button stops the running tool/recogniser via a per-job
+  `CancellationToken` installed on the serial work thread (router checkpoints before the original
+  is touched; folder batches stop between files). Suite 445 passed / 0 failed / 1 skipped.
+  **Next:** Finder Services entry + manual update check in About; Finder Sync extension after those.
 
 - **2026-12-10 — draft releases deleted (no code change)** — the 29 pre-v0.11.0 draft releases were
   deleted at the user's request after they found the owner view of the Releases page dominated by

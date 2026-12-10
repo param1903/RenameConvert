@@ -41,8 +41,24 @@ struct ConversionRecord: Identifiable, Codable {
     let exitCode: Int32?
     let stderr: String?
     let bytes: Int64
+    /// Where the original lives now (its kept name, or its pre-rename path when trashed),
+    /// where it sits in the Trash (nil when it was kept), and the converted file's path.
+    /// Optional so history written before per-row undo still decodes.
+    let undoOriginalPath: String?
+    let undoTrashPath: String?
+    let undoOutputPath: String?
 
     var isSuccess: Bool { status == .success }
+
+    /// This row's undo entry, when the conversion produced one — the per-row Undo button.
+    var trashEntry: BackupManager.TrashEntry? {
+        guard let undoOriginalPath, let undoOutputPath else { return nil }
+        return BackupManager.TrashEntry(
+            originalURL: URL(fileURLWithPath: undoOriginalPath),
+            trashURL: undoTrashPath.map { URL(fileURLWithPath: $0) },
+            outputURL: URL(fileURLWithPath: undoOutputPath)
+        )
+    }
 
     var tooltip: String {
         var lines = ["\(sourcePath) → \(destinationPath)", "Engine: \(engine)", "Result: \(message)"]
@@ -80,7 +96,8 @@ struct ConversionRecord: Identifiable, Codable {
         command: String? = nil,
         exitCode: Int32? = nil,
         stderr: String? = nil,
-        bytes: Int64 = 0
+        bytes: Int64 = 0,
+        undo: BackupManager.TrashEntry? = nil
     ) -> ConversionRecord {
         ConversionRecord(
             id: UUID(),
@@ -95,7 +112,10 @@ struct ConversionRecord: Identifiable, Codable {
             command: command,
             exitCode: exitCode,
             stderr: stderr,
-            bytes: bytes
+            bytes: bytes,
+            undoOriginalPath: undo?.originalURL.path,
+            undoTrashPath: undo?.trashURL?.path,
+            undoOutputPath: undo?.outputURL.path
         )
     }
 }

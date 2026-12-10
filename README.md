@@ -393,12 +393,14 @@ Click the menu bar icon for the last few conversions, a pause switch, undo, the
 error log, and **Convert a File...** for a file whose name already looks right.
 **Convert a File...** accepts several files at once, and dropping files onto the popover
 converts them the same way (folders dropped there are ignored).
-Click any history row to show the result in Finder; a failed row offers **Retry**, and **Clear All** empties the list (Undo Last keeps working).
+Click any history row to show the result in Finder; a failed row offers **Retry**, a row whose conversion can be undone offers **Undo** (Undo Last in the controls does the most recent one), and **Clear All** empties the list (Undo Last keeps working).
 The icon carries a red count while failures sit unread — opening the popover clears it — and
 the last 20 conversions are kept across relaunches.
 
 A successful conversion plays the short **Glass** chime; a failure plays the low **Basso** alert, so you can tell what happened without looking at the menu bar.
 Both sounds can be switched off in Settings → Folders.
+
+While a conversion runs, its row shows a **Cancel** button: the work stops (the tool is stopped, the recogniser is cancelled) and the original is left exactly as it was — conversions are written to a temporary file first, so nothing half‑done is put in place.
 
 **Settings** has four tabs:
 

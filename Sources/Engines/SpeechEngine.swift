@@ -247,6 +247,9 @@ enum SpeechEngine {
 
     static func transcribe(source: URL, output: URL, locale localeOverride: Locale? = nil) throws -> EngineRun {
         let heard = try text(of: source, locale: localeOverride)
+        if heard.cancelled {
+            throw SpeechError(message: "Cancelled. The original was not changed.")
+        }
         let trimmed = heard.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw SpeechError(message: "No speech was found in \(source.lastPathComponent). Nothing was written.")
@@ -262,12 +265,12 @@ enum SpeechEngine {
 
     /// The transcript of a recording or of a video's soundtrack, and whether the recogniser
     /// ran out of its time budget with work still unfinished (the text is then partial).
-    static func text(of url: URL, locale override: Locale? = nil) throws -> (text: String, timedOut: Bool, locale: String) {
+    static func text(of url: URL, locale override: Locale? = nil) throws -> (text: String, timedOut: Bool, locale: String, cancelled: Bool) {
         let chosen = resolveLocale(override: override)
         // A test hook, so the routing and the written file can be checked without the system
         // permission dialog. Named like the preset override and documented as a QA switch.
         if let fake = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_FAKE"] {
-            return (fake, false, chosen.identifier)
+            return (fake, false, chosen.identifier, false)
         }
         guard let recognizer = SFSpeechRecognizer(locale: chosen) else {
             throw SpeechError(message: "There is no speech recognition for \(chosen.identifier) on this Mac.")
@@ -310,7 +313,7 @@ enum SpeechEngine {
         // long recording timed out at the 30-second floor (found 2026-12-10).
         let budget = timeBudget(for: spoken)
         let heard = try recognise(recognizer: recognizer, request: request, budget: budget, name: url.lastPathComponent)
-        return (heard.text, heard.timedOut, chosen.identifier)
+        return (heard.text, heard.timedOut, chosen.identifier, heard.cancelled)
     }
 
     /// Runs the recogniser and waits for it, collecting each stretch so a long recording is not
@@ -318,7 +321,7 @@ enum SpeechEngine {
     private static func recognise(recognizer: SFSpeechRecognizer,
                                   request: SFSpeechRecognitionRequest,
                                   budget: TimeInterval,
-                                  name: String) throws -> (text: String, timedOut: Bool) {
+                                  name: String) throws -> (text: String, timedOut: Bool, cancelled: Bool) {
         let semaphore = DispatchSemaphore(value: 0)
         let lock = NSLock()
         var parts: [String] = []
@@ -360,7 +363,15 @@ enum SpeechEngine {
             if isFinal { settle(nil) }
         }
 
-        let timedOut = semaphore.wait(timeout: .now() + budget) == .timedOut
+        // Poll in slices: a user cancellation stops promptly instead of at the budget.
+        var timedOut = false
+        var cancelled = false
+        let deadline = Date().addingTimeInterval(budget)
+        while true {
+            if semaphore.wait(timeout: .now() + 0.25) == .success { break }
+            if CancellationToken.currentForThread?.isCancelled == true { cancelled = true; break }
+            if Date() >= deadline { timedOut = true; break }
+        }
         task.cancel()
 
         lock.lock()
@@ -368,13 +379,16 @@ enum SpeechEngine {
         let error = failure
         lock.unlock()
 
+        if cancelled {
+            return (heard, false, true)
+        }
         if timedOut {
             // Keep whatever was heard rather than writing nothing (a very long recording
             // can outrun the capped budget); the row is labelled incomplete in `transcribe`.
             guard !heard.isEmpty else {
                 throw SpeechError(message: "Nothing was transcribed from \(name) within \(Int(budget)) seconds. Nothing was written.")
             }
-            return (heard, true)
+            return (heard, true, false)
         }
         if let error, heard.isEmpty {
             if isSilence(error) {
@@ -382,7 +396,7 @@ enum SpeechEngine {
             }
             throw SpeechError(message: "Speech recognition failed on \(name): \(error.localizedDescription)")
         }
-        return (heard, false)
+        return (heard, false, false)
     }
 
     /// Whether `text` is a revised snapshot of the transcript already in `last`, rather than

@@ -87,13 +87,53 @@ struct CommandInvocation {
     }
 }
 
+/// Cooperative cancellation for the one conversion running at a time (the work queue is
+/// serial). Installed on the running thread by `ConversionRouter` so `CommandRunner` and
+/// the in-process engines can poll it without threading a parameter through every engine.
+final class CancellationToken: @unchecked Sendable {
+    private let lock = NSLock()
+    private var flag = false
+
+    var isCancelled: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return flag
+    }
+
+    func cancel() {
+        lock.lock(); flag = true; lock.unlock()
+    }
+
+    private static let threadKey = "RenameConvertCancellationToken"
+
+    static var currentForThread: CancellationToken? {
+        Thread.current.threadDictionary[threadKey] as? CancellationToken
+    }
+
+    static func installForCurrentThread(_ token: CancellationToken) {
+        Thread.current.threadDictionary[threadKey] = token
+    }
+
+    static func clearForCurrentThread() {
+        Thread.current.threadDictionary.removeObject(forKey: threadKey)
+    }
+}
+
 struct CommandResult {
     let exitCode: Int32
     let stdout: String
     let stderr: String
     let timedOut: Bool
+    let cancelled: Bool
 
-    var succeeded: Bool { exitCode == 0 && !timedOut }
+    init(exitCode: Int32, stdout: String, stderr: String, timedOut: Bool, cancelled: Bool = false) {
+        self.exitCode = exitCode
+        self.stdout = stdout
+        self.stderr = stderr
+        self.timedOut = timedOut
+        self.cancelled = cancelled
+    }
+
+    var succeeded: Bool { exitCode == 0 && !timedOut && !cancelled }
 }
 
 /// Result of one engine attempt, including every command it ran (for the QA log).
@@ -106,13 +146,15 @@ struct EngineRun {
     /// say (a copy that kept the streams, tags that were dropped).
     var note: String?
     var timedOut: Bool = false
+    var cancelled: Bool = false
 
-    var succeeded: Bool { exitCode == 0 && !timedOut }
+    var succeeded: Bool { exitCode == 0 && !timedOut && !cancelled }
 
     mutating func absorb(_ result: CommandResult) {
         if !result.stderr.isEmpty {
             stderr += result.stderr.hasSuffix("\n") ? result.stderr : result.stderr + "\n"
         }
+        if result.cancelled { cancelled = true }
         if !result.succeeded {
             exitCode = result.exitCode
             timedOut = result.timedOut

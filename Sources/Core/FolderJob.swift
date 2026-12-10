@@ -19,13 +19,14 @@ enum FolderJob {
     static let limit = 100
 
     static func run(folder: URL, modifiers: [String], router: ConversionRouter,
-                    keepOriginals: Bool = false,
+                    keepOriginals: Bool = false, cancellation: CancellationToken? = nil,
                     onRecord: ((ConversionRecord) -> Void)? = nil) -> Summary {
         var summary = Summary()
         let all = files(in: folder)
         summary.truncated = max(0, all.count - limit)
 
         for file in all.prefix(limit) {
+            if cancellation?.isCancelled == true { break }
             guard let parsed = ParsedFilename.parse(file.lastPathComponent), !parsed.hasModifiers,
                   let detected = FileSignature.detect(file),
                   ImageEngine.readable.contains(detected) else {
@@ -34,7 +35,7 @@ enum FolderJob {
                 summary.skipped += 1
                 continue
             }
-            let outcome = router.process(file, keepOriginals: keepOriginals, extraModifiers: modifiers)
+            let outcome = router.process(file, keepOriginals: keepOriginals, extraModifiers: modifiers, cancellation: cancellation)
             guard let record = outcome.record else {
                 summary.skipped += 1
                 continue

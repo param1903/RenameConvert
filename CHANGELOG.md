@@ -6,6 +6,19 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.5] — 2026-12-10
+
+### Added
+
+- **Undo on any history row.** Every conversion now records how to undo itself (where the
+  original went — Trash or kept beside the result), persisted with the history, so its row
+  offers **Undo** even after a relaunch and even when it is no longer the most recent
+  conversion. “Undo Last” still does the latest one in a click.
+- **Cancel the running conversion.** The popover’s working row has a Cancel button: the
+  running tool is stopped (or the speech recogniser cancelled), the temporary output is
+  discarded, and the original is left exactly as it was. Cancelling a folder batch stops
+  the batch and says so in its summary row.
+
 ## [0.12.4] — 2026-12-10
 
 ### Added
@@ -818,4 +831,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.2]: https://github.com/param1903/RenameConvert/compare/v0.12.1...v0.12.2
 [0.12.3]: https://github.com/param1903/RenameConvert/compare/v0.12.2...v0.12.3
 [0.12.4]: https://github.com/param1903/RenameConvert/compare/v0.12.3...v0.12.4
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.4...HEAD
+[0.12.5]: https://github.com/param1903/RenameConvert/compare/v0.12.4...v0.12.5
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.5...HEAD

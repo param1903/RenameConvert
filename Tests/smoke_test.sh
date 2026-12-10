@@ -1227,6 +1227,7 @@ cp "$TMP/base.png" "$TMP/hist2.jpg"
 OUT="$(RENAMECONVERT_HISTORY_FILE="$TMP/history.json" "$BIN" --picked "$TMP/hist2.jpg" 2>&1)"
 contains "history: a second picked conversion is recorded" "$OUT" "[SUCCESS]"
 check "history: both records survived into the file" "[[ \$(grep -o '\"sourceName\"' "$TMP/history.json" | wc -l) -eq 2 ]]"
+check "history: records carry their undo entry" "[[ \$(grep -o '\"undoTrashPath\":\"[^\"]*\"' "$TMP/history.json" | wc -l) -ge 1 ]]"
 
 echo "▸ 24/25 Media privacy and the privacy-check hook…"
 if command -v ffmpeg >/dev/null 2>&1; then

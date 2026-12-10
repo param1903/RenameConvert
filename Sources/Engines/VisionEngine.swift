@@ -25,6 +25,10 @@ struct VisionEngine {
             throw OCRError("Could not read \(url.lastPathComponent) as an image.")
         }
 
+        if CancellationToken.currentForThread?.isCancelled == true {
+            throw OCRError("Cancelled. The original was not changed.")
+        }
+
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
@@ -34,6 +38,9 @@ struct VisionEngine {
             try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         } catch {
             throw OCRError("Vision OCR failed: \(error.localizedDescription)")
+        }
+        if CancellationToken.currentForThread?.isCancelled == true {
+            throw OCRError("Cancelled. The original was not changed.")
         }
 
         let observations = (request.results ?? []).sorted { left, right in
