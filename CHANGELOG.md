@@ -6,6 +6,16 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **You can now choose the transcription language in the app.** Settings → Tools → Apple Speech
+  has a “Transcription language” picker listing the languages with an on-device model installed,
+  plus Auto (your Mac's language — English (India) on the development machine). Previously a
+  recording was always listened to in the system language, so a Hindi recording on an Indian
+  English Mac came out as English-shaped garbage. The measured language lists for speech to
+  text (8 here) and OCR (33 here, auto-detected) are in `docs/LANGUAGES.md`; Gujarati is in
+  neither on that machine.
+
 ## [0.12.1] — 2026-12-10
 
 ### Changed

@@ -493,6 +493,14 @@ planner, the engines or the format lists — it catches what a hand-written chec
   returned 0 and every recording needing >30 s of processing timed out at the floor — short suite
   samples never showed it. A timeout now returns what was heard with `EngineRun.note` marking the
   transcript incomplete, instead of discarding it.
+- **The transcription language is a user choice, not just the system locale (picker added
+  2026-12-10).** Priority in `SpeechEngine.locale`: `RENAMECONVERT_SPEECH_LOCALE` env pin (QA),
+  then the saved Settings → Tools picker choice (`speechLocale` defaults key, only while its
+  model is installed), then automatic (system, else same-language first). There is no per-file
+  detection — the recogniser is built for one locale. Measured 2026-12-10 on macOS 27.2.1:
+  speech on-device models = en-ID/en-IN/en-PH/en-SA/en-US/hi-IN/hi-IN-translit/zh-CN (8 of 62
+  offered); Vision OCR auto-detects 33 languages (incl. hi-IN/mr-IN, no gu-IN). Full lists in
+  `docs/LANGUAGES.md`; Gujarati is in neither list on that Mac.
 - **Partial results are revised snapshots, not appends.** A punctuation/wording revision ("you" →
   "you,") breaks the prefix chain; `SpeechEngine.revises` treats a snapshot as a revision (replace)
   when it keeps ≥80% of the length and shares a ≥20-char common prefix or suffix, otherwise as a new
@@ -714,6 +722,16 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — speech language picker + LANGUAGES.md (on main, not yet released)** — Settings →
+  Tools → Apple Speech now has a “Transcription language” picker (Auto = system language, or any
+  installed on-device locale; saved in the `speechLocale` defaults key). Previously every recording
+  was listened to in the system locale only (`en-IN` here), so Hindi speech came out as English —
+  the `launchctl setenv RENAMECONVERT_SPEECH_LOCALE` pin was the only workaround. `docs/LANGUAGES.md`
+  records the measured lists (speech 8 on-device, Vision OCR 33 auto-detected incl. Hindi/Marathi;
+  Gujarati in neither) and the README links to it. Suite 436 passed / 0 failed / 1 skipped (the new
+  pin check is headless; the picker choice itself is GUI-verified manually).
+  **Next:** cut v0.12.2 (DMG + release) when the user asks.
 
 - **2026-12-10 — v0.12.1 — speech timeout fix + tag email scrub** —
   a long recording renamed `.txt` failed with "Nothing was transcribed … within 30 seconds": the budget

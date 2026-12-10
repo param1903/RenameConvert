@@ -1095,6 +1095,10 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
     contains "speech: the live status has the model line" "$LIVE" "model: "
     contains "speech: the summary says whether macOS can be asked at all" "$SUMMARY" "prompt safety | "
     contains "speech: the live report says whether macOS can be asked at all" "$LIVE" "prompt: "
+    # The transcription language can be pinned (QA env; the GUI picker is the same choice saved
+    # in defaults). Without a pin this Mac reports its system language (en_…); with one it must
+    # report the pin, or a Hindi recording would silently be listened to as English.
+    contains "speech: the language pin is honoured" "$(RENAMECONVERT_SPEECH_LOCALE=hi-IN "$BIN" --speech 2>/dev/null)" "language: hi-IN"
 
     # --- The app must never be killed by asking for the permission the wrong way -------
     # macOS attributes a permission prompt to the process that started the app. A copy

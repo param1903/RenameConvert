@@ -48,14 +48,29 @@ enum SpeechEngine {
         SpeechPermissionSummary.statusName(for: authorizationStatus)
     }
 
-    /// The language to listen for. The system language is preferred, but if macOS has no
-    /// on-device model for that *region* (`en_IN` on a Mac set up in India, say) the same language
-    /// in another region (`en_US`) is used rather than refusing outright. Recognition still never
-    /// leaves the Mac either way.
+    /// Where the Settings → Tools language picker stores its choice (empty/absent = automatic).
+    static let localeDefaultsKey = "speechLocale"
+
+    /// The language to listen for. Priority: the QA environment pin, then the user's saved
+    /// choice in Settings (only while its model is still installed), then automatic — the
+    /// system language if macOS has a model for that *region* (`en_IN` on a Mac set up in
+    /// India, say), else the same language in another region (`en_US`) rather than refusing
+    /// outright. Recognition still never leaves the Mac either way. There is no per-file
+    /// language detection: the recogniser is created for one locale, so a Hindi recording on
+    /// an Indian-English Mac needs the picker (or the pin), not hope.
     static var locale: Locale {
         if let tag = ProcessInfo.processInfo.environment["RENAMECONVERT_SPEECH_LOCALE"] {
             return Locale(identifier: tag)
         }
+        if let saved = UserDefaults.standard.string(forKey: localeDefaultsKey), !saved.isEmpty {
+            let chosen = Locale(identifier: saved)
+            if onDevice(chosen) { return chosen }
+        }
+        return automaticLocale
+    }
+
+    /// The language automatic selection would pick — shown in the picker's "Auto" entry.
+    static var automaticLocale: Locale {
         let system = Locale.current
         if onDevice(system) { return system }
         let code = system.language.languageCode?.identifier ?? "en"

@@ -163,7 +163,9 @@ writer, so the frame is taken as a PNG and ImageMagick writes the picture.
 
 A photo cannot become a **`.md`**, **`.markdown`** or **`.txt`** file by itself: those are text, and
 the picture has no text to give. The app says so and points at `+ocr` — `scan+ocr.txt` reads the
-words out of the picture with Apple Vision instead.
+words out of the picture with Apple Vision instead. OCR detects the language automatically
+(33 languages on the machine this was measured on, including Hindi and Marathi — but not
+Gujarati); see [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 **LaTeX is a target, not a source.** Pandoc cannot *read* LaTeX, so a `.tex` file can only be
 written. A LaTeX file renamed to anything else — even `.md` — is refused in one plain sentence
@@ -221,6 +223,13 @@ on-device model is not installed is refused with where to get it, rather than be
 — recognition is *forced* to stay on-device. macOS already had an on-device model for this Mac's
 language (English), so no setup was needed here; you can check with `RenameConvert --speech` and
 list the installed languages with `RenameConvert --speech languages`.
+
+**Which language it listens in is your choice:** Settings → Tools → Apple Speech →
+“Transcription language”. The default is **Auto** — your Mac's language (English (India) on the
+machine this was measured on). A recording is listened to in exactly one language, chosen before
+it starts: a Hindi recording needs Hindi picked first, or it is heard as English. Only languages
+with an on-device model installed on your Mac are offered (8 here, including Hindi and Mandarin
+Chinese); the full list, and OCR's, is in [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 You can also ask for the permission yourself, before the first recording: **Settings → Tools →
 Apple Speech → "Allow speech…"**. The button shows what macOS currently says, whether the

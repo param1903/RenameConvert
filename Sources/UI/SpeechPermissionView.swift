@@ -15,9 +15,33 @@ final class SpeechPermissionModel: ObservableObject {
     @Published private(set) var isAsking: Bool = false
     /// A note for the row: the user backed out, or macOS did not grant it.
     @Published private(set) var notice: String?
+    /// On-device locales the picker can offer (loaded lazily in `refresh`).
+    @Published private(set) var locales: [Locale] = []
+    /// What automatic selection would pick — the picker's "Auto" entry.
+    @Published private(set) var automaticID: String = ""
+    /// The saved choice (`""` = automatic). Persisted by `selectLocale`.
+    @Published private(set) var selectedLocaleID: String = ""
 
     init() {
         status = SpeechEngine.authorizationStatus
+        selectedLocaleID = UserDefaults.standard.string(forKey: SpeechEngine.localeDefaultsKey) ?? ""
+    }
+
+    /// Save a language choice (empty = automatic) and re-read which model it now needs.
+    func selectLocale(_ identifier: String) {
+        guard identifier != selectedLocaleID else { return }
+        selectedLocaleID = identifier
+        if identifier.isEmpty {
+            UserDefaults.standard.removeObject(forKey: SpeechEngine.localeDefaultsKey)
+        } else {
+            UserDefaults.standard.set(identifier, forKey: SpeechEngine.localeDefaultsKey)
+        }
+        refresh()
+    }
+
+    /// The display name for a locale in the system's language, or the identifier itself.
+    func name(for locale: Locale) -> String {
+        Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
     }
 
     /// Reads the permission and the language model again.
@@ -26,10 +50,14 @@ final class SpeechPermissionModel: ObservableObject {
             let chosen = SpeechEngine.locale
             let ready = SpeechEngine.onDevice(chosen)
             let current = SpeechEngine.authorizationStatus
+            let installed = self.locales.isEmpty ? SpeechEngine.onDeviceLocales : self.locales
+            let automatic = SpeechEngine.automaticLocale.identifier
             DispatchQueue.main.async {
                 self.status = current
                 self.locale = chosen.identifier
                 self.modelReady = ready
+                self.locales = installed
+                self.automaticID = automatic
             }
         }
     }
@@ -120,6 +148,28 @@ struct SpeechPermissionRow: View {
                 }
             }
             .padding(.leading, 15)
+
+            if model.locales.count > 1 {
+                HStack(spacing: 8) {
+                    Text("Transcription language")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Picker("Transcription language", selection: Binding(
+                        get: { model.selectedLocaleID },
+                        set: { model.selectLocale($0) }
+                    )) {
+                        Text("Auto — \(model.name(for: Locale(identifier: model.automaticID)))")
+                            .tag("")
+                        ForEach(model.locales, id: \.identifier) { locale in
+                            Text(model.name(for: locale))
+                                .tag(locale.identifier)
+                        }
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                }
+                .padding(.leading, 15)
+            }
 
             HStack(spacing: 8) {
                 Button(SpeechPermissionSummary.buttonTitle(for: model.status)) { act() }
