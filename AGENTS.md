@@ -68,12 +68,30 @@ Rules of thumb:
   use SwiftUI `Settings`/`openSettings()` again.
 - `Info.plist` keeps `LSUIElement = true` **and** `NSPrincipalClass = NSApplication`
   (the latter matches other menu bar apps; without it AppKit never exposes the status item).
-- **Finder Services** live in that same plist (`NSServices`: Convert + Transcribe,
-  `public.file-url` in, nothing back) and are handled by `AppDelegate.application(_:userData:error:)`
-  in `StatusItemController.swift` — Convert feeds the picked path; Transcribe first renames a
-  recording to `name+transcribe.txt`. After installing a build that changes them, run
-  `/usr/bin/pbs -flush` so Finder picks the change up without a relogin. The About tab's update
-  check (`UpdateChecker`) is manual-only: one GitHub API request when pressed, never on launch.
+- **Finder Services** live in that same plist (`NSServices`: “Convert with RenameConvert” +
+  “Transcribe with RenameConvert” — the app name belongs in the title, or users cannot tell
+  ours from anyone else's bare “Convert” in the flat Services list and the Keyboard Shortcuts
+  pane; new services also start **unchecked** there on this macOS (Settings → Keyboard →
+  Keyboard Shortcuts → Services → Files and Folders), and Finder hides unchecked services
+  completely — the README documents the one‑time tick),
+  `public.file-url` in, nothing back) and are handled by `FinderServiceProvider` in
+  `StatusItemController.swift` (the `AppDelegate.application(_:userData:error:)` method is only
+  the fallback) — Convert feeds the picked path; Transcribe first renames a
+  recording to `name+transcribe.txt`. **The app must also set `NSApp.servicesProvider`** in
+  `applicationDidFinishLaunching`, **and each service must declare `NSPortName` plus
+  `NSSendFileTypes`** (Convert: `public.item`; Transcribe: `public.audio`/`public.movie`/
+  `public.video`): plist+provider registration alone puts the services in `pbs -dump` but
+  Finder hides the menu entries without them (hit twice 2026-12-10 — first the missing live
+  provider, then, with the provider set, the missing `NSPortName`/`NSSendFileTypes` that
+  every working service on this Mac declares; compare via `pbs -dump` or another app's
+  `Contents/Info.plist`). **Do not add an `NSSendTypes` UTI entry** (`public.file-url`):
+  with provider + port + file types all correct, Finder still hid both entries while that
+  key was present (hit again 2026-12-10, 0.12.9) — working services omit it or use legacy
+  pasteboard names (`NSURLPboardType`). After
+  installing a build that changes them, run `/System/Library/CoreServices/pbs -flush` (no
+  `/usr/bin/pbs` on this macOS) and restart Finder (`killall Finder`) — closing a Finder
+  window is not enough. The About tab's update check (`UpdateChecker`) is manual-only: one
+  GitHub API request when pressed, never on launch.
 
 ## Safety rules (never weaken these)
 
@@ -743,6 +761,62 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-10 — v0.12.13 — Transcribe service carries its .txt target** — 0.12.12's service passed
+  `transcribe` as an extra modifier but the parsed target stayed `.mp3`, so every invocation was
+  refused by ModifierRules before Speech was even asked ("+transcribe writes a text file").
+  `ConversionRouter` gained `targetExtensionOverride` (threaded through `AppState.convertPicked`),
+  and `FinderServiceProvider` dedupes identical requests within 10 s (this macOS has delivered
+  service requests twice — two identical refusal records were the tell). Suite 451 passed /
+  0 failed / 1 skipped. **Next:** Finder Sync extension (approved later item); otherwise wait
+  for the next bug.
+
+- **2026-12-10 — v0.12.12 — Transcribe service converted exactly once** — correction to 0.12.11's
+  theory: the double run was not delegate+provider delivery (removing the delegate changed
+  nothing). The Transcribe handler renamed the file on disk inside a watched folder, so the
+  watcher converted the rename *and* the handler's `convertPicked` converted it again — second
+  run failed on the destination the first had written. The handler now passes `transcribe` as
+  an extra modifier through `convertPicked` with no on-disk rename. Also: one instance per
+  bundle id (`applicationDidFinishLaunching` terminates a duplicate launch; CLI modes exit
+  before AppDelegate and are unaffected). Suite 451 passed / 0 failed / 1 skipped.
+  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
+
+- **2026-12-10 — v0.12.11 — Finder Services delivered once, not twice** — with `servicesProvider`
+  set, this macOS also called the delegate `application(_:userData:error:)` fallback, so every
+  service request ran twice (second Transcribe errored: source already renamed). The delegate
+  fallback is removed — provider‑only delivery — and the Transcribe handler now treats a missing
+  source whose `+transcribe.txt` rename already exists as done. Suite 451 passed / 0 failed /
+  1 skipped. **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
+
+- **2026-12-10 — v0.12.10 — Finder Services named + enablement documented** — after the 0.12.9
+  declaration fix the entries appeared in Keyboard Shortcuts → Services → Files and Folders as
+  bare “Convert”/“Transcribe”, unchecked (Finder hides disabled services). Titles now carry the
+  app name (“Convert with RenameConvert”, “Transcribe with RenameConvert”) and the README tells
+  users to tick both once. Suite 451 passed / 0 failed / 1 skipped.
+  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
+
+- **2026-12-10 — v0.12.9 — Finder Services: drop NSSendTypes** — with provider + `NSPortName` +
+  `NSSendFileTypes` Finder *still* hid both entries (also absent from Keyboard Shortcuts →
+  Services). Remaining diff vs Droppy (working on this Mac): our extra
+  `NSSendTypes = (public.file-url)`. Working services omit it or use legacy pasteboard names
+  (`NSURLPboardType`); the UTI string appears to veto Finder's file matching. Removed it
+  (Droppy’s exact shape), handler gained a path‑string fallback. If Finder still hides them,
+  the next suspect is the ad‑hoc signature itself (no codesigning identities on this Mac).
+  Suite 450 passed / 0 failed / 1 skipped.
+  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
+
+- **2026-12-10 — v0.12.8 — Finder Services declaration completed (NSPortName + NSSendFileTypes)** —
+  v0.12.7 set the live provider, yet Finder still hid both entries. Comparing `pbs -dump` and the
+  plists of working services (Droppy/MediaInfo/Nextpad++) showed the missing pieces: every working
+  entry declares `NSPortName` and file-type matching (`NSSendFileTypes`: `public.item` for Convert,
+  audio/movie/video for Transcribe). Declared now; suite 450 passed / 0 failed / 1 skipped.
+  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
+
+- **2026-12-10 — v0.12.7 — Finder Services actually appear in Finder** — 0.12.6 declared the
+  services and `pbs -dump` showed them registered, but Finder hid the menu entries until the app
+  set a live `NSApp.servicesProvider` (`FinderServiceProvider` with `@objc` methods named by
+  `NSMessage`; the delegate method remains as fallback). Suite 447 passed / 0 failed / 1 skipped.
+  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
+
 - **2026-12-10 — v0.12.6 — Finder Services + manual update check** — right-click a file in Finder →
   RenameConvert → Convert (same picked path) or Transcribe (renames the recording to
   `+transcribe.txt` first); About gained a manual Check for Updates button (GitHub latest-release
@@ -1163,6 +1237,10 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   3. Inspect the **bytes** that came out (`file -b`, `qpdf --show-npages`), never only the exit code.
   4. Add or extend a smoke check for the exact bug, then re-run the full suite.
   5. Confirm the installed build at `/Applications` is the new one (relaunch it).
+  6. **Before asking the user to retest, check the sample file is in Downloads** under its
+     initial name (`speech.mp3`, `hindi.mp3`, `svc-en.mp3`, `svc-pic.jpg` are kept there).
+     If a prior test consumed or trashed it, restore it yourself from the Trash renamed to
+     its initial name — never ask the user to recreate it. (User instruction 2026-12-10.)
 - Start at login uses `SMAppService.mainApp` (`LaunchAtLogin.swift`), not a LaunchAgent: macOS
   owns the item and the user can disable it in System Settings → General → Login Items. It
   needs the app in `/Applications`; errors are shown under the toggle. QA: `--login status|on|off`.
