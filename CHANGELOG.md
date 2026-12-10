@@ -6,6 +6,27 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.3] — 2026-12-10
+
+### Added
+
+- **A red failure count on the menu bar icon.** Failures since the popover was last opened show
+  as a badge beside the icon (and in its tooltip), so a failed conversion in a watched folder is
+  visible even when the sound is missed. Opening the popover clears the count.
+- **Conversion history survives relaunches.** The last 20 conversions (kept in
+  `~/Library/Application Support/RenameConvert/history.json`) are still there after a restart,
+  instead of the list starting empty every launch.
+- **A sound on/off switch** in Settings → Folders (“Play a sound when a conversion finishes”),
+  for quiet rooms and nights. On by default, as before.
+
+### Changed
+
+- **The popover’s “Copy Error Log” is now a quiet link** (red only while a failure is in the
+  list) instead of a prominent red button that was always competing with Undo and
+  Convert a File…
+- **Long row descriptions wrap instead of truncating**, notably the Apple Speech row in
+  Settings → Tools, whose “never sent to Apple” sentence was cut off mid-word.
+
 ## [0.12.2] — 2026-12-10
 
 ### Fixed
@@ -781,4 +802,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.0]: https://github.com/param1903/RenameConvert/compare/v0.11.0...v0.12.0
 [0.12.1]: https://github.com/param1903/RenameConvert/compare/v0.12.0...v0.12.1
 [0.12.2]: https://github.com/param1903/RenameConvert/compare/v0.12.1...v0.12.2
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.2...HEAD
+[0.12.3]: https://github.com/param1903/RenameConvert/compare/v0.12.2...v0.12.3
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.3...HEAD

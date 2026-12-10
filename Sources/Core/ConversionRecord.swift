@@ -21,13 +21,14 @@ extension Notification.Name {
     static let renameConvertShowPopover = Notification.Name("RenameConvertShowPopover")
 }
 
-enum ConversionStatus: String {
+enum ConversionStatus: String, Codable {
     case success
     case failed
 }
 
-struct ConversionRecord: Identifiable {
-    let id = UUID()
+/// One conversion row. Codable so AppState can persist the history across relaunches.
+struct ConversionRecord: Identifiable, Codable {
+    let id: UUID
     let date: Date
     let sourceName: String
     let destinationName: String
@@ -82,6 +83,7 @@ struct ConversionRecord: Identifiable {
         bytes: Int64 = 0
     ) -> ConversionRecord {
         ConversionRecord(
+            id: UUID(),
             date: Date(),
             sourceName: source.lastPathComponent,
             destinationName: destination?.lastPathComponent ?? source.lastPathComponent,

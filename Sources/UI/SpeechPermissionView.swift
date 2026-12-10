@@ -127,7 +127,7 @@ struct SpeechPermissionRow: View {
                 Text("Apple Speech").font(.callout.weight(.medium))
                 Text("Turns a recording's speech into text, on this Mac — the recording is never sent to Apple.")
                     .font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Text("Built in").font(.caption2).foregroundStyle(.secondary)
             }

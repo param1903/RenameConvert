@@ -217,6 +217,11 @@ Do not propose or build these again unless the user explicitly reopens them:
 The suite is considered complete. The next work is a **user-reported bug**, not more
 coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 
+**Approved for later (user-confirmed 2026-12-10, after the current feature queue):** a Finder
+Sync extension (watched-folder badges and a RenameConvert submenu inside Finder) — real work:
+a second target assembled and signed by `build_app.sh`. **Explicitly not wanted:** Hindi/
+Gujarati UI translation (the interface stays English).
+
 The **pairing matrix** (`Tests/matrix_test.sh`) is the wide net: 43 real sources × 36 targets =
 **1,548 pairs**, every one checked against the bytes that came out. Run it after any change to the
 planner, the engines or the format lists — it catches what a hand-written check will not.
@@ -722,6 +727,16 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — v0.12.3 — UI batch: failure badge, persistent history, sound toggle** — the status
+  item shows a red unread-failure count (set in `AppState.insert`, cleared when the popover opens;
+  `StatusItemController.updateBadge`); history persists last 20 records as JSON in
+  `~/Library/Application Support/RenameConvert/history.json` (`RENAMECONVERT_HISTORY_FILE` overrides
+  for QA — suite checks two `--picked` runs accumulate across relaunches, which is also why
+  `PickedCommand` waits for a record id it has not seen). “Copy Error Log” is demoted to a link
+  (red only while a failure is listed), the Speech row description wraps to two lines, and
+  Settings → Folders gained the playSounds toggle (absent key = on). Suite 439 passed / 0 failed /
+  1 skipped. **Next:** per-file speech language modifier (`+hindi`), then multi-select/drag-drop.
 
 - **2026-12-10 — v0.12.2 — speech language picker + LANGUAGES.md** — Settings →
   Tools → Apple Speech now has a “Transcription language” picker (Auto = system language, or any

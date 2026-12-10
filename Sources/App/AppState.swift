@@ -4,8 +4,9 @@ import Foundation
 @MainActor
 final class AppState: ObservableObject {
     static let shared = AppState()
-    static let maxRecords = 10
+    static let maxRecords = 20
     private static let keepKey = "keepOriginals"
+    private static let soundsKey = "playSounds"
 
     @Published private(set) var records: [ConversionRecord] = []
     @Published private(set) var tools: [ToolInfo] = []
@@ -21,6 +22,15 @@ final class AppState: ObservableObject {
     @Published var keepOriginals: Bool {
         didSet { UserDefaults.standard.set(keepOriginals, forKey: Self.keepKey) }
     }
+
+    /// Glass/Basso on finish, unless the user switches them off in Settings.
+    /// Absent key means on (the historical behaviour), so it is read by existence, not bool(forKey:).
+    @Published var playSounds: Bool = true {
+        didSet { UserDefaults.standard.set(playSounds, forKey: Self.soundsKey) }
+    }
+
+    /// Failures since the popover was last opened — shown as a badge on the menu bar icon.
+    @Published private(set) var unreadFailures = 0
 
     /// Which Settings tab is showing. The app can open a tab on purpose.
     @Published var settingsTab: SettingsTab = .folders
@@ -53,6 +63,10 @@ final class AppState: ObservableObject {
         let backup = BackupManager()
         self.watchedFolders = FolderCatalog.load()
         self.keepOriginals = UserDefaults.standard.bool(forKey: Self.keepKey)
+        if UserDefaults.standard.object(forKey: Self.soundsKey) != nil {
+            self.playSounds = UserDefaults.standard.bool(forKey: Self.soundsKey)
+        }
+        self.records = Self.loadHistory()
         self.resolver = resolver
         self.backup = backup
         self.router = ConversionRouter(resolver: resolver, backup: backup, outputs: outputs)
@@ -152,9 +166,9 @@ final class AppState: ObservableObject {
                 self.endWorking()
                 // A batch that had any failure is a failure sound, even if most files worked:
                 // the point is to hear that something needs attention.
-                if summary.failed > 0 {
+                if self.playSounds, summary.failed > 0 {
                     NSSound(named: "Basso")?.play()
-                } else if summary.converted > 0 {
+                } else if self.playSounds, summary.converted > 0 {
                     NSSound(named: "Glass")?.play()
                 }
                 // The modifier is consumed like it is on a file — but never rename a folder
@@ -201,7 +215,7 @@ final class AppState: ObservableObject {
         insert(record)
         // Glass is the bright success chime; Basso is the low macOS alert. They have to be
         // distinguishable without looking at the menu bar.
-        if !isPaused {
+        if !isPaused, playSounds {
             NSSound(named: record.isSuccess ? "Glass" : "Basso")?.play()
         }
     }
@@ -209,6 +223,8 @@ final class AppState: ObservableObject {
     func insert(_ record: ConversionRecord) {
         records.insert(record, at: 0)
         records = Array(records.prefix(Self.maxRecords))
+        if !record.isSuccess { unreadFailures += 1 }
+        saveHistory()
         // QA switch: append every row where a suite (or a person) can read it. Used when a
         // conversion fails inside the app and the popover is not at hand.
         if let path = ProcessInfo.processInfo.environment["RENAMECONVERT_QA_LOG"] {
@@ -224,7 +240,41 @@ final class AppState: ObservableObject {
     }
 
     /// Empties the history list. "Undo Last" keeps working — it is a separate safety net.
-    func clearRecords() { records = [] }
+    func clearRecords() {
+        records = []
+        saveHistory()
+    }
+
+    /// Opening the popover is how failures get read; the menu bar badge clears then.
+    func markFailuresRead() {
+        if unreadFailures > 0 { unreadFailures = 0 }
+    }
+
+    // MARK: - Persistent history (previous sessions' rows survive a relaunch)
+
+    /// Where the history lives. The override exists for QA, so picked-mode checks never
+    /// read or write the user's real history file.
+    private static func historyURL() -> URL {
+        if let path = ProcessInfo.processInfo.environment["RENAMECONVERT_HISTORY_FILE"] {
+            return URL(fileURLWithPath: path)
+        }
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("RenameConvert/history.json")
+    }
+
+    private static func loadHistory() -> [ConversionRecord] {
+        guard let data = try? Data(contentsOf: historyURL()),
+              let saved = try? JSONDecoder().decode([ConversionRecord].self, from: data) else { return [] }
+        return Array(saved.prefix(maxRecords))
+    }
+
+    private func saveHistory() {
+        let url = Self.historyURL()
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(records) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
 
     func undoLast() {
         guard let entry = lastUndo else { return }

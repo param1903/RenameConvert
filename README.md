@@ -387,8 +387,11 @@ Converting should never cost you a file.
 Click the menu bar icon for the last few conversions, a pause switch, undo, the
 error log, and **Convert a File...** for a file whose name already looks right.
 Click any history row to show the result in Finder; a failed row offers **Retry**, and **Clear All** empties the list (Undo Last keeps working).
+The icon carries a red count while failures sit unread — opening the popover clears it — and
+the last 20 conversions are kept across relaunches.
 
 A successful conversion plays the short **Glass** chime; a failure plays the low **Basso** alert, so you can tell what happened without looking at the menu bar.
+Both sounds can be switched off in Settings → Folders.
 
 **Settings** has four tabs:
 

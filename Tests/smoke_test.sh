@@ -1190,6 +1190,19 @@ else
     skip "speech to text (say could not make a fixture)"
 fi
 
+# --- Persistent history: conversion rows survive relaunches -------------------
+# RENAMECONVERT_HISTORY_FILE points AppState at the suite's own file, so the user's
+# real history is never read or written here. Two separate --picked processes must
+# accumulate: the second run starts with the first row already loaded, which is also
+# why --picked waits for a record id it has not seen before.
+cp "$TMP/base.png" "$TMP/hist1.jpg"
+OUT="$(RENAMECONVERT_HISTORY_FILE="$TMP/history.json" "$BIN" --picked "$TMP/hist1.jpg" 2>&1)"
+contains "history: a picked conversion is recorded" "$OUT" "[SUCCESS]"
+cp "$TMP/base.png" "$TMP/hist2.jpg"
+OUT="$(RENAMECONVERT_HISTORY_FILE="$TMP/history.json" "$BIN" --picked "$TMP/hist2.jpg" 2>&1)"
+contains "history: a second picked conversion is recorded" "$OUT" "[SUCCESS]"
+check "history: both records survived into the file" "[[ \$(grep -o '\"sourceName\"' "$TMP/history.json" | wc -l) -eq 2 ]]"
+
 echo "▸ 24/25 Media privacy and the privacy-check hook…"
 if command -v ffmpeg >/dev/null 2>&1; then
     # A recording carrying the things that identify a person: a title, an artist, a comment, a

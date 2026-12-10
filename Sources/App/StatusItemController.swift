@@ -31,14 +31,37 @@ final class StatusItemController: NSObject {
         )
 
         observer = state.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.updateTooltip() }
+            DispatchQueue.main.async { self?.updateChrome() }
         }
         showObserver = NotificationCenter.default.addObserver(
             forName: .renameConvertShowPopover, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.showPopover() }
         }
+        updateChrome()
+    }
+
+    private func updateChrome() {
         updateTooltip()
+        updateBadge()
+    }
+
+    /// A red count beside the icon while failures sit unread — the popover opening clears it.
+    /// Without it, a failure in a watched folder is only a sound and a row nobody may open.
+    private func updateBadge() {
+        guard let button = statusItem.button else { return }
+        let failures = state.unreadFailures
+        if failures > 0 {
+            let text = failures > 9 ? "9+" : "\(failures)"
+            button.attributedTitle = NSAttributedString(string: text, attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .bold),
+                .foregroundColor: NSColor.systemRed
+            ])
+            button.imagePosition = .imageLeading
+        } else {
+            button.attributedTitle = NSAttributedString(string: "")
+            button.imagePosition = .imageOnly
+        }
     }
 
     /// Hover text: the name plus what is being watched, so the icon is never anonymous.
@@ -54,7 +77,8 @@ final class StatusItemController: NSObject {
             watching = "watching \(names[0]) and \(names.count - 1) more"
         }
         let paused = state.isPaused ? " · paused" : ""
-        button.toolTip = "RenameConvert — \(watching)\(paused)"
+        let failures = state.unreadFailures > 0 ? " · \(state.unreadFailures) failed — click to view" : ""
+        button.toolTip = "RenameConvert — \(watching)\(paused)\(failures)"
     }
 
     @objc private func togglePopover() {
@@ -69,6 +93,8 @@ final class StatusItemController: NSObject {
     /// so a file converted in another folder never looks like nothing happened.
     func showPopover() {
         guard let button = statusItem.button, !popover.isShown else { return }
+        state.markFailuresRead()
+        updateBadge()
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }

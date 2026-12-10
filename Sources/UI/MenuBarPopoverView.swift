@@ -71,8 +71,8 @@ struct MenuBarPopoverView: View {
                 } label: {
                     Label("Copy Error Log", systemImage: "doc.on.doc.fill")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(.link)
+                .foregroundStyle(hasFailure ? Color.red : Color.secondary)
                 .help("Copy a full report — file paths, commands run, exit codes, stderr — to the clipboard")
             }
         }
@@ -151,6 +151,9 @@ struct MenuBarPopoverView: View {
     }
 
     // MARK: - Text
+
+    /// The error log is a quiet link until an actual failure makes it worth noticing.
+    private var hasFailure: Bool { state.records.contains { !$0.isSuccess } }
 
     private var statusLine: String {
         if let error = state.watcherError { return "⚠︎ \(error)" }

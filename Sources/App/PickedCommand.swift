@@ -16,13 +16,16 @@ enum PickedCommand {
             return 2
         }
         let state = AppState.shared
+        // History now survives relaunches, so `records.first` may be an old row — wait for
+        // a record produced by this run, not merely the first one in the list.
+        let knownIDs = Set(state.records.map(\.id))
         state.convertPicked(url, reveal: false)
         // A long recording's transcription legitimately takes minutes; 120s used to give up
         // on it here even though the watcher path (the same engine) had no such limit.
         let deadline = Date().addingTimeInterval(900)
         while Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-            if let record = state.records.first {
+            if let record = state.records.first(where: { !knownIDs.contains($0.id) }) {
                 print("[\(record.status.rawValue.uppercased())] \(record.sourceName) → \(record.destinationName)")
                 print("engine: \(record.engine)")
                 print("result: \(record.message)")

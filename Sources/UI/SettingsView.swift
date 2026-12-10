@@ -112,6 +112,15 @@ struct SettingsView: View {
             }
             .toggleStyle(.checkbox)
 
+            Toggle(isOn: $state.playSounds) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Play a sound when a conversion finishes").font(.callout)
+                    Text("Glass for success, Basso for failure. Turn this off at night or in quiet rooms.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.checkbox)
+
             Text("""
             • photo.heic → photo.jpg converts to JPEG.
             • photo.jpg → photo+min.jpg strips metadata and compresses.
