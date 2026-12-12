@@ -773,6 +773,13 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-12 — v0.12.18 — Finder Sync items grouped in a submenu** — Finder flattens a bare
+  menu returned by `menu(for:)`, so in 0.12.17 Convert…/Transcribe appeared as separate
+  top-level context-menu entries (user screenshot). They now sit inside a
+  `RenameConvert` submenu item (`item.submenu =`); the suite checks the appex binary
+  references `setSubmenu:` so the flattening can't silently return. Suite 479 passed /
+  0 failed / 1 skipped (twice). **Next:** wait for the user's next bug or request.
+
 - **2026-12-10 — v0.12.17 — Finder Sync extension** — an `.appex` (compiled directly by
   `build_app.sh` with swiftc against FinderSync.framework, embedded in `Contents/PlugIns`,
   signed before the outer signature) badges items in watched folders and adds a RenameConvert

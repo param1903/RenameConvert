@@ -6,6 +6,15 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.18] — 2026-12-12
+
+### Fixed
+
+- **Finder Sync items now sit under a RenameConvert submenu.** Finder flattens a bare menu
+  returned by a Finder Sync extension, so in 0.12.17 Convert… and Transcribe appeared as
+  separate top-level entries in the context menu. They are now wrapped in a submenu item,
+  so right-clicking a file shows **RenameConvert → Convert… / Transcribe** as intended.
+
 ## [0.12.17] — 2026-12-10
 
 ### Added
@@ -988,4 +997,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.15]: https://github.com/param1903/RenameConvert/compare/v0.12.14...v0.12.15
 [0.12.16]: https://github.com/param1903/RenameConvert/compare/v0.12.15...v0.12.16
 [0.12.17]: https://github.com/param1903/RenameConvert/compare/v0.12.16...v0.12.17
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.17...HEAD
+[0.12.18]: https://github.com/param1903/RenameConvert/compare/v0.12.17...v0.12.18
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.18...HEAD

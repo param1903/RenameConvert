@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="RenameConvert"
-VERSION="0.12.17"
+VERSION="0.12.18"
 BUNDLE_ID="com.param.renameconvert"
 EXT_ID="com.param.renameconvert.finderSync"
 MIN_MACOS="14.0"

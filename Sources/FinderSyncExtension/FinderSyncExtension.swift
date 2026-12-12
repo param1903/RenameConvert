@@ -60,17 +60,25 @@ final class FinderSyncExtension: FIFinderSync {
         }
         guard !files.isEmpty else { return nil }
 
-        let menu = NSMenu(title: "RenameConvert")
+        // Finder flattens a bare returned menu into the context menu, so the items
+        // must sit inside a submenu item to appear grouped under “RenameConvert”
+        // (seen flat in the menu 2026-12-12 — a menu title alone is not enough).
+        let submenu = NSMenu(title: "RenameConvert")
         let convertItem = NSMenuItem(title: "Convert…", action: #selector(convertAction(_:)), keyEquivalent: "")
         convertItem.target = self
-        menu.addItem(convertItem)
+        submenu.addItem(convertItem)
 
         let transcribeItem = NSMenuItem(title: "Transcribe", action: #selector(transcribeAction(_:)), keyEquivalent: "")
         transcribeItem.target = self
         transcribeItem.isEnabled = files.contains {
             Self.mediaExtensions.contains($0.pathExtension.lowercased())
         }
-        menu.addItem(transcribeItem)
+        submenu.addItem(transcribeItem)
+
+        let item = NSMenuItem(title: "RenameConvert", action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        let menu = NSMenu(title: "RenameConvert")
+        menu.addItem(item)
         return menu
     }
 
