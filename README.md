@@ -72,6 +72,14 @@ Folder modifiers describe a **picture**, so only picture modifiers are accepted:
 `+300kb`, `+2mb`). A format name such as `holiday+jpg` is refused — a folder
 holds mixed kinds, and one extension cannot be right for all of them.
 
+### Try it with demo files
+
+The disk image includes a **Try RenameConvert** folder with a small set of sample files — a HEIC photo, a scanned invoice, a short clip, a song, a Markdown note, and a spoken voice memo — generated on the spot, nothing downloaded. Copy them into a watched folder and rename them: `holiday.heic` → `holiday.jpg`, `invoice-scan.png` → `invoice-scan+ocr.txt`, `clip.mov` → `clip+mute.mp4`, `voice-note.m4a` → `voice-note.txt`. You can regenerate them any time from a checkout:
+
+```bash
+./Scripts/make_demo_files.sh [folder]   # default: ~/Desktop/Try RenameConvert
+```
+
 ## Install
 
 ### Download

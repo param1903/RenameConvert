@@ -773,6 +773,15 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-12 — v0.12.19 — demo files to try** — `Scripts/make_demo_files.sh` generates a
+  small friendly set (HEIC photo, OCR scan, short clip, song, Markdown note, spoken voice
+  memo; Forge "Try" folder pattern, nothing downloaded), staged into the DMG as
+  **Try RenameConvert** and verified inside the mounted image; README/website mention it.
+  Also today, at the user's request: ten older GitHub DMG releases deleted (tags stay) and
+  the publishing rules amended — keep the latest three releases on the page, and don't cut a
+  DMG release for every small change. Suite 486 passed / 0 failed / 1 skipped (twice).
+  **Next:** wait for the user's next bug or request.
+
 - **2026-12-12 — v0.12.18 — Finder Sync items grouped in a submenu** — Finder flattens a bare
   menu returned by `menu(for:)`, so in 0.12.17 Convert…/Transcribe appeared as separate
   top-level context-menu entries (user screenshot). They now sit inside a
@@ -1244,8 +1253,11 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   Secret scanning and push protection are on (free for public repos). The 29 pre-v0.11.0 releases
   were converted to **drafts** on 2026-12-09, then **deleted outright on 2026-12-10** at the user's
   request (their DMG/zip attachments are gone; all 35 `v*` tags remain, so each old version's
-  source archive is still downloadable from its tag). The Releases page now lists only the six
-  published releases, newest first, for owner and public alike.
+  source archive is still downloadable from its tag). **The Releases page stays short**
+  (user instruction 2026-12-12): keep at most the **latest three** GitHub releases and delete
+  the rest (`gh release delete <tag>`, tags stay). On 2026-12-12 ten older DMG releases
+  (v0.11.0–v0.12.16) were deleted at the user's request — "it looks very ugly" — leaving
+  v0.12.17/v0.12.18 (plus v0.12.19 the same day).
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
 - **Updating the installed app is part of every release and every fix install (standing user
@@ -1254,10 +1266,13 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   (`CFBundleShortVersionString` on `/Applications/RenameConvert.app` plus a fresh pid/start time)
   before telling the user the system copy is updated. Never leave a previous build running while
   reporting an update done — a stale install is the classic "still shows the old version" bug.
-- **Patch releases are automatic — do not ask each time (standing user instruction,
-  2026-12-10).** When a fix lands on `main` with the suite green, bump the patch version, update
-  the changelog and progress log, build and self-verify the DMG locally, tag, push, and publish
-  the GitHub Release in the same session. **Local builds are authoritative** (user instruction,
+- **Patch versions are automatic — do not ask each time (standing user instruction,
+  2026-12-10, amended 2026-12-12).** When a fix lands on `main` with the suite green, bump the
+  patch version, update the changelog and progress log, install the new build locally, tag and
+  push in the same session. **Publish a GitHub Release with a DMG only when the change is
+  worth a download** (a feature or milestone, or several small fixes accumulated) — not for
+  every small change; after publishing, delete older releases so the page keeps the latest
+  three (see above). **Local builds are authoritative** (user instruction,
   2026-12-10): do not trigger GitHub test builds routinely — `build.yml` no longer runs on
   release tags (manual dispatch only — all autoruns disabled 2026-12-10 at user instruction),
   and pushing code to `main` is always fine because it triggers nothing. The pairing matrix is

@@ -650,6 +650,20 @@ fi
 check "the disk image exists ($(du -h "$DMG" 2>/dev/null | cut -f1 | tr -d ' '))" "[[ -s '$DMG' ]]"
 contains "the disk image is compressed" "$(hdiutil imageinfo "$DMG" 2>/dev/null | grep -c 'UDZO')" "1"
 contains "the disk image is not left mounted" "$(hdiutil info | grep -c "RenameConvert ${VERSION_IN_SCRIPT}")" "0"
+# Demo files: generated on the spot, and the bytes must be what the names claim.
+DEMO_DIR="$TMP/demos"
+if ./Scripts/make_demo_files.sh "$DEMO_DIR" >"$TMP/demos.log" 2>&1; then
+    ok "demo files generate"
+else
+    bad "demo files generate"
+    tail -5 "$TMP/demos.log" | sed 's/^/      /'
+fi
+contains "demo photo is really HEIC" "$(file -b "$DEMO_DIR/holiday.heic" 2>/dev/null)" "HEIF"
+contains "demo scan is a PNG" "$(file -b "$DEMO_DIR/invoice-scan.png" 2>/dev/null)" "PNG image"
+contains "demo clip is a QuickTime movie" "$(file -b "$DEMO_DIR/clip.mov" 2>/dev/null)" "QuickTime"
+contains "demo song is WAVE audio" "$(file -b "$DEMO_DIR/song.wav" 2>/dev/null)" "WAVE audio"
+contains "demo voice memo is M4A audio" "$(file -b "$DEMO_DIR/voice-note.m4a" 2>/dev/null)" "M4A"
+check "demo note exists" "[[ -s '$DEMO_DIR/notes.md' ]]"
 magick -size 800x600 gradient:red-blue "$TMP/timed.png" 2>/dev/null
 cp "$TMP/timed.png" "$TMP/timed.jpg"
 START="$(python3 -c 'import time;print(time.time())')"

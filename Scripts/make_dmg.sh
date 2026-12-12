@@ -42,10 +42,18 @@ Rename a file and it becomes what you called it:
     clip.mov      ->  clip+720p.mp4
     notes.md      ->  notes.pdf
 
+Not sure what to try? The "Try RenameConvert" folder in this window holds
+sample files (a photo, a scan, a clip, a song, a note, a voice memo). Copy
+them into a folder you tick in Settings, then rename them there.
+
 Originals are moved to the Trash, never deleted. Nothing leaves your Mac.
 
 Requires macOS 14 or later on Apple silicon.
 TEXT
+
+# Sample files to try, generated on the spot (see Scripts/make_demo_files.sh).
+echo "▸ Adding demo files…"
+./Scripts/make_demo_files.sh "$ROOT/Try RenameConvert" >/dev/null
 
 echo "▸ Creating the disk image…"
 rm -f "$OUT"
@@ -61,6 +69,9 @@ hdiutil attach -quiet -nobrowse -readonly -mountpoint "$MOUNT" "$OUT"
     echo "✗ The app is missing from the mounted image."; exit 1; }
 [[ -L "$MOUNT/Applications" ]] || { echo "✗ The Applications shortcut is missing."; exit 1; }
 [[ -f "$MOUNT/Open Me First.txt" ]] || { echo "✗ The note is missing."; exit 1; }
+[[ -f "$MOUNT/Try RenameConvert/notes.md" ]] || { echo "✗ The demo files are missing from the mounted image."; exit 1; }
+[[ -f "$MOUNT/Try RenameConvert/holiday.heic" ]] || { echo "✗ The demo photo is missing from the mounted image."; exit 1; }
+[[ -f "$MOUNT/Try RenameConvert/voice-note.m4a" ]] || { echo "✗ The demo voice memo is missing from the mounted image."; exit 1; }
 INSIDE="$("$MOUNT/RenameConvert.app/Contents/MacOS/RenameConvert" --tools 2>&1 | head -1)"
 [[ -n "$INSIDE" ]] || { echo "✗ The app inside the image does not run."; exit 1; }
 codesign --verify --verbose=2 "$MOUNT/RenameConvert.app" 2>&1 | sed 's/^/   /'

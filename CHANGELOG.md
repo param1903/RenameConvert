@@ -6,6 +6,15 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.19] — 2026-12-12
+
+### Added
+
+- **Demo files to try.** The disk image now includes a **Try RenameConvert** folder: a HEIC
+  photo, a scanned invoice, a short clip, a song, a Markdown note, and a spoken voice memo,
+  generated on the spot (nothing downloaded). Copy them into a watched folder and rename
+  them to convert. Regenerate any time with `./Scripts/make_demo_files.sh [folder]`.
+
 ## [0.12.18] — 2026-12-12
 
 ### Fixed
@@ -998,4 +1007,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.16]: https://github.com/param1903/RenameConvert/compare/v0.12.15...v0.12.16
 [0.12.17]: https://github.com/param1903/RenameConvert/compare/v0.12.16...v0.12.17
 [0.12.18]: https://github.com/param1903/RenameConvert/compare/v0.12.17...v0.12.18
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.18...HEAD
+[0.12.19]: https://github.com/param1903/RenameConvert/compare/v0.12.18...v0.12.19
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.19...HEAD
