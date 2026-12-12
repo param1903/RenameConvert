@@ -636,6 +636,7 @@ contains "extension declares MacOSX support (pluginkit filters extensions withou
 check "extension enters through _NSExtensionMain (a plain main exits before pluginkit can use it)" "nm '$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex/Contents/MacOS/RenameConvertFinderSync' 2>/dev/null | grep -q 'U _NSExtensionMain'"
 check "extension is sandboxed (pluginkit hides unsandboxed appexes here)" "codesign -d --entitlements - '$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex' 2>/dev/null | grep -A2 'com.apple.security.app-sandbox' | grep -q true"
 check "extension groups items in a submenu (Finder flattens a bare returned menu)" "strings '$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex/Contents/MacOS/RenameConvertFinderSync' 2>/dev/null | grep -q 'setSubmenu:'"
+contains "extension has its own display name (Activity Monitor distinguishes it from the app)" "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex/Contents/Info.plist" 2>/dev/null)" "RenameConvert Finder Extension"
 contains "main app registers the renameconvert URL scheme" "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "renameconvert"
 check "ad-hoc signature verifies" "codesign --verify --deep --strict '$BUNDLE' >/dev/null 2>&1"
 contains "bundled binary runs" "$("$BUNDLE/Contents/MacOS/RenameConvert" --tools 2>&1 | head -1)" "magick="

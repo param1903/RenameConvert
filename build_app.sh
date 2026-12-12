@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="RenameConvert"
-VERSION="0.12.19"
+VERSION="0.12.20"
 BUNDLE_ID="com.param.renameconvert"
 EXT_ID="com.param.renameconvert.finderSync"
 MIN_MACOS="14.0"
@@ -70,7 +70,7 @@ cat > "${APPEX}/Contents/Info.plist" <<EXTPLIST
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>${APP_NAME}</string>
+    <string>${APP_NAME} Finder Extension</string>
     <key>CFBundleExecutable</key>
     <string>RenameConvertFinderSync</string>
     <key>CFBundleIdentifier</key>

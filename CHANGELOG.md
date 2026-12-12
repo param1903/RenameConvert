@@ -6,6 +6,14 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.20] — 2026-12-13
+
+### Fixed
+
+- **The Finder extension has its own name in Activity Monitor.** It previously appeared as a
+  second "RenameConvert" row next to the main app. The extension bundle now displays as
+  "RenameConvert Finder Extension", so the two processes are easy to tell apart.
+
 ## [0.12.19] — 2026-12-12
 
 ### Added
@@ -758,4 +766,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.0]: https://github.com/param1903/RenameConvert/compare/v0.11.0...v0.12.0
 [0.12.18]: https://github.com/param1903/RenameConvert/compare/v0.12.0...v0.12.18
 [0.12.19]: https://github.com/param1903/RenameConvert/compare/v0.12.18...v0.12.19
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.19...HEAD
+[0.12.20]: https://github.com/param1903/RenameConvert/compare/v0.12.19...v0.12.20
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.20...HEAD
