@@ -151,6 +151,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// Finder Sync extension requests arrive as `renameconvert://service?action=…&file=…`
+    /// URLs (see FinderServiceProvider). Same conversions as the Services entries.
+    func application(_ app: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme?.lowercased() == "renameconvert" {
+            guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  components.host == "service" else { continue }
+            let items = components.queryItems ?? []
+            let action = items.first { $0.name == "action" }?.value ?? "convert"
+            let files = items.filter { $0.name == "file" }
+                .compactMap { $0.value }
+                .map { URL(fileURLWithPath: $0) }
+                .filter { (try? $0.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]))?.isDirectory != true }
+            guard !files.isEmpty else { continue }
+            if action == "transcribe" {
+                for (file, message) in FinderServiceProvider.transcribeFiles(files) {
+                    AppState.shared.insert(ConversionRecord.make(
+                        source: file, destination: nil, engine: SpeechEngine.displayName,
+                        status: .failed, message: message))
+                }
+            } else if !FinderServiceProvider.presentChooser(for: files) {
+                AppState.shared.insert(ConversionRecord.make(
+                    source: files[0], destination: nil, engine: "Finder Sync", status: .failed,
+                    message: "RenameConvert cannot convert \(files[0].lastPathComponent) to another format."))
+            }
+        }
+    }
+
     // NOTE: no `application(_:userData:error:)` delegate fallback here — delivery is
     // provider-only (see FinderServiceProvider), so each request is handled exactly once.
 }
@@ -164,7 +191,7 @@ final class FinderServiceProvider: NSObject {
     /// The last request handled, so a duplicate delivery of the same request (this macOS
     /// has been observed to deliver service invocations twice) converts exactly once.
     private var lastRequest: (key: String, at: Date)?
-    private let chooser = FormatChooser()
+    static let sharedChooser = FormatChooser()
 
     @objc func renameConvertService(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
         handle(pboard: pboard, transcribe: false, error: error)
@@ -198,43 +225,54 @@ final class FinderServiceProvider: NSObject {
         lastRequest = (fingerprint, Date())
 
         if transcribe {
-            // Do NOT rename the file on disk first: in a watched folder the watcher would
-            // convert the renamed file as well, and the second run fails on the destination
-            // that the first just wrote (hit 2026-12-10). The transcribe modifier and the
-            // .txt target travel with the picked conversion instead, and identical
-            // requests within 10 s are treated as one delivery (see `lastRequest`).
+            for (_, message) in Self.transcribeFiles(files) {
+                error?.pointee = message as NSString
+            }
+        } else if !Self.presentChooser(for: files) {
+            error?.pointee = "RenameConvert cannot convert \(files[0].lastPathComponent) to another format." as NSString
+        }
+    }
+
+    /// Transcribe each file through the picked path with the modifier + .txt target
+    /// travelling along (never an on-disk rename: in a watched folder the watcher would
+    /// also convert the renamed file, and the second run fails on the destination the
+    /// first just wrote — hit 2026-12-10). Returns per-file plain-language errors.
+    static func transcribeFiles(_ files: [URL]) -> [(URL, String)] {
+        var errors: [(URL, String)] = []
+        for url in files {
+            if !FileManager.default.fileExists(atPath: url.path) {
+                errors.append((url, "\(url.lastPathComponent) no longer exists."))
+                continue
+            }
+            let detected = FileSignature.detect(url)
+            guard let detected, MediaEngine.readable.contains(detected) else {
+                errors.append((url, "\(url.lastPathComponent) is not a recording RenameConvert can transcribe."))
+                continue
+            }
+            AppState.shared.convertPicked(url, modifiers: ["transcribe"], targetExtension: "txt")
+        }
+        return errors
+    }
+
+    /// Offer only what every selected file can become (the planner confirms each pairing),
+    /// then convert the pick. Returns false when no format is reachable for the selection.
+    @discardableResult
+    static func presentChooser(for files: [URL]) -> Bool {
+        guard !files.isEmpty else { return false }
+        var options = FormatChooser.supportedOptions(for: files[0])
+        if files.count > 1 {
+            let common = Set(files.dropFirst().flatMap { FormatChooser.supportedOptions(for: $0).map(\.ext) })
+            options = options.filter { common.contains($0.ext) }
+        }
+        guard !options.isEmpty else { return false }
+        sharedChooser.choose(fileName: files[0].lastPathComponent, fileCount: files.count, options: options) { option in
+            guard let option else { return }
             for url in files {
-                if !FileManager.default.fileExists(atPath: url.path) {
-                    error?.pointee = "\(url.lastPathComponent) no longer exists." as NSString
-                    continue
-                }
-                let detected = FileSignature.detect(url)
-                guard let detected, MediaEngine.readable.contains(detected) else {
-                    error?.pointee = "\(url.lastPathComponent) is not a recording RenameConvert can transcribe." as NSString
-                    continue
-                }
-                AppState.shared.convertPicked(url, modifiers: ["transcribe"], targetExtension: "txt")
-            }
-        } else {
-            // One Convert entry, with the format chosen in the panel: offer only what
-            // every selected file can become (the planner confirms each pairing).
-            var options = FormatChooser.supportedOptions(for: files[0])
-            if files.count > 1 {
-                let common = Set(files.dropFirst().flatMap { FormatChooser.supportedOptions(for: $0).map(\.ext) })
-                options = options.filter { common.contains($0.ext) }
-            }
-            guard !options.isEmpty else {
-                error?.pointee = "RenameConvert cannot convert \(files[0].lastPathComponent) to another format." as NSString
-                return
-            }
-            chooser.choose(fileName: files[0].lastPathComponent, fileCount: files.count, options: options) { option in
-                guard let option else { return }
-                for url in files {
-                    let mods = FormatChooser.modifiers(for: url, ext: option.ext) ?? option.modifiers
-                    AppState.shared.convertPicked(url, modifiers: mods, targetExtension: option.ext)
-                }
+                let mods = FormatChooser.modifiers(for: url, ext: option.ext) ?? option.modifiers
+                AppState.shared.convertPicked(url, modifiers: mods, targetExtension: option.ext)
             }
         }
+        return true
     }
 }
 

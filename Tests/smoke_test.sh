@@ -629,6 +629,13 @@ contains "services name their port (Finder hides them without it)" "$(/usr/libex
 contains "Convert service matches any file" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:0:NSSendFileTypes:0' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "public.item"
 contains "Transcribe service matches audio" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:1:NSSendFileTypes:0' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "public.audio"
 contains "service titles carry the app name" "$(/usr/libexec/PlistBuddy -c 'Print :NSServices:0:NSMenuItem:default' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "RenameConvert"
+check "Finder Sync extension is bundled" "[[ -x build/RenameConvert.app/Contents/PlugIns/RenameConvertFinderSync.appex/Contents/MacOS/RenameConvertFinderSync ]]"
+contains "extension point is Finder Sync" "$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex/Contents/Info.plist" 2>/dev/null)" "com.apple.FinderSync"
+check "extension declares NSExtensionAttributes (pluginkit rejects appexes without it)" "[[ -n \$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes' "$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex/Contents/Info.plist" 2>/dev/null) ]]"
+contains "extension declares MacOSX support (pluginkit filters extensions without it)" "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex/Contents/Info.plist" 2>/dev/null)" "MacOSX"
+check "extension enters through _NSExtensionMain (a plain main exits before pluginkit can use it)" "nm '$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex/Contents/MacOS/RenameConvertFinderSync' 2>/dev/null | grep -q 'U _NSExtensionMain'"
+check "extension is sandboxed (pluginkit hides unsandboxed appexes here)" "codesign -d --entitlements - '$BUNDLE/Contents/PlugIns/RenameConvertFinderSync.appex' 2>/dev/null | grep -A2 'com.apple.security.app-sandbox' | grep -q true"
+contains "main app registers the renameconvert URL scheme" "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$BUNDLE/Contents/Info.plist" 2>/dev/null)" "renameconvert"
 check "ad-hoc signature verifies" "codesign --verify --deep --strict '$BUNDLE' >/dev/null 2>&1"
 contains "bundled binary runs" "$("$BUNDLE/Contents/MacOS/RenameConvert" --tools 2>&1 | head -1)" "magick="
 # The disk image is the thing people download; build it and inspect the result.

@@ -42,7 +42,20 @@ enum FolderCatalog {
     }
 
     static func save(_ urls: [URL]) {
-        UserDefaults.standard.set(urls.map(\.path), forKey: storageKey)
+        let paths = urls.map(\.path)
+        UserDefaults.standard.set(paths, forKey: storageKey)
+        mirrorToGroupContainer(paths)
+    }
+
+    /// The Finder Sync extension is sandboxed and cannot read this app's standard
+    /// defaults domain, so the same list is mirrored into the app-group container
+    /// preferences file (written by path; this app is not sandboxed).
+    private static func mirrorToGroupContainer(_ paths: [String]) {
+        let dir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Group Containers/group.com.param.renameconvert/Library/Preferences", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("group.com.param.renameconvert.plist")
+        (NSDictionary(dictionary: [storageKey: paths]) as NSDictionary).write(to: file, atomically: true)
     }
 }
 

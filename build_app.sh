@@ -6,8 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="RenameConvert"
-VERSION="0.12.16"
+VERSION="0.12.17"
 BUNDLE_ID="com.param.renameconvert"
+EXT_ID="com.param.renameconvert.finderSync"
 MIN_MACOS="14.0"
 APP_BUNDLE="build/${APP_NAME}.app"
 
@@ -51,6 +52,59 @@ for icon in MenuBarIcon.png MenuBarIcon@2x.png; do
     fi
 done
 
+# Finder Sync extension: compiled directly (SwiftPM has no app-extension product) and
+# embedded as an .appex. It badges watched-folder items and asks the main app to convert
+# over a renameconvert:// URL (see Sources/FinderSyncExtension).
+APPEX="${APP_BUNDLE}/Contents/PlugIns/RenameConvertFinderSync.appex"
+mkdir -p "${APPEX}/Contents/MacOS"
+xcrun swiftc -O -target arm64-apple-macos14.0 -module-name RenameConvertFinderSync \
+    -framework FinderSync -framework AppKit \
+    -Xlinker -e -Xlinker _NSExtensionMain \
+    "Sources/FinderSyncExtension/FinderSyncExtension.swift" \
+    -o "${APPEX}/Contents/MacOS/RenameConvertFinderSync"
+cat > "${APPEX}/Contents/Info.plist" <<EXTPLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>${APP_NAME}</string>
+    <key>CFBundleExecutable</key>
+    <string>RenameConvertFinderSync</string>
+    <key>CFBundleIdentifier</key>
+    <string>${EXT_ID}</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>RenameConvertFinderSync</string>
+    <key>CFBundlePackageType</key>
+    <string>XPC!</string>
+    <key>CFBundleSupportedPlatforms</key>
+    <array><string>MacOSX</string></array>
+    <key>CFBundleShortVersionString</key>
+    <string>${VERSION}</string>
+    <key>CFBundleVersion</key>
+    <string>${VERSION}</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>${MIN_MACOS}</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSExtension</key>
+    <dict>
+        <key>NSExtensionAttributes</key>
+        <dict/>
+        <key>NSExtensionPointIdentifier</key>
+        <string>com.apple.FinderSync</string>
+        <key>NSExtensionPrincipalClass</key>
+        <string>RenameConvertFinderSync.FinderSyncExtension</string>
+    </dict>
+</dict>
+</plist>
+EXTPLIST
+plutil -lint "${APPEX}/Contents/Info.plist" >/dev/null
+
 cat > "${APP_BUNDLE}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -72,6 +126,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<PLIST
     <string>${APP_NAME}</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
+    <key>CFBundleSupportedPlatforms</key>
+    <array><string>MacOSX</string></array>
     <key>CFBundleShortVersionString</key>
     <string>${VERSION}</string>
     <key>CFBundleVersion</key>
@@ -111,6 +167,15 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<PLIST
             </array>
         </dict>
     </array>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.param.renameconvert.service</string>
+            <key>CFBundleURLSchemes</key>
+            <array><string>renameconvert</string></array>
+        </dict>
+    </array>
     <key>NSHumanReadableCopyright</key>
     <string>Local utility — no warranty. Originals are moved to the Trash, never deleted.</string>
 </dict>
@@ -118,6 +183,32 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<PLIST
 PLIST
 
 plutil -lint "${APP_BUNDLE}/Contents/Info.plist" >/dev/null
+
+# Sign the nested extension first; the outer signature then seals over it. The
+# extension must be sandboxed with the app group — pluginkit hides unsandboxed
+# Finder Sync appexes entirely on this macOS (measured 2026-12-10).
+EXT_ENTITLEMENTS="$(mktemp "${TMPDIR:-/tmp}/rc-fext-ent.XXXXXX.plist")"
+cat > "$EXT_ENTITLEMENTS" <<'ENTPLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <key>com.apple.security.application-groups</key>
+    <array>
+        <string>group.com.param.renameconvert</string>
+    </array>
+</dict>
+</plist>
+ENTPLIST
+if /usr/bin/codesign --force --sign - --identifier "$EXT_ID" --entitlements "$EXT_ENTITLEMENTS" "$APPEX" 2>/dev/null; then
+    rm -f "$EXT_ENTITLEMENTS"
+    echo "▸ Finder Sync extension signed."
+else
+    rm -f "$EXT_ENTITLEMENTS"
+    echo "… extension codesign unavailable, continuing."
+fi
 
 # Ad-hoc signature: keeps TCC (folder access) identity stable between launches.
 if /usr/bin/codesign --force --sign - --identifier "$BUNDLE_ID" "$APP_BUNDLE" 2>/dev/null; then
@@ -133,6 +224,8 @@ if [[ $INSTALL -eq 1 ]]; then
     echo "▸ Installing to /Applications…"
     rm -rf "/Applications/${APP_NAME}.app"
     cp -R "$APP_BUNDLE" "/Applications/${APP_NAME}.app"
+    pluginkit -a "/Applications/${APP_NAME}.app/Contents/PlugIns/RenameConvertFinderSync.appex" >/dev/null 2>&1 || true
+    pluginkit -e use -p com.apple.FinderSync -i "$EXT_ID" >/dev/null 2>&1 || true
     echo "✓ Installed: /Applications/${APP_NAME}.app"
 fi
 

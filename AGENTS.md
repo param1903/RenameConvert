@@ -49,6 +49,10 @@ Sources/Engines/  BinaryResolver.swift, CommandRunner.swift, ToolInstaller.swift
                   text engine: prints a simple docx/odt/rtf/html with its own fonts), VisionEngine.swift
 Sources/UI/       MenuBarPopoverView.swift, SettingsView.swift (tabs), ToolsView.swift, AboutView.swift,
                   SpeechPermissionView.swift (the "Allow speech…" row and its dialogs)
+Sources/FinderSyncExtension/
+                  FinderSyncExtension.swift (FIFinderSync: watched-folder badges + right-click
+                  Convert/Transcribe submenu; compiled by build_app.sh into the .appex,
+                  not part of the SwiftPM target)
 Assets/           AppIcon.icns, MenuBarIcon.png + MenuBarIcon@2x.png (template, bundled),
                   MenuBarIcon.svg, AppGlyph.png, make_icon.swift (regenerates the icon)
 Tests/            smoke_test.sh, make_dummy_files.sh
@@ -768,6 +772,20 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — v0.12.17 — Finder Sync extension** — an `.appex` (compiled directly by
+  `build_app.sh` with swiftc against FinderSync.framework, embedded in `Contents/PlugIns`,
+  signed before the outer signature) badges items in watched folders and adds a RenameConvert
+  submenu (**Convert… / Transcribe**) in Finder's right-click menu. It monitors
+  the home folder plus watched folders, and hands selections to the main app over a
+  `renameconvert://service?action=…&file=…` URL handled in `AppDelegate.application(_:open:)`
+  (same chooser/transcribe paths as the Services entries). `--install` runs `pluginkit -a`
+  and `pluginkit -e use`; users may also need to enable it in Settings → General → Login
+  Items → Extensions. Registration here required all of: `_NSExtensionMain` entry,
+  `NSExtensionAttributes`, `CFBundleSupportedPlatforms`, and sandbox + app-group
+  entitlements (the suite checks each). Watched folders reach the sandboxed extension
+  through the app-group container mirror in `FolderCatalog`.
+  Suite 478 passed / 0 failed / 1 skipped. **Next:** wait for the user's next bug or request.
 
 - **2026-12-10 — GitHub autoruns disabled (no code change)** — the scheduled pairing-matrix run
   (48886351368, on the 0.12.15 code) failed on the avif→ipynb crash already fixed in 0.12.16.

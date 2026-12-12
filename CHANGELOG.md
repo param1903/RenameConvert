@@ -6,6 +6,17 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.17] — 2026-12-10
+
+### Added
+
+- **Finder Sync extension: badges and a RenameConvert submenu in Finder itself.** Items in
+  watched folders carry a badge, and right-clicking a file in Finder offers a **RenameConvert**
+  submenu with Convert… / Transcribe alongside the Services entries — Convert opens the
+  same format panel, Transcribe makes text. The extension hands the selection to the main app
+  over a `renameconvert://` URL. If Finder does not list it, enable "RenameConvert" in
+  System Settings → General → Login Items → Extensions.
+
 ## [0.12.16] — 2026-12-10
 
 ### Added
@@ -976,4 +987,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.14]: https://github.com/param1903/RenameConvert/compare/v0.12.13...v0.12.14
 [0.12.15]: https://github.com/param1903/RenameConvert/compare/v0.12.14...v0.12.15
 [0.12.16]: https://github.com/param1903/RenameConvert/compare/v0.12.15...v0.12.16
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.16...HEAD
+[0.12.17]: https://github.com/param1903/RenameConvert/compare/v0.12.16...v0.12.17
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.17...HEAD

@@ -65,12 +65,14 @@ final class AppState: ObservableObject {
     init() {
         let resolver = BinaryResolver()
         let backup = BackupManager()
-        self.watchedFolders = FolderCatalog.load()
+        let loadedFolders = FolderCatalog.load()
+        self.watchedFolders = loadedFolders
         self.keepOriginals = UserDefaults.standard.bool(forKey: Self.keepKey)
         if UserDefaults.standard.object(forKey: Self.soundsKey) != nil {
             self.playSounds = UserDefaults.standard.bool(forKey: Self.soundsKey)
         }
         self.records = Self.loadHistory()
+        FolderCatalog.save(loadedFolders)
         self.resolver = resolver
         self.backup = backup
         self.router = ConversionRouter(resolver: resolver, backup: backup, outputs: outputs)
