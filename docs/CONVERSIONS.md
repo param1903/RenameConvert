@@ -298,13 +298,13 @@ against every target format it can write:
 | source | pairs | converted | refused in plain language |
 |--------|-------|-----------|---------------------------|
 | pictures (jpg, png, webp, heic, tiff, gif, bmp, avif, ico, svg, psd) | 396 | 269 | 127 |
-| documents and text (md, markdown, txt, docx, odt, rtf, html, epub, rst, org, ipynb, tex, pdf, doc) | 504 | 287 | 217 |
+| documents and text (md, markdown, txt, docx, odt, rtf, html, epub, rst, org, ipynb, tex, pdf, doc) | 504 | 391 | 113 |
 | video (mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts, m2ts) | 360 | 260 | 100 |
 | audio (mp3, m4a, aac, wav, flac, ogg, opus, aiff) | 288 | 136 | 152 |
-| **total** | **1,548** | **952** | **596** |
+| **total** | **1,548** | **1056** | **492** |
 
-36 of the 952 "converted" results are a same-format rename — the file already was that format, so
-the app only renames it. The other 916 are real conversions.
+36 of the 1,056 "converted" results are a same-format rename — the file already was that format, so
+the app only renames it. The other 1,020 are real conversions.
 
 All of it runs on this Mac with the six tools already installed (ImageMagick, FFmpeg, Pandoc,
 Tectonic, librsvg, Ghostscript), plus the macOS frameworks (Vision for OCR, Speech for

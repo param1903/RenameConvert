@@ -76,6 +76,9 @@ enum CLI {
             return presets(rest.first)
         case "--speech":
             return speech(rest.first)
+        case "--voices":
+            for language in SpeechSynthesisEngine.installedLanguages() { print(language) }
+            return 0
         case "--login":
             return login(rest.first)
         case "--render-pdf":

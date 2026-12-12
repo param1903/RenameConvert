@@ -500,6 +500,12 @@ cp "$TMP/plain.md" "$TMP/plain.org"; "$BIN" --convert "$TMP/plain.org" >/dev/nul
 contains "Markdown becomes Org" "$(head -2 "$TMP/plain.org" 2>/dev/null | tr '\n' ' ')" "Title"
 cp "$TMP/plain.md" "$TMP/plain.ipynb"; "$BIN" --convert "$TMP/plain.ipynb" >/dev/null 2>&1
 contains "Markdown becomes a notebook" "$(file -b "$TMP/plain.ipynb")" "JSON"
+# A picture embedded in a notebook: nbformat lands past the first kilobyte, so validation
+# reads the file tail — on a <256 KB notebook that seek underflowed and crashed the process
+# (found by the pairing matrix, avif -> ipynb, 2026-12-10).
+cp "$TMP/base.png" "$TMP/picembed.ipynb"
+contains "a picture becomes a small notebook without crashing" "$("$BIN" --convert "$TMP/picembed.ipynb" 2>&1)" "[SUCCESS]"
+contains "the small notebook is JSON" "$(file -b "$TMP/picembed.ipynb" 2>/dev/null)" "JSON"
 printf '%s' '{"cells":[{"cell_type":"markdown","metadata":{},"source":["# From notebook\n"]}],"metadata":{},"nbformat":4,"nbformat_minor":5}' > "$TMP/nb.md"
 cp "$TMP/nb.md" "$TMP/notebook.md"
 "$BIN" --convert "$TMP/notebook.md" >/dev/null 2>&1
@@ -1094,6 +1100,30 @@ if command -v say >/dev/null 2>&1 && say -o "$TMP/speech.aiff" "The quick brown 
     contains "speech: a correctly-named recording transcribes" "$OUT" "[SUCCESS]"
     contains "speech: the transcript is written beside it" "$(cat "$TMP/stagecall.txt")" "kept safe"
     check "speech: the source survives in the Trash (not deleted)" "ls \"$HOME/.Trash\" | grep -q 'stagecall-original'"
+
+    # Text to speech: a text file renamed to an audio extension is read aloud (the `say`
+    # command, so this runs headless), in the voice of the text's script; a script with no
+    # installed voice is refused by name, never spoken in the wrong language.
+    printf 'The quick brown fox jumps over the lazy dog.\n' > "$TMP/tts.txt"
+    cp "$TMP/tts.txt" "$TMP/tts.mp3"
+    contains "tts: a text file becomes mp3 audio" "$("$BIN" --convert "$TMP/tts.mp3" 2>&1)" "[SUCCESS]"
+    check "tts: the mp3 is real audio" "ffprobe -hide_banner -i \"$TMP/tts.mp3\" 2>&1 | grep -q 'Audio: mp3'"
+    cp "$TMP/tts.txt" "$TMP/tts.wav"
+    contains "tts: a text file becomes wav audio" "$("$BIN" --convert "$TMP/tts.wav" 2>&1)" "[SUCCESS]"
+    if "$BIN" --voices 2>/dev/null | grep -qx 'hi-IN'; then
+        printf 'नमस्ते, मैं हिंदी में बोल रहा हूँ।\n' > "$TMP/tts-hindi.txt"
+        cp "$TMP/tts-hindi.txt" "$TMP/tts-hindi.mp3"
+        contains "tts: Hindi script is spoken by the Hindi voice" "$("$BIN" --convert "$TMP/tts-hindi.mp3" 2>&1)" "[SUCCESS]"
+    else
+        skip "tts: Hindi script (no Hindi voice on this machine)"
+    fi
+    if "$BIN" --voices 2>/dev/null | grep -qx 'gu-IN'; then
+        skip "tts: script-without-voice refusal (a voice is installed here)"
+    else
+        printf 'નમસ્તે, આ એક પરીક્ષણ છે।\n' > "$TMP/tts-guj.txt"
+        cp "$TMP/tts-guj.txt" "$TMP/tts-guj.mp3"
+        contains "tts: a script with no voice is refused by name" "$("$BIN" --convert "$TMP/tts-guj.mp3" 2>&1 | grep '^result:')" "No voice for gu-IN"
+    fi
 
     # The Convert chooser's offer list, through the same --formats surface the panel uses.
     # Kind allowlists keep a picture from being offered video (the planner alone accepts it

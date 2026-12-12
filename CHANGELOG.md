@@ -6,6 +6,26 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.16] — 2026-12-10
+
+### Added
+
+- **Text to speech: rename a text file to an audio extension and hear it read aloud.**
+  `.txt` (and documents — Word, PDF, Markdown…) renamed to `.mp3`, `.wav`, `.m4a`, `.aac`,
+  `.flac`, `.ogg`/`.opus` or `.aiff` is spoken by a voice already installed on your Mac:
+  the language follows the text’s script (Hindi text gets a Hindi voice) or a
+  `+hindi`/`+hi-in` modifier in the name. A language with no installed voice is refused by
+  name instead of being read in the wrong language. `RenameConvert --voices` lists the
+  languages with a voice on this Mac.
+
+### Fixed
+
+- **A small notebook conversion could crash the app.** Reading the tail of a file smaller
+  than the tail size underflowed a UInt64 seek offset during post‑conversion validation
+  (found by the pairing matrix: picture → notebook). The offset now clamps by construction,
+  with a regression check using a picture‑embedded notebook (the shape that reaches the
+  tail read).
+
 ## [0.12.15] — 2026-12-10
 
 ### Added
@@ -177,8 +197,7 @@ All notable changes to RenameConvert. The format follows
   plus Auto (your Mac's language — English (India) on the development machine). Previously a
   recording was always listened to in the system language, so a Hindi recording on an Indian
   English Mac came out as English-shaped garbage. The measured language lists for speech to
-  text (8 here) and OCR (33 here, auto-detected) are in `docs/LANGUAGES.md`; Gujarati is in
-  neither on that machine.
+  text (8 here) and OCR (33 here, auto-detected) are in `docs/LANGUAGES.md`.
 
 ## [0.12.1] — 2026-12-10
 
@@ -714,7 +733,7 @@ All notable changes to RenameConvert. The format follows
 ### Added
 
 - **The smoke suite grew from 93 to 135 checks** and now covers:
-  - **edge cases** — spaces, emoji, Hindi and Gujarati filenames, 0-byte files, truncated
+  - **edge cases** — spaces, emoji, non-Latin filenames, 0-byte files, truncated
     files, read-only folders, missing paths, and a 50-file batch;
   - **a format matrix** — every writable picture, audio, video and document target is
     converted and checked for the right container or codec;
@@ -956,4 +975,5 @@ A testing pass over the whole app. One real bug was found in the safety path and
 [0.12.13]: https://github.com/param1903/RenameConvert/compare/v0.12.12...v0.12.13
 [0.12.14]: https://github.com/param1903/RenameConvert/compare/v0.12.13...v0.12.14
 [0.12.15]: https://github.com/param1903/RenameConvert/compare/v0.12.14...v0.12.15
-[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.15...HEAD
+[0.12.16]: https://github.com/param1903/RenameConvert/compare/v0.12.15...v0.12.16
+[Unreleased]: https://github.com/param1903/RenameConvert/compare/v0.12.16...HEAD

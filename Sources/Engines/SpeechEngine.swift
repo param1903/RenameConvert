@@ -128,7 +128,7 @@ enum SpeechEngine {
     /// Common language names a filename might use, mapped to the locale Apple uses for them.
     private static let languageAliases: [String: String] = [
         "english": "en-IN", "hindi": "hi-IN", "mandarin": "zh-CN", "chinese": "zh-CN",
-        "marathi": "mr-IN", "gujarati": "gu-IN", "tamil": "ta-IN", "telugu": "te-IN",
+        "marathi": "mr-IN", "tamil": "ta-IN", "telugu": "te-IN",
         "bengali": "bn-IN", "punjabi": "pa-IN", "kannada": "kn-IN", "malayalam": "ml-IN",
         "urdu": "ur-PK", "japanese": "ja-JP", "korean": "ko-KR", "french": "fr-FR",
         "german": "de-DE", "spanish": "es-ES", "italian": "it-IT", "portuguese": "pt-PT",

@@ -154,6 +154,20 @@ struct ConversionPlanner {
             }, reason: nil)
         }
 
+        // Text read aloud: a .txt renamed to .mp3 is spoken by the synthesizer, not sent
+        // to FFmpeg as if it were audio. Documents go through the same text extraction
+        // the document engine uses; a language modifier picks the voice's language.
+        if MediaEngine.audioTargets.contains(target),
+           let detected, SpeechSynthesisEngine.canReadText(detected) {
+            guard let ffmpeg = resolver.path(for: .ffmpeg) else { return missing(.ffmpeg)! }
+            let pandoc = resolver.path(for: .pandoc)
+            let locale = SpeechEngine.modifierLocale(in: parsed.modifiers)
+            return Plan(engine: SpeechSynthesisEngine.displayName, run: {
+                try SpeechSynthesisEngine.convert(source: source, target: target, modifiers: parsed.modifiers,
+                                                  output: output, ffmpeg: ffmpeg, pandoc: pandoc, locale: locale)
+            }, reason: nil)
+        }
+
         // A rename inside the ISO-BMFF video family is a container change: copy the streams and
         // let the muxer write the brand the new name asks for. `+keep` may come along; any other
         // modifier asks for a re-encode, which the ordinary media branch handles.

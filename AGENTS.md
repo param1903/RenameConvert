@@ -250,8 +250,8 @@ coverage. If one appears: reproduce it, add the failing check, fix, re-run.
 
 **Approved for later (user-confirmed 2026-12-10, after the current feature queue):** a Finder
 Sync extension (watched-folder badges and a RenameConvert submenu inside Finder) — real work:
-a second target assembled and signed by `build_app.sh`. **Explicitly not wanted:** Hindi/
-Gujarati UI translation (the interface stays English).
+a second target assembled and signed by `build_app.sh`. **Explicitly not wanted:** UI
+localisation — the interface stays English.
 
 The **pairing matrix** (`Tests/matrix_test.sh`) is the wide net: 43 real sources × 36 targets =
 **1,548 pairs**, every one checked against the bytes that came out. Run it after any change to the
@@ -544,8 +544,8 @@ planner, the engines or the format lists — it catches what a hand-written chec
   only while its model is installed), then automatic (system, else same-language first). There is
   no automatic per-file detection — the recogniser is built for one locale. Measured 2026-12-10 on macOS 27.2.1:
   speech on-device models = en-ID/en-IN/en-PH/en-SA/en-US/hi-IN/hi-IN-translit/zh-CN (8 of 62
-  offered); Vision OCR auto-detects 33 languages (incl. hi-IN/mr-IN, no gu-IN). Full lists in
-  `docs/LANGUAGES.md`; Gujarati is in neither list on that Mac.
+  offered); Vision OCR auto-detects 33 languages (incl. hi-IN/mr-IN). Full lists in
+  `docs/LANGUAGES.md`.
 - **Partial results are revised snapshots, not appends.** A punctuation/wording revision ("you" →
   "you,") breaks the prefix chain; `SpeechEngine.revises` treats a snapshot as a revision (replace)
   when it keeps ≥80% of the length and shares a ≥20-char common prefix or suffix, otherwise as a new
@@ -768,6 +768,19 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
 
 ## Progress log (newest first)
 
+- **2026-12-10 — v0.12.16 — text to speech (.txt → audio)** — a text file (or document) renamed to
+  an audio extension is read aloud by `SpeechSynthesisEngine` (installed voices only; language
+  from `+modifier`, else the text's script, else system; no voice → refusal by name). Synthesis
+  runs through `/usr/bin/say` + FFmpeg encode — the AVSpeechSynthesizer write API starved in CLI
+  processes without a pumped runloop (measured: 600 s timeout, no audio). The pairing matrix also
+  caught a crash: `FileSignature.tail` underflowed UInt64 on files <256 KB during ipynb
+  validation (avif → ipynb); fixed by construction and regression-checked with a picture-embedded
+  notebook. Matrix rerun: **1548 pairs, 1056 converted, 492 refused, 0 failed**; tables regenerated.
+  Suite 471 passed / 0 failed / 1 skipped. Also fixed in this cycle: `contentExtension` now sniffs
+  plain-text formats (its own comment always said it did; `detected` is `"text"`, never nil, so
+  originals were trashed as `-original.text` instead of e.g. `-original.md`). **Next:** Finder Sync extension (approved later item);
+  otherwise wait for the next bug.
+
 - **2026-12-10 — v0.12.15 — Convert service chooses the format in a panel** — one Services entry
   (no per-format entries): `FormatChooser.supportedOptions` trial-plans every candidate against
   the real planner for the file's bytes (current format excluded, `+ocr` variant tried for text
@@ -899,8 +912,8 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   installed on-device locale; saved in the `speechLocale` defaults key). Previously every recording
   was listened to in the system locale only (`en-IN` here), so Hindi speech came out as English —
   the `launchctl setenv RENAMECONVERT_SPEECH_LOCALE` pin was the only workaround. `docs/LANGUAGES.md`
-  records the measured lists (speech 8 on-device, Vision OCR 33 auto-detected incl. Hindi/Marathi;
-  Gujarati in neither) and the README links to it. Suite 436 passed / 0 failed / 1 skipped (the new
+  records the measured lists (speech 8 on-device, Vision OCR 33 auto-detected incl. Hindi/Marathi)
+  and the README links to it. Suite 436 passed / 0 failed / 1 skipped (the new
   pin check is headless; the picker choice itself is GUI-verified manually with a Hindi recording
   (Auto gave Roman fragments, Hindi gave Devanagari; screenshot showed the picker on Hindi (India)
   with the green Allowed dot). Released automatically per the standing instruction below.

@@ -15,7 +15,10 @@ enum FileSignature {
         }
         // FFmpeg can open pictures and media, but not documents or drawings. Without this the
         // user sees "FFmpeg failed with exit code 183" instead of the reason.
-        if MediaEngine.supported.contains(target), !ffmpegCanRead(detected) {
+        // Text-to-speech is the exception: documents become audio through the synthesizer,
+        // not FFmpeg (the checks below still refuse spreadsheets and archives).
+        if MediaEngine.supported.contains(target), !ffmpegCanRead(detected),
+           !(MediaEngine.audioTargets.contains(target) && SpeechSynthesisEngine.canReadText(detected)) {
             if detected == nil {
                 return "RenameConvert cannot tell what this file is, so it cannot be turned into a .\(target) file."
             }
@@ -139,7 +142,10 @@ enum FileSignature {
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
         guard size > 0 else { return "" }
-        try? handle.seek(toOffset: max(0, size - UInt64(bytes)))
+        // Subtract only when the file is actually larger: UInt64 underflow traps here
+        // (a 3.8 KB notebook crashed validation in the 2026-12-10 matrix run).
+        let offset = size > UInt64(bytes) ? size - UInt64(bytes) : 0
+        try? handle.seek(toOffset: offset)
         return String(decoding: (try? handle.read(upToCount: bytes)) ?? Data(), as: UTF8.self)
     }
 

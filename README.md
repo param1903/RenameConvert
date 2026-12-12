@@ -164,8 +164,8 @@ writer, so the frame is taken as a PNG and ImageMagick writes the picture.
 A photo cannot become a **`.md`**, **`.markdown`** or **`.txt`** file by itself: those are text, and
 the picture has no text to give. The app says so and points at `+ocr` — `scan+ocr.txt` reads the
 words out of the picture with Apple Vision instead. OCR detects the language automatically
-(33 languages on the machine this was measured on, including Hindi and Marathi — but not
-Gujarati); see [docs/LANGUAGES.md](docs/LANGUAGES.md).
+(33 languages on the machine this was measured on, including Hindi and Marathi);
+see [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 **LaTeX is a target, not a source.** Pandoc cannot *read* LaTeX, so a `.tex` file can only be
 written. A LaTeX file renamed to anything else — even `.md` — is refused in one plain sentence
@@ -256,6 +256,19 @@ Recognition again after an update — allow it once more and it works as before.
 Long recordings are read in pieces and the pieces joined, so a three-minute file is not reduced to
 its last minute. A recording with no speech in it fails with "No speech was found" instead of
 writing an empty file.
+
+### Text to speech
+
+The reverse rename works too: rename a text file to an audio extension — `note.txt` →
+`note.mp3` (also `.wav`, `.m4a`, `.aac`, `.flac`, `.ogg`/`.opus`, `.aiff`) — and it is read
+aloud. Documents work the same way (`report.docx` → `report.mp3`): the text is taken out first,
+then spoken.
+
+The voice follows the language of the text — Hindi text gets a Hindi voice — or a language
+modifier in the name (`note+hindi.mp3`, `note+hi-in.mp3`) for that file only. Only voices
+already installed on your Mac are used, and nothing is downloaded in the background: a language
+with no installed voice is refused by name. `--voices` lists the languages with a voice here;
+see [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ### Modifiers
 

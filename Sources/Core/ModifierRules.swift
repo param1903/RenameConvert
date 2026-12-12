@@ -121,12 +121,14 @@ enum ModifierRules {
             return "“+\(raw)” asks for \(identifier) speech, but no on-device model for it is installed on this Mac — a recording is never sent to Apple. Installed: \(SpeechEngine.installedLocaleList). Turn the model on in System Settings → Keyboard → Dictation, or rename without +\(raw). Nothing was changed."
         }
         if case .language = parsed {
-            guard (kind == .audio || kind == .video), VisionEngine.textTargets.contains(target) else {
+            let listening = (kind == .audio || kind == .video) && VisionEngine.textTargets.contains(target)
+            let speaking = (kind == .document || kind == .pdf) && MediaEngine.audioTargets.contains(target)
+            guard listening || speaking else {
                 switch kind {
                 case .picture:
                     return "“+\(raw)” chooses the listening language for a recording. OCR detects the language itself — rename it to \(stem)+ocr.txt."
                 case .document, .pdf:
-                    return "“+\(raw)” chooses the listening language for a recording, not for a document. Nothing was changed."
+                    return "“+\(raw)” chooses the speaking language when text becomes audio. Rename a text file to \(stem)+\(raw).mp3 to hear it in that language."
                 case .audio, .video:
                     return "“+\(raw)” chooses the listening language when a recording becomes text. Rename it to \(stem)+\(raw).txt."
                 }
@@ -252,7 +254,11 @@ enum ModifierRules {
                 return nil
             case .transcribe:
                 return "“+transcribe” listens to sound and video, not to a document."
-            case .min, .ocr, .quality, .pixels, .percent, .height, .size, .bitrate,
+            case .bitrate:
+                if MediaEngine.audioTargets.contains(target) { return nil }
+                let what = kind == .pdf ? "PDF pages" : "Documents"
+                return "\(what) do not take picture, video or audio settings. The modifier “+\(raw)” was not applied. Nothing was changed."
+            case .min, .ocr, .quality, .pixels, .percent, .height, .size,
                  .mute, .force:
                 let what = kind == .pdf ? "PDF pages" : "Documents"
                 return "\(what) do not take picture, video or audio settings. The modifier “+\(raw)” was not applied. Nothing was changed."

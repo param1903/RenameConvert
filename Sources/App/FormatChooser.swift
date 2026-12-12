@@ -160,7 +160,7 @@ final class FormatChooser: NSObject, NSWindowDelegate {
         if MediaEngine.audioTargets.contains(detected) || detected == "opus" {
             return MediaEngine.audioTargets.union(VisionEngine.textTargets)
         }
-        return DocumentEngine.supported.union(ImageEngine.supported)
+        return DocumentEngine.supported.union(ImageEngine.supported).union(MediaEngine.audioTargets)
     }
 
     private static func priorityRank(_ ext: String) -> Int {

@@ -27,6 +27,7 @@ enum CLIUsage {
           --explain <error>       Show the guidance a failed conversion would give
           --folder <path>         Apply a folder's +modifiers to the pictures inside it
           --presets [defaults]    Show the active shortcuts (or the built-in list)
+          --voices               List languages with an installed speech voice (text to speech)
           --speech [languages|summary]  Show the Speech Recognition permission (the app asks
                                   for it); "languages" lists the models on this Mac,
                                   "summary" prints the wording of the Settings button

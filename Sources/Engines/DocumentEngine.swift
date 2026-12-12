@@ -127,7 +127,9 @@ struct DocumentEngine {
     /// `detected` is nil for plain-text formats (no magic bytes), so those are sniffed;
     /// a ZIP container is resolved to docx/odt/epub.
     static func contentExtension(_ url: URL, detected: String?) -> String {
-        if let detected {
+        // `detected` is "text" for every plain-text format, so those fall through to the
+        // sniff below — otherwise originals were trashed as `name-original.text`.
+        if let detected, detected != "text" {
             return detected == "zip" ? (zipFormat(url) ?? "zip") : detected
         }
         switch readerFormat(url) {
