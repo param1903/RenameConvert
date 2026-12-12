@@ -324,9 +324,10 @@ planner, the engines or the format lists — it catches what a hand-written chec
 - **CI** (`.github/workflows/build.yml`) installs the five engines with Homebrew and runs the
   suite. Local builds are authoritative (2026-12-10): it runs on pull requests and manual
   dispatch only — never on pushes or release tags — with concurrency cancellation.
-- **The pairing matrix runs in its own workflow** (`.github/workflows/matrix.yml`), on a schedule
-  (Mondays and Fridays) and on demand — not on every push, because 1,548 pairs is far slower than
-  the smoke suite and the runner minutes are not free. It also **fails if the committed
+- **The pairing matrix runs in its own workflow** (`.github/workflows/matrix.yml`), manual
+  dispatch only since 2026-12-10 (all autoruns disabled at user instruction — local builds are
+  authoritative), not on a schedule and not on every push, because 1,548 pairs is far slower than
+  the smoke suite. It also **fails if the committed
   `docs/CONVERSIONS.md` no longer matches the measurements**, which is what stops the tables from
   drifting away from what the app does. Run the matrix locally before any release that changes
   the planner, an engine or the format lists.
@@ -767,6 +768,12 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   it left alone).
 
 ## Progress log (newest first)
+
+- **2026-12-10 — GitHub autoruns disabled (no code change)** — the scheduled pairing-matrix run
+  (48886351368, on the 0.12.15 code) failed on the avif→ipynb crash already fixed in 0.12.16.
+  At the user's instruction both workflows are now manual-dispatch only: `build.yml` lost its
+  pull-request trigger and `matrix.yml` its Mon/Fri schedule. Local builds remain authoritative;
+  pushing code triggers nothing.
 
 - **2026-12-10 — v0.12.16 — text to speech (.txt → audio)** — a text file (or document) renamed to
   an audio extension is read aloud by `SpeechSynthesisEngine` (installed voices only; language
@@ -1227,8 +1234,9 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   the changelog and progress log, build and self-verify the DMG locally, tag, push, and publish
   the GitHub Release in the same session. **Local builds are authoritative** (user instruction,
   2026-12-10): do not trigger GitHub test builds routinely — `build.yml` no longer runs on
-  release tags (pull requests and manual dispatch only), and pushing code to `main` is always
-  fine because it triggers nothing. The pairing matrix keeps only its Mon/Fri schedule.
+  release tags (manual dispatch only — all autoruns disabled 2026-12-10 at user instruction),
+  and pushing code to `main` is always fine because it triggers nothing. The pairing matrix is
+  manual-dispatch only too (run it locally before planner/engine/format-list releases).
 - **Annotated tags carry the noreply tagger.** Commits have always used
   `***@users.noreply.github.com`, but the `v0.1.5`–`v0.12.0` annotated tags were created under a
   personal Gmail git identity and exposed it in every tag object (found and scrubbed 2026-12-10 by

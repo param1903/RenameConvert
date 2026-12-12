@@ -1,14 +1,10 @@
 name: Pairing matrix
 
 # The wide net: every source format × every target format, checked against the
-# bytes that came out. It is slower than the smoke suite, so it runs on a schedule
-# and on demand rather than on every push. `build.yml` runs the fast suite on a
-# pull request or by hand (local builds are authoritative for releases).
+# bytes that came out. Manual dispatch only — no autorun (user instruction,
+# 2026-12-10); run it locally before releases that change the planner, engines or
+# format lists. `build.yml` likewise runs the fast suite only when dispatched by hand.
 on:
-  schedule:
-    # Mondays and Fridays, early morning (off-peak runner time).
-    - cron: "17 5 * * 1"
-    - cron: "23 5 * * 5"
   workflow_dispatch:
 
 concurrency:
