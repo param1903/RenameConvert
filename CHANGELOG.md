@@ -14,6 +14,12 @@ All notable changes to RenameConvert. The format follows
   second "RenameConvert" row next to the main app. The extension bundle now displays as
   "RenameConvert Finder Extension", so the two processes are easy to tell apart.
 
+### Changed
+
+- **Older releases restored (2026-12-13).** Releases deleted during the earlier
+  keep-only-latest cleanup were recreated from their tags with their original DMGs, and
+  the December-10 changelog sections were restored. Old releases are no longer deleted.
+
 ## [0.12.19] — 2026-12-12
 
 ### Added
