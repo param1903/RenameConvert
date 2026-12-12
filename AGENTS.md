@@ -777,9 +777,11 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   small friendly set (HEIC photo, OCR scan, short clip, song, Markdown note, spoken voice
   memo; Forge "Try" folder pattern, nothing downloaded), staged into the DMG as
   **Try RenameConvert** and verified inside the mounted image; README/website mention it.
-  Also today, at the user's request: ten older GitHub DMG releases deleted (tags stay) and
-  the publishing rules amended — keep the latest three releases on the page, and don't cut a
-  DMG release for every small change. Suite 486 passed / 0 failed / 1 skipped (twice).
+  Also today, at the user's request: every older GitHub DMG release deleted (tags stay;
+  only the latest release is kept) and the publishing rules amended — keep only the latest
+  release on the page, and don't cut a DMG release for every small change. The many
+  10-December release sections were also removed from CHANGELOG.md and this log.
+  Suite 486 passed / 0 failed / 1 skipped (twice).
   **Next:** wait for the user's next bug or request.
 
 - **2026-12-12 — v0.12.18 — Finder Sync items grouped in a submenu** — Finder flattens a bare
@@ -789,191 +791,17 @@ bytes. It found eleven real bugs in one run. The lessons, so they are not repeat
   references `setSubmenu:` so the flattening can't silently return. Suite 479 passed /
   0 failed / 1 skipped (twice). **Next:** wait for the user's next bug or request.
 
-- **2026-12-10 — v0.12.17 — Finder Sync extension** — an `.appex` (compiled directly by
-  `build_app.sh` with swiftc against FinderSync.framework, embedded in `Contents/PlugIns`,
-  signed before the outer signature) badges items in watched folders and adds a RenameConvert
-  submenu (**Convert… / Transcribe**) in Finder's right-click menu. It monitors
-  the home folder plus watched folders, and hands selections to the main app over a
-  `renameconvert://service?action=…&file=…` URL handled in `AppDelegate.application(_:open:)`
-  (same chooser/transcribe paths as the Services entries). `--install` runs `pluginkit -a`
-  and `pluginkit -e use`; users may also need to enable it in Settings → General → Login
-  Items → Extensions. Registration here required all of: `_NSExtensionMain` entry,
-  `NSExtensionAttributes`, `CFBundleSupportedPlatforms`, and sandbox + app-group
-  entitlements (the suite checks each). Watched folders reach the sandboxed extension
-  through the app-group container mirror in `FolderCatalog`.
-  Suite 478 passed / 0 failed / 1 skipped. **Next:** wait for the user's next bug or request.
-
 - **2026-12-10 — GitHub autoruns disabled (no code change)** — the scheduled pairing-matrix run
   (48886351368, on the 0.12.15 code) failed on the avif→ipynb crash already fixed in 0.12.16.
   At the user's instruction both workflows are now manual-dispatch only: `build.yml` lost its
   pull-request trigger and `matrix.yml` its Mon/Fri schedule. Local builds remain authoritative;
   pushing code triggers nothing.
 
-- **2026-12-10 — v0.12.16 — text to speech (.txt → audio)** — a text file (or document) renamed to
-  an audio extension is read aloud by `SpeechSynthesisEngine` (installed voices only; language
-  from `+modifier`, else the text's script, else system; no voice → refusal by name). Synthesis
-  runs through `/usr/bin/say` + FFmpeg encode — the AVSpeechSynthesizer write API starved in CLI
-  processes without a pumped runloop (measured: 600 s timeout, no audio). The pairing matrix also
-  caught a crash: `FileSignature.tail` underflowed UInt64 on files <256 KB during ipynb
-  validation (avif → ipynb); fixed by construction and regression-checked with a picture-embedded
-  notebook. Matrix rerun: **1548 pairs, 1056 converted, 492 refused, 0 failed**; tables regenerated.
-  Suite 471 passed / 0 failed / 1 skipped. Also fixed in this cycle: `contentExtension` now sniffs
-  plain-text formats (its own comment always said it did; `detected` is `"text"`, never nil, so
-  originals were trashed as `-original.text` instead of e.g. `-original.md`). **Next:** Finder Sync extension (approved later item);
-  otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.15 — Convert service chooses the format in a panel** — one Services entry
-  (no per-format entries): `FormatChooser.supportedOptions` trial-plans every candidate against
-  the real planner for the file's bytes (current format excluded, `+ocr` variant tried for text
-  targets), so the panel only offers reachable formats; a multi-file selection offers the
-  intersection. Picking converts via `convertPicked` with that target (+ modifiers per file
-  re-trialled). Transcribe stays the one-click text shortcut. Suite 464 passed / 0 failed /
-  1 skipped (enumeration is behaviourally checked via `--formats` — picture offers PDF and
-  never MP4, recording offers TXT and never JPG, document offers PDF and never MP4 — and the
-  panel itself is GUI-verified by the user before publishing). Also fixed in this cycle:
-  `destinationName` ignored a target-extension override when no modifiers were present, so
-  chooser conversions wrote the new format's bytes into the old filename (PDF named `.jpg`);
-  it now follows the typed extension whenever that differs from the name on disk — proven
-  both ways via `--to pdf` (old rule: success row, PDF bytes in `.jpg`, no `.pdf` file).
-  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.6 GitHub release deleted (user instruction: no lies)** — the 0.12.6 release
-  advertised Finder Services that did not yet appear in Finder (fixed across 0.12.7–0.12.10, with
-  further Transcribe fixes in 0.12.12–0.12.14). The release was deleted at the user's request;
-  the `v0.12.6` tag remains. Do not publish a release claiming a feature before it is verified
-  working on this Mac.
-
-- **2026-12-10 — v0.12.14 — staged-copy cleanup must never delete the source** — `stageCopy`
-  returns the source URL itself when the filename already carries the media extension (the
-  Finder-service path; watcher renames are always `.txt`-named so they always copy), and the
-  recognition cleanup `defer` then permanently deleted the user's recording. The router failed
-  at the Trash step ("nothing was changed" — false) and discarded the transcript. Cleanup now
-  deletes only when a copy was actually made (`spoken != url`). The fake QA hook now runs
-  after staging, and a behavioural suite check (`--transcribe` on a correctly-named source:
-  transcript written *and* original survives in the Trash) was proven to fail with the guard
-  removed and pass with it restored — the earlier grep tripwire stays as a second line.
-  Suite 455 passed / 0 failed / 1 skipped. **Next:** Finder Sync extension (approved later item);
-  otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.13 — Transcribe service carries its .txt target** — 0.12.12's service passed
-  `transcribe` as an extra modifier but the parsed target stayed `.mp3`, so every invocation was
-  refused by ModifierRules before Speech was even asked ("+transcribe writes a text file").
-  `ConversionRouter` gained `targetExtensionOverride` (threaded through `AppState.convertPicked`),
-  and `FinderServiceProvider` dedupes identical requests within 10 s (this macOS has delivered
-  service requests twice — two identical refusal records were the tell). Suite 451 passed /
-  0 failed / 1 skipped. **Next:** Finder Sync extension (approved later item); otherwise wait
-  for the next bug.
-
-- **2026-12-10 — v0.12.12 — Transcribe service converted exactly once** — correction to 0.12.11's
-  theory: the double run was not delegate+provider delivery (removing the delegate changed
-  nothing). The Transcribe handler renamed the file on disk inside a watched folder, so the
-  watcher converted the rename *and* the handler's `convertPicked` converted it again — second
-  run failed on the destination the first had written. The handler now passes `transcribe` as
-  an extra modifier through `convertPicked` with no on-disk rename. Also: one instance per
-  bundle id (`applicationDidFinishLaunching` terminates a duplicate launch; CLI modes exit
-  before AppDelegate and are unaffected). Suite 451 passed / 0 failed / 1 skipped.
-  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.11 — Finder Services delivered once, not twice** — with `servicesProvider`
-  set, this macOS also called the delegate `application(_:userData:error:)` fallback, so every
-  service request ran twice (second Transcribe errored: source already renamed). The delegate
-  fallback is removed — provider‑only delivery — and the Transcribe handler now treats a missing
-  source whose `+transcribe.txt` rename already exists as done. Suite 451 passed / 0 failed /
-  1 skipped. **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.10 — Finder Services named + enablement documented** — after the 0.12.9
-  declaration fix the entries appeared in Keyboard Shortcuts → Services → Files and Folders as
-  bare “Convert”/“Transcribe”, unchecked (Finder hides disabled services). Titles now carry the
-  app name (“Convert with RenameConvert”, “Transcribe with RenameConvert”) and the README tells
-  users to tick both once. Suite 451 passed / 0 failed / 1 skipped.
-  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.9 — Finder Services: drop NSSendTypes** — with provider + `NSPortName` +
-  `NSSendFileTypes` Finder *still* hid both entries (also absent from Keyboard Shortcuts →
-  Services). Remaining diff vs Droppy (working on this Mac): our extra
-  `NSSendTypes = (public.file-url)`. Working services omit it or use legacy pasteboard names
-  (`NSURLPboardType`); the UTI string appears to veto Finder's file matching. Removed it
-  (Droppy’s exact shape), handler gained a path‑string fallback. If Finder still hides them,
-  the next suspect is the ad‑hoc signature itself (no codesigning identities on this Mac).
-  Suite 450 passed / 0 failed / 1 skipped.
-  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.8 — Finder Services declaration completed (NSPortName + NSSendFileTypes)** —
-  v0.12.7 set the live provider, yet Finder still hid both entries. Comparing `pbs -dump` and the
-  plists of working services (Droppy/MediaInfo/Nextpad++) showed the missing pieces: every working
-  entry declares `NSPortName` and file-type matching (`NSSendFileTypes`: `public.item` for Convert,
-  audio/movie/video for Transcribe). Declared now; suite 450 passed / 0 failed / 1 skipped.
-  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.7 — Finder Services actually appear in Finder** — 0.12.6 declared the
-  services and `pbs -dump` showed them registered, but Finder hid the menu entries until the app
-  set a live `NSApp.servicesProvider` (`FinderServiceProvider` with `@objc` methods named by
-  `NSMessage`; the delegate method remains as fallback). Suite 447 passed / 0 failed / 1 skipped.
-  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.6 — Finder Services + manual update check** — right-click a file in Finder →
-  RenameConvert → Convert (same picked path) or Transcribe (renames the recording to
-  `+transcribe.txt` first); About gained a manual Check for Updates button (GitHub latest-release
-  API on press only, no background checks, no Sparkle). Suite 447 passed / 0 failed / 1 skipped.
-  **Next:** Finder Sync extension (approved later item); otherwise wait for the next bug.
-
-- **2026-12-10 — v0.12.5 — per-row Undo + Cancel for the running job** — every success record now
-  carries its undo entry (persisted with the history), so any row offers Undo, not only Undo Last.
-  The working row's Cancel button stops the running tool/recogniser via a per-job
-  `CancellationToken` installed on the serial work thread (router checkpoints before the original
-  is touched; folder batches stop between files). Suite 445 passed / 0 failed / 1 skipped.
-  **Next:** Finder Services entry + manual update check in About; Finder Sync extension after those.
-
 - **2026-12-10 — draft releases deleted (no code change)** — the 29 pre-v0.11.0 draft releases were
   deleted at the user's request after they found the owner view of the Releases page dominated by
   old drafts. Their DMG/zip attachments are gone; all 35 tags remain with downloadable source
   archives. The page now shows only the six published releases (v0.11.0, v0.12.0–v0.12.4), newest
   first, for owner and public alike.
-
-- **2026-12-10 — v0.12.4 — per-file speech language modifier + multi-select/drag-drop** — `lecture+hindi.txt`
-  (also `+hi-in`, `+en`, `+english`…) listens in that language for that file only, overriding the
-  picker; uninstalled languages are refused by name with the installed list, and the modifier on a
-  picture points at `+ocr`. Convert a File… accepts multiple files, and dropping files on the
-  popover converts them (folders ignored). Suite 444 passed / 0 failed / 1 skipped.
-  **Next:** per-row Undo and Cancel for the running job, then Finder Services + update check;
-  Finder Sync extension after those.
-
-- **2026-12-10 — v0.12.3 — UI batch: failure badge, persistent history, sound toggle** — the status
-  item shows a red unread-failure count (set in `AppState.insert`, cleared when the popover opens;
-  `StatusItemController.updateBadge`); history persists last 20 records as JSON in
-  `~/Library/Application Support/RenameConvert/history.json` (`RENAMECONVERT_HISTORY_FILE` overrides
-  for QA — suite checks two `--picked` runs accumulate across relaunches, which is also why
-  `PickedCommand` waits for a record id it has not seen). “Copy Error Log” is demoted to a link
-  (red only while a failure is listed), the Speech row description wraps to two lines, and
-  Settings → Folders gained the playSounds toggle (absent key = on). Suite 439 passed / 0 failed /
-  1 skipped. **Next:** per-file speech language modifier (`+hindi`), then multi-select/drag-drop.
-
-- **2026-12-10 — v0.12.2 — speech language picker + LANGUAGES.md** — Settings →
-  Tools → Apple Speech now has a “Transcription language” picker (Auto = system language, or any
-  installed on-device locale; saved in the `speechLocale` defaults key). Previously every recording
-  was listened to in the system locale only (`en-IN` here), so Hindi speech came out as English —
-  the `launchctl setenv RENAMECONVERT_SPEECH_LOCALE` pin was the only workaround. `docs/LANGUAGES.md`
-  records the measured lists (speech 8 on-device, Vision OCR 33 auto-detected incl. Hindi/Marathi)
-  and the README links to it. Suite 436 passed / 0 failed / 1 skipped (the new
-  pin check is headless; the picker choice itself is GUI-verified manually with a Hindi recording
-  (Auto gave Roman fragments, Hindi gave Devanagari; screenshot showed the picker on Hindi (India)
-  with the green Allowed dot). Released automatically per the standing instruction below.
-  **Next:** wait for the user's next bug; re-grant Speech Recognition once for the 0.12.2 build.
-
-- **2026-12-10 — v0.12.1 — speech timeout fix + tag email scrub** —
-  a long recording renamed `.txt` failed with "Nothing was transcribed … within 30 seconds": the budget
-  was measured from the requested `.txt` name, which `AVURLAsset` cannot open for MP3 bytes, so it fell
-  back to the 30 s floor. `SpeechEngine.text(of:)` now measures `timeBudget` from the staged copy;
-  revised partial snapshots are merged via common prefix/suffix (`revises`) instead of appended, and a
-  timeout keeps what was heard with an "incomplete" note in the row. `--picked`'s deadline is 900 s.
-  Verified end-to-end on the user's 18m50s MP3 through the watcher: 22 KB / 4,191-word transcript to the
-  end of the file, opening phrase once, original in Trash as `.mp3`. Suite 435 passed / 0 failed / 1 skipped
-  (real-speech group gated on a direct-binary grant; the new 160-loop long-recording check lives there).
-  Separately, the 24 annotated tags (`v0.1.5`–`v0.12.0`) carried a personal Gmail **tagger** — commits were
-  already all-noreply — and were recreated with the noreply tagger at the same commits/messages and
-  force-pushed under the owner bypass; a fresh public clone shows zero Gmail taggers and all 31 releases
-  intact. The repo was already public.
-  **Next:** wait for the user's next bug; re-grant Speech Recognition once for the 0.12.1 build.
 
 - **2026-12-09 — open source (no version change)** — the repository is **public** under the **MIT** licence
   (`LICENSE`), with `THIRD-PARTY-NOTICES.md` for the Lucide (ISC) / Feather (MIT) artwork and the
@@ -1253,11 +1081,12 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   Secret scanning and push protection are on (free for public repos). The 29 pre-v0.11.0 releases
   were converted to **drafts** on 2026-12-09, then **deleted outright on 2026-12-10** at the user's
   request (their DMG/zip attachments are gone; all 35 `v*` tags remain, so each old version's
-  source archive is still downloadable from its tag). **The Releases page stays short**
-  (user instruction 2026-12-12): keep at most the **latest three** GitHub releases and delete
-  the rest (`gh release delete <tag>`, tags stay). On 2026-12-12 ten older DMG releases
-  (v0.11.0–v0.12.16) were deleted at the user's request — "it looks very ugly" — leaving
-  v0.12.17/v0.12.18 (plus v0.12.19 the same day).
+  source archive is still downloadable from its tag). **The Releases page stays minimal**
+  (user instruction 2026-12-12): keep **only the latest** GitHub release and delete the rest
+  (`gh release delete <tag>`, tags stay). On 2026-12-12 every older DMG release was deleted
+  at the user's request — "it looks very ugly", and the many 10-December releases cluttered
+  the changelog too (their sections were removed the same day) — leaving only the current
+  release.
 - Released versions so far: **v0.1.0 through v0.1.6**; the current `VERSION` in `build_app.sh`
   is the one being worked on. Bump it before a release and tag `v<version>`.
 - **Updating the installed app is part of every release and every fix install (standing user
@@ -1271,8 +1100,8 @@ re-reading the whole history. Details belong in `CHANGELOG.md`; this is the inde
   patch version, update the changelog and progress log, install the new build locally, tag and
   push in the same session. **Publish a GitHub Release with a DMG only when the change is
   worth a download** (a feature or milestone, or several small fixes accumulated) — not for
-  every small change; after publishing, delete older releases so the page keeps the latest
-  three (see above). **Local builds are authoritative** (user instruction,
+  every small change; after publishing, delete older releases so the page keeps only the
+  latest (see above). **Local builds are authoritative** (user instruction,
   2026-12-10): do not trigger GitHub test builds routinely — `build.yml` no longer runs on
   release tags (manual dispatch only — all autoruns disabled 2026-12-10 at user instruction),
   and pushing code to `main` is always fine because it triggers nothing. The pairing matrix is
