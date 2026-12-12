@@ -13,7 +13,7 @@ using the tools already on your Mac.
 
 macOS 14+ · Apple Silicon · Swift & SwiftUI · no third-party dependencies
 
-[Changelog](CHANGELOG.md) · [Releases](https://github.com/param1903/RenameConvert/releases) · [MIT License](LICENSE)
+[Website](https://param1903.github.io/RenameConvert/) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/param1903/RenameConvert/releases) · [MIT License](LICENSE)
 
 </div>
 

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RenameConvert — convert files by renaming them</title>
+<link rel="icon" type="image/png" href="icon.png">
+<meta name="description" content="RenameConvert is a macOS menu-bar utility that converts files by renaming them. Rename photo.heic to photo.jpg and it converts. Originals go to the Trash, never deleted.">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --ink: #1f2933;
+    --muted: #5b6b7a;
+    --line: #d9dee5;
+    --accent: #3d5a80;
+    --accent-ink: #ffffff;
+    --code-bg: #eef1f5;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    overflow-x: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0; gap: 16px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; }
+  .brand img { width: 30px; height: 30px; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 18px; font-size: 15px; }
+  nav a:hover { color: var(--ink); text-decoration: underline; }
+  .hero { padding: 56px 0 40px; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; }
+  h1 { font-size: 38px; line-height: 1.2; margin: 0 0 14px; font-weight: 700; letter-spacing: -0.01em; }
+  .lede { font-size: 19px; color: var(--muted); margin: 0 0 24px; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 11px 20px; border-radius: 8px;
+    text-decoration: none; font-weight: 600; font-size: 16px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink);
+  }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn:hover { text-decoration: underline; }
+  .shot {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+  }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .shot figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; text-align: center; }
+  section { padding: 34px 0; }
+  h2 { font-size: 26px; margin: 0 0 16px; font-weight: 650; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .num {
+    display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center;
+    border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+    font-size: 14px; font-weight: 700; margin-bottom: 10px;
+  }
+  ul.tight { margin: 0; padding-left: 20px; }
+  ul.tight li { margin-bottom: 8px; }
+  code {
+    background: var(--code-bg); padding: 2px 6px; border-radius: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em;
+  }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px; overflow-x: auto;
+  }
+  pre code { background: none; padding: 0; }
+  .note { color: var(--muted); font-size: 15px; }
+  footer {
+    border-top: 1px solid var(--line); background: var(--surface);
+    padding: 26px 0 34px; color: var(--muted); font-size: 14px;
+  }
+  footer a { color: var(--muted); }
+  @media (max-width: 760px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr; }
+    h1 { font-size: 31px; }
+    nav a { margin-left: 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap topbar">
+    <div class="brand">
+      <img src="icon.png" alt="" width="30" height="30">
+      <span>RenameConvert</span>
+    </div>
+    <nav aria-label="Page sections">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/param1903/RenameConvert">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div class="hero-grid">
+      <div>
+        <h1>Convert files by renaming them.</h1>
+        <p class="lede">RenameConvert is a small macOS menu-bar utility. Rename <code>photo.heic</code> to <code>photo.jpg</code> and it converts the file. Nothing to open, drag, or configure.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/param1903/RenameConvert/releases/latest">Download for macOS</a>
+          <a class="btn" href="CONVERSIONS.html">Supported conversions</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="popover.png" alt="The RenameConvert menu-bar popover listing recent conversions" width="924" height="784">
+        <figcaption>Recent conversions, right in the menu bar.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <div class="steps">
+        <div class="card">
+          <span class="num">1</span>
+          <h3>Pick a folder to watch</h3>
+          <p>Choose Desktop, Downloads, or any folder in Settings. RenameConvert watches it.</p>
+        </div>
+        <div class="card">
+          <span class="num">2</span>
+          <h3>Rename the file</h3>
+          <p>Change the extension to the format you want, or add modifiers such as <code>photo+min.jpg</code> or <code>clip+720p.mp4</code>.</p>
+        </div>
+        <div class="card">
+          <span class="num">3</span>
+          <h3>It converts — safely</h3>
+          <p>The new file is written and checked first. Only then is the original moved to the Trash, renamed so it is easy to recognise and undo.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>What it can do</h2>
+      <div class="card">
+        <ul class="tight">
+          <li><strong>Images, video, audio, and documents</strong> — convert between the formats listed in the <a href="CONVERSIONS.html">conversion tables</a>, in both directions where that makes sense.</li>
+          <li><strong>Modifiers in the name</strong> — <code>+min</code>, <code>+privacy</code>, <code>+mute</code>, <code>+720p</code>, <code>+5mb</code>, <code>+ocr</code>, and more. Wrong-kind modifiers are refused with a plain explanation.</li>
+          <li><strong>Speech to text and text to speech</strong> — rename a recording to <code>.txt</code> to transcribe it on-device; rename text to <code>.mp3</code> to hear it read aloud. See <a href="LANGUAGES.html">supported languages</a>.</li>
+          <li><strong>Privacy scrubbing</strong> — <code>+privacy</code> removes identifying metadata from pictures, documents, and recordings.</li>
+          <li><strong>From Finder, too</strong> — right-click a file for Services entries and a RenameConvert submenu (Convert… / Transcribe), plus badges on watched-folder items.</li>
+          <li><strong>Undo and history</strong> — every conversion can be undone from the popover; originals are never deleted permanently.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="safety">
+    <div class="wrap">
+      <h2>Built to be careful</h2>
+      <div class="card">
+        <ul class="tight">
+          <li>Conversions go to a temporary file first and are verified before anything is replaced.</li>
+          <li>Existing files are never overwritten.</li>
+          <li>Originals are moved to the Trash only — undo puts them back.</li>
+          <li>Files that simply arrive in a watched folder are left alone; only renames asking for a supported format are acted on.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p>Download the disk image from the <a href="https://github.com/param1903/RenameConvert/releases/latest">latest release</a>, open it, and drag <strong>RenameConvert</strong> to Applications. It needs macOS&nbsp;14 or later on Apple Silicon. This build is ad-hoc signed and not notarised.</p>
+      <p>For the full format support, install the external tools with Homebrew:</p>
+      <pre><code>brew install imagemagick ffmpeg pandoc tectonic librsvg ghostscript</code></pre>
+      <p class="note">The app works without them for built-in conversions (such as PDF text extraction and OCR); Settings → Tools shows what is installed and can download missing tools. Tick the two RenameConvert entries in System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders so the Finder Services appear.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    RenameConvert is free and open source (MIT). <a href="https://github.com/param1903/RenameConvert">Source and releases on GitHub</a> ·
+    <a href="CONVERSIONS.html">Conversions</a> · <a href="LANGUAGES.html">Languages</a>
+  </div>
+</footer>
+</body>
+</html>
