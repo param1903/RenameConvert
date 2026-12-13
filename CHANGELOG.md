@@ -6,6 +6,17 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.21] — 2026-12-13
+
+### Fixed
+
+- **No more blue dots on every file in Finder.** The Finder Sync extension badged every item
+  in watched folders (Desktop, Documents, Downloads, Movies, Music, Pictures) with a blue
+  circle. It was not a Finder tag and not BetterTouchTool — turning every Finder extension
+  off made the dots vanish, and the badge came from this extension. The badge is removed;
+  the right-click **RenameConvert → Convert… / Transcribe** submenu and folder watching
+  are unchanged.
+
 ## [0.12.20] — 2026-12-13
 
 ### Fixed

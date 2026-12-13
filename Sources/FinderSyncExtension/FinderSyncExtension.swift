@@ -1,20 +1,19 @@
 import AppKit
 import FinderSync
 
-/// Finder Sync extension: a badge on items in watched folders, and a RenameConvert
-/// submenu (Convert / Transcribe) in Finder's context menu. Compiled directly by
-/// build_app.sh (SwiftPM has no app-extension product) and embedded as an .appex;
-/// all conversion work happens in the main app, reached over a `renameconvert://`
-/// URL. Monitored directories are the home folder (so the menu works anywhere the
-/// user keeps files) plus every watched folder outside it.
+/// Finder Sync extension: a RenameConvert submenu (Convert / Transcribe) in
+/// Finder's context menu. Compiled directly by build_app.sh (SwiftPM has no
+/// app-extension product) and embedded as an .appex; all conversion work
+/// happens in the main app, reached over a `renameconvert://` URL. Monitored
+/// directories are the home folder (so the menu works anywhere the user keeps
+/// files) plus every watched folder outside it. No badge is set: the former
+/// watched-folder badge put a blue dot on every file in watched folders
+/// (user report, 2026-12-13), which read as clutter in every Finder window.
 final class FinderSyncExtension: FIFinderSync {
-    private static let badgeID = "watched"
     private static let mediaExtensions: Set<String> = [
         "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "aiff",
         "mp4", "mov", "m4v", "mkv", "webm", "avi", "wmv", "flv", "ts", "m2ts"
     ]
-
-    private static var badgeConfigured = false
 
     override init() {
         super.init()
@@ -24,30 +23,6 @@ final class FinderSyncExtension: FIFinderSync {
             monitored.insert(URL(fileURLWithPath: path))
         }
         controller.directoryURLs = monitored
-    }
-
-    // MARK: - Badge
-
-    override func requestBadgeIdentifier(for url: URL) {
-        let controller = FIFinderSyncController.default()
-        if !Self.badgeConfigured {
-            Self.badgeConfigured = true
-            controller.setBadgeImage(Self.badgeImage(), label: "Watching", forBadgeIdentifier: Self.badgeID)
-        }
-        controller.setBadgeIdentifier(Self.isWatchedItem(url) ? Self.badgeID : "", for: url)
-    }
-
-    private static func badgeImage() -> NSImage {
-        let image = NSImage(size: NSSize(width: 32, height: 32))
-        image.lockFocus()
-        NSColor.systemBlue.setFill()
-        NSBezierPath(ovalIn: NSRect(x: 4, y: 4, width: 24, height: 24)).fill()
-        ("↻" as NSString).draw(at: NSPoint(x: 9, y: 8), withAttributes: [
-            .font: NSFont.systemFont(ofSize: 15, weight: .semibold),
-            .foregroundColor: NSColor.white
-        ])
-        image.unlockFocus()
-        return image
     }
 
     // MARK: - Menu
@@ -117,13 +92,6 @@ final class FinderSyncExtension: FIFinderSync {
     }
 
     // MARK: - Watched folders (shared defaults with the main app)
-
-    private static func isWatchedItem(_ url: URL) -> Bool {
-        let path = url.path
-        return watchedFolderPaths().contains { watched in
-            path == watched || path.hasPrefix(watched.hasSuffix("/") ? watched : watched + "/")
-        }
-    }
 
     private static func watchedFolderPaths() -> [String] {
         // Sandboxed: the shared list lives in the app-group container (the main app
