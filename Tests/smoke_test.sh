@@ -347,6 +347,120 @@ magick "$TMP/base.png" "$TMP/base.png" -compress lzw "$TMP/pages.tif" 2>/dev/nul
 cp "$TMP/pages.tif" "$TMP/pages.pdf"
 "$BIN" --convert "$TMP/pages.pdf" >/dev/null 2>&1
 contains "multi-page TIFF → PDF keeps every page" "$(file -b "$TMP/pages.pdf")" "2 pages"
+# Page choice for a multi-page PDF becoming a picture (`--to --pages` is the chooser's
+# headless path; the dialog itself is exercised by hand in the installed app).
+mkdir -p "$TMP/pagesrc"
+i=1
+while [ $i -le 20 ]; do
+    case $i in
+        1) COLOR=red ;; 2) COLOR=green ;; 3) COLOR=blue ;; 4) COLOR=yellow ;; 5) COLOR=magenta ;;
+        6) COLOR=cyan ;; 7) COLOR=orange ;; 8) COLOR=purple ;; 9) COLOR=brown ;; 10) COLOR=pink ;;
+        *) COLOR=gray ;;
+    esac
+    printf -v N "%02d" $i
+    magick -size 200x150 xc:$COLOR "$TMP/pagesrc/page$N.png" 2>/dev/null
+    i=$((i + 1))
+done
+magick "$TMP/pagesrc"/page*.png "$TMP/multipage-src.pdf" 2>/dev/null
+contains "fixture is a 20-page PDF" "$(file -b "$TMP/multipage-src.pdf")" "20 pages"
+cp "$TMP/multipage-src.pdf" "$TMP/clip.pdf"
+OUT="$("$BIN" --to jpg "$TMP/clip.pdf" --pages "8-11,20" 2>&1)"
+contains "specific pages conversion succeeds" "$OUT" "[SUCCESS]"
+contains "specific pages row says how many" "$OUT" "5 pages"
+[[ -d "$TMP/clip" ]] && ok "specific pages make a folder named after the file" || bad "specific pages make a folder named after the file"
+check "specific pages folder holds 5 pictures" '[[ $(find "$TMP/clip" -type f 2>/dev/null | wc -l | tr -d " ") == "5" ]]'
+contains "page-08.jpg is a real JPEG" "$(file -b "$TMP/clip/page-08.jpg" 2>/dev/null)" "JPEG image data"
+contains "page-20.jpg is kept and numbered" "$(file -b "$TMP/clip/page-20.jpg" 2>/dev/null)" "JPEG image data"
+[[ ! -e "$TMP/clip.jpg" ]] && ok "no single clip.jpg beside the folder" || bad "no single clip.jpg beside the folder"
+cp "$TMP/multipage-src.pdf" "$TMP/single.pdf"
+OUT="$("$BIN" --to png "$TMP/single.pdf" --pages "8" 2>&1)"
+contains "one specific page succeeds" "$OUT" "[SUCCESS]"
+contains "one specific page is a PNG" "$(file -b "$TMP/single.png" 2>/dev/null)" "PNG image data"
+contains "one specific page is really page 8 (purple)" "$(magick "$TMP/single.png" -resize 1x1 txt: 2>/dev/null)" "(128,0,128)"
+[[ ! -d "$TMP/single" ]] && ok "one page makes no folder" || bad "one page makes no folder"
+cp "$TMP/multipage-src.pdf" "$TMP/plain.pdf"
+OUT="$("$BIN" --to jpg "$TMP/plain.pdf" 2>&1)"
+contains "plain conversion still succeeds" "$OUT" "[SUCCESS]"
+contains "plain conversion is page 1 (red)" "$(magick "$TMP/plain.jpg" -resize 1x1 txt: 2>/dev/null)" "(254,0,0)"
+[[ ! -d "$TMP/plain" ]] && ok "plain conversion makes no folder" || bad "plain conversion makes no folder"
+cp "$TMP/multipage-src.pdf" "$TMP/badpage.pdf"
+OUT="$("$BIN" --to jpg "$TMP/badpage.pdf" --pages "99" 2>&1)"
+contains "page past the end is named" "$OUT" "doesn’t exist"
+contains "bad page file is still the PDF" "$(file -b "$TMP/badpage.pdf")" "PDF document"
+cp "$TMP/multipage-src.pdf" "$TMP/clash.pdf"
+mkdir -p "$TMP/clash"
+OUT="$("$BIN" --to jpg "$TMP/clash.pdf" --pages "1-3" 2>&1)"
+contains "taken folder name is refused" "$OUT" "already exists"
+[[ ! -e "$TMP/clash/page-01.jpg" ]] && ok "clashing folder was left empty" || bad "clashing folder was left empty"
+# The dialog's "keep the original" tick (--keep here): folder made, PDF stays beside it.
+cp "$TMP/multipage-src.pdf" "$TMP/keeppage.pdf"
+OUT="$("$BIN" --to jpg "$TMP/keeppage.pdf" --pages "1-2" --keep 2>&1)"
+contains "keep tick conversion succeeds" "$OUT" "[SUCCESS]"
+[[ -f "$TMP/keeppage/page-02.jpg" ]] && ok "keep tick still makes the folder" || bad "keep tick still makes the folder"
+contains "keep tick leaves the original PDF beside the folder" "$(file -b "$TMP/keeppage.pdf" 2>/dev/null)" "PDF document"
+# And without the tick (the specific-pages case above) the original is in the Trash, not beside the folder.
+[[ ! -e "$TMP/clip.pdf" ]] && ok "unticked original goes to the Trash" || bad "unticked original goes to the Trash"
+# Resolution: default 300 dpi, explicit 72/150, and every picture format accepted.
+contains "PDF → picture defaults to 300 dpi" "$(magick identify -format '%wx%h' "$TMP/plain.jpg" 2>/dev/null)" "833x625"
+cp "$TMP/multipage-src.pdf" "$TMP/dpi72.pdf"
+OUT="$("$BIN" --to jpg "$TMP/dpi72.pdf" --pages "1" --dpi 72 2>&1)"
+contains "72 dpi conversion succeeds" "$OUT" "[SUCCESS]"
+contains "72 dpi gives 200x150 for a 200x150pt page" "$(magick identify -format '%wx%h' "$TMP/dpi72.jpg" 2>/dev/null)" "200x150"
+contains "72 dpi is recorded in the row" "$OUT" "72 dpi"
+cp "$TMP/multipage-src.pdf" "$TMP/dpi150.pdf"
+"$BIN" --to png "$TMP/dpi150.pdf" --pages "2" --dpi 150 >/dev/null 2>&1
+contains "150 dpi gives 417x313" "$(magick identify -format '%wx%h' "$TMP/dpi150.png" 2>/dev/null)" "417x313"
+for PAIR in webp:WEBP tiff:TIFF gif:GIF bmp:BMP avif:AVIF heic:HEIC ico:ICO; do
+    EXT="${PAIR%%:*}"
+    cp "$TMP/multipage-src.pdf" "$TMP/fmt-$EXT.pdf"
+    "$BIN" --to "$EXT" "$TMP/fmt-$EXT.pdf" --pages "2-3" --dpi 72 >/dev/null 2>&1
+    if [[ -f "$TMP/fmt-$EXT/page-02.$EXT" && -f "$TMP/fmt-$EXT/page-03.$EXT" ]]; then
+        ok "$EXT pages made with dpi choice"
+    else
+        bad "$EXT pages made with dpi choice"
+    fi
+done
+cp "$TMP/multipage-src.pdf" "$TMP/baddpi.pdf"
+OUT="$("$BIN" --to jpg "$TMP/baddpi.pdf" --dpi 5 2>&1)"
+contains "out-of-range dpi is refused" "$OUT" "between 36 and 1200 dpi"
+[[ -f "$TMP/baddpi.pdf" ]] && ok "bad dpi leaves the PDF untouched" || bad "bad dpi leaves the PDF untouched"
+cp "$TMP/multipage-src.pdf" "$TMP/notimage.pdf"
+OUT="$("$BIN" --to txt "$TMP/notimage.pdf" --pages "1" 2>&1)"
+contains "page choice refused for a non-picture target" "$OUT" "Page choices work only"
+# +keep in the name keeps the original even without the dialog's tick.
+cp "$TMP/multipage-src.pdf" "$TMP/keepauto+keep.pdf"
+OUT="$("$BIN" --to jpg "$TMP/keepauto+keep.pdf" --pages "1-2" 2>&1)"
+contains "+keep name conversion succeeds" "$OUT" "[SUCCESS]"
+[[ -f "$TMP/keepauto/page-02.jpg" && -f "$TMP/keepauto.pdf" ]] && ok "+keep keeps the original PDF beside the folder" || bad "+keep keeps the original PDF beside the folder"
+# Documents (docx here) become pictures with page choice and resolution like PDFs.
+for i in $(seq 1 160); do echo "Document page test paragraph. It repeats so the document prints on several pages when typeset by the macOS text engine."; done > "$TMP/longdoc.txt"
+pandoc "$TMP/longdoc.txt" -o "$TMP/longdoc.docx" 2>/dev/null
+cp "$TMP/longdoc.docx" "$TMP/longdoc.jpg"
+OUT="$("$BIN" --dry-run "$TMP/longdoc.jpg" 2>&1)"
+contains "multi-page document → picture now converts its first page" "$OUT" "exit code: 0"
+cp "$TMP/longdoc.docx" "$TMP/docpages.docx"
+OUT="$("$BIN" --to jpg "$TMP/docpages.docx" --pages "1-2" --dpi 72 2>&1)"
+contains "document pages conversion succeeds" "$OUT" "[SUCCESS]"
+[[ -d "$TMP/docpages" && -f "$TMP/docpages/page-01.jpg" && -f "$TMP/docpages/page-02.jpg" ]] && ok "document pages make a folder with two pictures" || bad "document pages make a folder with two pictures"
+contains "document page picture is a real JPEG" "$(file -b "$TMP/docpages/page-02.jpg" 2>/dev/null)" "JPEG image data"
+cp "$TMP/longdoc.docx" "$TMP/docbad.docx"
+OUT="$("$BIN" --to jpg "$TMP/docbad.docx" --pages "999" 2>&1)"
+contains "document page past the end names the real page count" "$OUT" "doesn’t exist — this document has"
+# +privacy on a folder of pages: each page is cleaned, the folder itself is never scrubbed.
+cp "$TMP/longdoc.docx" "$TMP/docpriv+privacy.docx"
+OUT="$("$BIN" --to jpg "$TMP/docpriv+privacy.docx" --pages "1-2" --dpi 72 2>&1)"
+contains "document pages with +privacy succeed" "$OUT" "[SUCCESS]"
+[[ -f "$TMP/docpriv/page-01.jpg" && -f "$TMP/docpriv/page-02.jpg" ]] && ok "+privacy document pages were written" || bad "+privacy document pages were written"
+cp "$TMP/multipage-src.pdf" "$TMP/privpdf+privacy.pdf"
+OUT="$("$BIN" --to jpg "$TMP/privpdf+privacy.pdf" --pages "1-2" --dpi 72 2>&1)"
+contains "PDF pages with +privacy succeed" "$OUT" "[SUCCESS]"
+[[ -f "$TMP/privpdf/page-02.jpg" ]] && ok "+privacy PDF pages were written" || bad "+privacy PDF pages were written"
+cp "$TMP/longdoc.docx" "$TMP/doc72.docx"
+cp "$TMP/longdoc.docx" "$TMP/doc300.docx"
+"$BIN" --to png "$TMP/doc72.docx" --dpi 72 >/dev/null 2>&1
+"$BIN" --to png "$TMP/doc300.docx" --dpi 300 >/dev/null 2>&1
+contains "document 72 dpi render is Letter size" "$(magick identify -format '%wx%h' "$TMP/doc72.png" 2>/dev/null)" "612x792"
+contains "document 300 dpi render is crisp (2550x3300)" "$(magick identify -format '%wx%h' "$TMP/doc300.png" 2>/dev/null)" "2550x3300"
 # The extension is never evidence: bytes the sniffer cannot identify must not be called
 # "already matching" (found by the QA pass on 2026-12-01).
 dd if=/dev/zero bs=64 count=1 2>/dev/null | tr '\000' '\001' > "$TMP/mystery.jpg"

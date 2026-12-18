@@ -25,6 +25,6 @@ struct ConvertFileButton: View {
         panel.message = "Choose a file whose contents disagree with its name. Multiple files convert one after another."
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        for url in panel.urls { state.convertPicked(url) }
+        for url in panel.urls { state.convertPicked(url, promptPages: true) }
     }
 }

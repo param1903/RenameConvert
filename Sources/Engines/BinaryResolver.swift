@@ -160,6 +160,20 @@ struct EngineRun {
             timedOut = result.timedOut
         }
     }
+
+    /// Add another engine run's commands and outcome (two steps of one conversion: typeset,
+    /// then render). A failure in either step fails the whole run.
+    mutating func merge(_ other: EngineRun) {
+        commands += other.commands
+        if !other.stderr.isEmpty {
+            stderr += other.stderr.hasSuffix("\n") ? other.stderr : other.stderr + "\n"
+        }
+        if other.cancelled { cancelled = true }
+        if other.timedOut { timedOut = true }
+        if other.exitCode != 0, exitCode == 0 { exitCode = other.exitCode }
+        if let message = other.message, self.message == nil { self.message = message }
+        if let note = other.note { self.note = note }
+    }
 }
 
 /// Finds CLI tools without relying on the user's shell PATH (GUI apps get a minimal PATH).

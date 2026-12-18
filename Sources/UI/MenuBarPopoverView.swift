@@ -22,7 +22,7 @@ struct MenuBarPopoverView: View {
             for url in urls where url.isFileURL {
                 let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
                 guard !isDirectory else { continue }
-                state.convertPicked(url, reveal: false)
+                state.convertPicked(url, reveal: false, promptPages: true)
                 accepted = true
             }
             return accepted

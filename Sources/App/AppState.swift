@@ -56,6 +56,7 @@ final class AppState: ObservableObject {
     private let backup: BackupManager
     private let router: ConversionRouter
     private let outputs = OutputGuard()
+    private let pagePresenter = PagePromptPresenter()
     private var watchers: [String: FolderWatcher] = [:]
     private let workQueue = DispatchQueue(label: "com.param.renameconvert.convert", qos: .userInitiated)
     private var lastUndo: BackupManager.TrashEntry?
@@ -108,7 +109,7 @@ final class AppState: ObservableObject {
         for (path, url) in wanted where watchers[path] == nil {
             let watcher = FolderWatcher(outputs: outputs)
             watcher.onNewFile = { [weak self] file in
-                Task { @MainActor in self?.enqueue(file) }
+                Task { @MainActor in self?.enqueue(file, promptPages: true) }
             }
             watcher.onNewFolder = { [weak self] folder in
                 Task { @MainActor in self?.enqueueFolder(folder) }
@@ -130,16 +131,25 @@ final class AppState: ObservableObject {
     }
 
     func enqueue(_ url: URL, manual: Bool = false, reveal: Bool = false, extraModifiers: [String] = [],
-                 targetExtensionOverride: String? = nil) {
+                 targetExtensionOverride: String? = nil, pages: [Int]? = nil, dpi: Int? = nil,
+                 promptPages: Bool = false, keepOriginal: Bool = false) {
         guard manual || !isPaused else { return }
         let router = self.router
-        let keep = keepOriginals
+        let keep = keepOriginals || keepOriginal
+        let presenter = pagePresenter
+        // Only a human present at the machine is ever asked (watcher renames, Convert a
+        // File…, popover drops, Retry). Headless paths pass pages/dpi themselves or take
+        // the defaults (first page, 300 dpi), so the suite and CLI never wait on a window.
+        let prompt: ConversionRouter.PagePrompt? = promptPages ? { info in
+            presenter.ask(info)
+        } : nil
         beginWorking(url)
         workQueue.async { [weak self] in
             let token = CancellationToken()
             Task { @MainActor in self?.currentCancellation = token; self?.canCancel = true }
             let outcome = router.process(url, keepOriginals: keep, extraModifiers: extraModifiers,
-                                         targetExtensionOverride: targetExtensionOverride, cancellation: token)
+                                         targetExtensionOverride: targetExtensionOverride, cancellation: token,
+                                         pages: pages, dpi: dpi, pagePrompt: prompt)
             Task { @MainActor in
                 guard let self else { return }
                 self.currentCancellation = nil
@@ -204,8 +214,12 @@ final class AppState: ObservableObject {
 
     /// A file the user picked explicitly. Runs exactly like a watcher event, but it works
     /// while watching is paused and does not need the folder to be ticked.
-    func convertPicked(_ url: URL, reveal: Bool = true, modifiers: [String] = [], targetExtension: String? = nil) {
-        enqueue(url, manual: true, reveal: reveal, extraModifiers: modifiers, targetExtensionOverride: targetExtension)
+    func convertPicked(_ url: URL, reveal: Bool = true, modifiers: [String] = [], targetExtension: String? = nil,
+                       pages: [Int]? = nil, dpi: Int? = nil, promptPages: Bool = false,
+                       keepOriginal: Bool = false) {
+        enqueue(url, manual: true, reveal: reveal, extraModifiers: modifiers,
+                targetExtensionOverride: targetExtension, pages: pages, dpi: dpi,
+                promptPages: promptPages, keepOriginal: keepOriginal)
     }
 
     // MARK: - Progress

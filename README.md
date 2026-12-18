@@ -153,10 +153,22 @@ want; the bytes decide how it is done.
 | svg (logo, icon) | png, jpg, webp, heic, tiff, gif, bmp, avif, ico, PDF — drawn by librsvg |
 | psd (Photoshop) | any picture format, or a PDF — layers flattened |
 | video (mp4, mov, m4v, mkv, webm, avi, wmv, flv, ts, m2ts) | any picture format — the first frame |
-| any PDF | any picture format — the first page |
+| any PDF | any picture format — choose pages and resolution (300 dpi default) |
 
 A video's first frame is taken by FFmpeg; WebP, HEIC and ICO have no FFmpeg
 writer, so the frame is taken as a PNG and ImageMagick writes the picture.
+
+For a PDF or a document (docx, odt, rtf, html, epub, md, txt, rst, org, ipynb, legacy
+doc) becoming a picture, renaming it to a picture format — or picking a picture format
+in **Convert…** — asks before anything is converted: which pages (the first page, every
+page, or specific pages typed as `8–15, 20`) and at what resolution (72, 150, 200, **300
+by default**, or 600 dpi), with the resulting pixel size and an approximate final file
+size shown. One page becomes the single picture; several pages land in a folder named
+after the file (`report/page-08.jpg` …). The same window can keep the original file
+beside the pictures instead of moving it to the Trash; when the name carries `+keep` or
+the Settings “Keep original files” option is on, that tick is already set and locked.
+Unticked, the usual Trash-and-Undo behaviour applies. The question appears only when the
+target is a picture: PDF → text, document → PDF and picture → picture never ask.
 
 ### Documents
 
@@ -167,7 +179,7 @@ writer, so the frame is taken as a PNG and ImageMagick writes the picture.
 | pdf that is a scan | the same targets — the pages are rendered and read with Apple Vision |
 | doc (legacy Word, pre-2007) | docx, odt, rtf, html, epub, txt, md, rst, org, ipynb, PDF |
 | a photo | docx, odt, rtf, html, epub, tex, rst, org, ipynb, PDF — the picture is embedded |
-| text or a document | png, jpg, webp, heic, tiff, gif, bmp, avif, ico — one page |
+| text or a document | png, jpg, webp, heic, tiff, gif, bmp, avif, ico — choose pages and resolution (300 dpi default) |
 
 A photo cannot become a **`.md`**, **`.markdown`** or **`.txt`** file by itself: those are text, and
 the picture has no text to give. The app says so and points at `+ocr` — `scan+ocr.txt` reads the

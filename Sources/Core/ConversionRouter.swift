@@ -36,9 +36,15 @@ final class ConversionRouter: @unchecked Sendable {
 
     // MARK: - Running
 
+    /// Asks which pages and resolution a PDF/document becoming a picture should use.
+    /// Called on the work queue (the presenter hops to the main thread and waits);
+    /// nil means the user cancelled.
+    typealias PagePrompt = (PagePromptInfo) -> ChosenPages?
+
     func process(_ source: URL, keepOriginals: Bool = false,
                  extraModifiers: [String] = [], targetExtensionOverride: String? = nil,
-                 cancellation: CancellationToken? = nil) -> ConversionOutcome {
+                 cancellation: CancellationToken? = nil, pages: [Int]? = nil,
+                 dpi: Int? = nil, pagePrompt: PagePrompt? = nil) -> ConversionOutcome {
         // Installed for the engines on this (serial) thread: CommandRunner and the speech
         // recogniser poll it, so a user cancellation stops work promptly. The checkpoints
         // below re-check it before the original is ever moved.
@@ -65,13 +71,32 @@ final class ConversionRouter: @unchecked Sendable {
                                     targetExtension: ParsedFilename.canonical(typed))
         }
         let folder = source.deletingLastPathComponent()
-        let destination = folder.appendingPathComponent(parsed.destinationName)
+        var destination = folder.appendingPathComponent(parsed.destinationName)
         let target = parsed.targetExtension
         // A file that merely arrives carrying an extension this app cannot produce (a downloaded
         // `.json`, `.dmg`, `.pkg` …) is not a conversion request. Stay quiet instead of logging a
         // failure for every stray download; real mistakes still get their own explanations below.
         guard Self.allFormats.contains(target) else { return .ignored }
         let detected = FileSignature.detect(source)
+        // Sources whose pages can be rendered as a picture or a folder of pictures.
+        let pageLikeSource = detected == "pdf" || detected == "text" || detected == "zip"
+            || detected == "ipynb" || detected == "doc"
+        if let pages {
+            guard ImageEngine.supported.contains(target), pageLikeSource, !pages.isEmpty else {
+                return failure(source: source, destination: destination, engine: "None",
+                               message: "Page choices work only when converting a PDF or document to a picture. Nothing was changed.")
+            }
+        }
+        if let dpi {
+            guard ImageEngine.supported.contains(target) else {
+                return failure(source: source, destination: destination, engine: "None",
+                               message: "Resolution choices work only when converting to a picture. Nothing was changed.")
+            }
+            guard (PageSelection.minimumDPI ... PageSelection.maximumDPI).contains(dpi) else {
+                return failure(source: source, destination: destination, engine: "None",
+                               message: "Choose a resolution between \(PageSelection.minimumDPI) and \(PageSelection.maximumDPI) dpi. Nothing was changed.")
+            }
+        }
         // A full disk is how converters lose originals. Check before writing anything.
         if let free = DiskSpace.freeBytes(at: folder) {
             let needed = DiskSpace.requiredBytes(for: source)
@@ -158,7 +183,98 @@ final class ConversionRouter: @unchecked Sendable {
         let temp = folder.appendingPathComponent(".renameconvert-\(UUID().uuidString).\(parsed.typedExtension)")
         defer { try? FileManager.default.removeItem(at: temp) }
 
-        let plan = planner.makePlan(source: source, parsed: parsed, output: temp, detected: detected)
+        // Check the name/engine plan first, so a refusal (wrong modifier, unsupported pair)
+        // fails at once and never shows a dialog or typesets a document for nothing.
+        let probePlan = planner.makePlan(source: source, parsed: parsed, output: temp,
+                                         detected: detected, pages: pages, dpi: dpi)
+        guard probePlan.run != nil else {
+            return failure(source: source, destination: destination, engine: probePlan.engine,
+                           message: probePlan.reason ?? "No converter is available for .\(target).")
+        }
+
+        // A PDF or document becoming a picture: one page stays a single picture; several
+        // pages become a folder named after the file. When a person is there to answer
+        // (plain Finder rename, Convert a File…), ask pages + resolution + keep-original
+        // BEFORE anything is converted. A document is typeset first so the dialog shows
+        // its real page count; the same prepared PDF is then rendered.
+        var selectedPages = pages
+        var selectedDPI = dpi ?? PageSelection.defaultDPI
+        var promptKeep = false
+        var preparedSource: ConversionPlanner.PageSource?
+        var preparedCleanup: [URL] = []
+        defer { preparedCleanup.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+        let pictureLike = ImageEngine.supported.contains(target) && pageLikeSource
+        if pictureLike, selectedPages != nil || pagePrompt != nil,
+           let result = (try? planner.preparePages(source: source, target: target, detected: detected)) ?? nil {
+            switch result {
+            case .failed(let failed):
+                let hint = EngineHints.message(stderr: failed.stderr, engine: probePlan.engine)
+                return failure(source: source, destination: destination, engine: probePlan.engine,
+                               message: failed.message ?? hint
+                                   ?? "\(probePlan.engine) failed with exit code \(failed.exitCode). The original is untouched.",
+                               command: failed.commands.joined(separator: "\n"),
+                               exitCode: failed.exitCode, stderr: failed.stderr)
+            case .ready(let sourceInfo):
+                preparedSource = sourceInfo
+                preparedCleanup = sourceInfo.cleanup
+                let noun = detected == "pdf" ? "PDF" : "document"
+                func pageProblem(_ list: [Int]) -> String? {
+                    if let bad = list.first(where: { !(1 ... sourceInfo.pageCount).contains($0) }) {
+                        return "Page \(bad) doesn’t exist — this \(noun) has \(sourceInfo.pageCount) pages. Nothing was changed."
+                    }
+                    return nil
+                }
+                if let chosen = selectedPages, let problem = pageProblem(chosen) {
+                    return failure(source: source, destination: destination, engine: probePlan.engine,
+                                   message: problem)
+                }
+                if selectedPages == nil, let pagePrompt {
+                    let keepFixed: String?
+                    if parsed.has("keep") {
+                        keepFixed = "Kept because the name includes +keep."
+                    } else if keepOriginals {
+                        keepFixed = "Kept because “Keep original files” is on in Settings."
+                    } else {
+                        keepFixed = nil
+                    }
+                    let info = PagePromptInfo(
+                        source: source, stem: parsed.stem, pageCount: sourceInfo.pageCount,
+                        pageWidth: sourceInfo.pageWidth, pageHeight: sourceInfo.pageHeight,
+                        typedExtension: parsed.typedExtension, targetExtension: target,
+                        realExtension: realFormat.isEmpty ? parsed.typedExtension : realFormat,
+                        isPDF: detected == "pdf", keepFixed: keepFixed)
+                    guard let picked = pagePrompt(info), !picked.pages.isEmpty else {
+                        return failure(source: source, destination: destination, engine: "None",
+                                       message: "Nothing was converted — the file was left exactly as it is. "
+                                           + "Rename it again to be asked again, or right-click it and choose Convert with RenameConvert.")
+                    }
+                    if let problem = pageProblem(picked.pages) {
+                        return failure(source: source, destination: destination, engine: probePlan.engine,
+                                       message: problem)
+                    }
+                    if !(PageSelection.minimumDPI ... PageSelection.maximumDPI).contains(picked.dpi) {
+                        return failure(source: source, destination: destination, engine: "None",
+                                       message: "Choose a resolution between \(PageSelection.minimumDPI) and \(PageSelection.maximumDPI) dpi. Nothing was changed.")
+                    }
+                    selectedPages = picked.pages
+                    selectedDPI = picked.dpi
+                    promptKeep = picked.keepOriginal
+                }
+            }
+        }
+        if (selectedPages?.count ?? 0) > 1 {
+            let folderDestination = folder.appendingPathComponent(parsed.stem)
+            if FileManager.default.fileExists(atPath: folderDestination.path) {
+                return failure(source: source, destination: folderDestination, engine: "None",
+                               message: "A folder called \(parsed.stem) already exists, so the pages have nowhere to go. "
+                                   + "Nothing was changed — rename or move that folder first.")
+            }
+            destination = folderDestination
+        }
+
+        let plan = planner.makePlan(source: source, parsed: parsed, output: temp, detected: detected,
+                                    pages: selectedPages, dpi: selectedDPI, prepared: preparedSource)
         guard let run = plan.run else {
             return failure(source: source, destination: destination, engine: plan.engine,
                            message: plan.reason ?? "No converter is available for .\(target).")
@@ -193,18 +309,34 @@ final class ConversionRouter: @unchecked Sendable {
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
         }
 
-        let validation = BackupManager.validate(url: temp, expecting: target)
-        guard validation.ok else {
+        // A folder of chosen pages validates page by page, like a one-page PDF made the folder.
+        var tempIsDirectory = ObjCBool(false)
+        FileManager.default.fileExists(atPath: temp.path, isDirectory: &tempIsDirectory)
+        let outputFiles: [URL] = tempIsDirectory.boolValue
+            ? ((try? FileManager.default.contentsOfDirectory(
+                at: temp, includingPropertiesForKeys: nil)) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+            : [temp]
+        guard !outputFiles.isEmpty else {
             return failure(source: source, destination: destination, engine: plan.engine,
-                           message: "\(plan.engine) reported success but \(validation.reason). The original is untouched.",
+                           message: "\(plan.engine) reported success but no pages were made. The original is untouched.",
                            command: commands, exitCode: report.exitCode, stderr: report.stderr)
+        }
+        for file in outputFiles {
+            let validation = BackupManager.validate(url: file, expecting: target)
+            guard validation.ok else {
+                let detail = outputFiles.count > 1 ? "\(file.lastPathComponent): \(validation.reason)" : validation.reason
+                return failure(source: source, destination: destination, engine: plan.engine,
+                               message: "\(plan.engine) reported success but \(detail). The original is untouched.",
+                               command: commands, exitCode: report.exitCode, stderr: report.stderr)
+            }
         }
 
         // A document was produced: remove the author, company, software and embedded-picture
         // details that the writing application put in. (Pictures were already cleaned by their
         // own engine; a same-format document scrub already happened in the plan above.)
         let written = parsed.typedExtension
-        if parsed.has("privacy") {
+        // A folder of pages was already cleaned page by page inside `pagesToImages`.
+        if parsed.has("privacy"), !tempIsDirectory.boolValue {
             // Picture results are normally cleaned inside the image engine; a picture rendered
             // from a PDF or a document is not, so it is cleaned here as well.
             let scrubPicture = MetadataScrubber.supported.contains(written) && plan.engine != ImageEngine.displayName
@@ -236,7 +368,9 @@ final class ConversionRouter: @unchecked Sendable {
         // The original keeps its real format. When that format differs from the converted one,
         // it also keeps its clean name (`report.docx` next to `report.pdf`); the `-original`
         // tag is only added when the two names would collide.
-        let keep = keepOriginals || parsed.has("keep")
+        // `promptKeep` is the page dialog's own tick: this conversion only, and only ever
+        // offered alongside the page choice — everywhere else the default above stands.
+        let keep = keepOriginals || parsed.has("keep") || promptKeep
         let archiveName = keep
             ? backup.keptOriginalName(for: source, stem: parsed.stem, target: target, realFormat: realFormat)
             : BackupManager.originalName(stem: parsed.stem, extension: realFormat)
@@ -269,7 +403,16 @@ final class ConversionRouter: @unchecked Sendable {
         }
 
         outputs.mark(destination)
-        let bytes = BackupManager.fileSize(destination)
+        if tempIsDirectory.boolValue {
+            // The folder itself is not watched (non-recursive), but mark every page too,
+            // so nothing that lands back in the watched folder can re-trigger a conversion.
+            let made = (try? FileManager.default.contentsOfDirectory(
+                at: destination, includingPropertiesForKeys: nil)) ?? []
+            made.forEach { outputs.mark($0) }
+        }
+        let bytes = tempIsDirectory.boolValue
+            ? outputFiles.reduce(Int64(0)) { $0 + BackupManager.fileSize(destination.appendingPathComponent($1.lastPathComponent)) }
+            : BackupManager.fileSize(destination)
         let fromLabel = realFormat.uppercased()
         var message = "\(fromLabel) → \(parsed.typedExtension.uppercased()) · \(BackupManager.humanSize(bytes))"
         if parsed.hasModifiers { message += " · \(parsed.modifierSummary)" }

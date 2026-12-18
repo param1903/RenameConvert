@@ -22,7 +22,12 @@ enum CLIUsage {
           --transcribe <file>    Transcribe a recording the way the Finder Transcribe service
                                    does (the file keeps its name; the text file lands beside it)
           --formats <file>       List the output formats the Convert chooser offers for a file
-          --to <ext> <file>      Convert a file to <ext> the way the Convert chooser does
+          --to <ext> <file> [--pages 8-15,20] [--dpi 300] [--keep]
+                             Convert a file to <ext> the way the Convert chooser does;
+                             for a PDF or document becoming a picture, --pages chooses
+                             the pages, --dpi the resolution (72–1200, default 300) and
+                             --keep leaves the original (the chooser and a plain rename
+                             ask in a window instead)
           --space <path>          Show free space as the conversion guard sees it
           --explain <error>       Show the guidance a failed conversion would give
           --folder <path>         Apply a folder's +modifiers to the pictures inside it

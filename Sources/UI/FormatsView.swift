@@ -58,18 +58,18 @@ struct FormatsView: View {
             ("svg logo or icon", "png, jpg, webp, heic, tiff, gif, bmp, avif, ico, PDF"),
             ("psd (Photoshop)", "any picture format, or a PDF (layers flattened)"),
             ("video", "any picture format (the first frame)"),
-            ("any PDF", "any picture format (the first page)")
+            ("any PDF", "any picture format — choose pages (first, every, or specific) and resolution (300 dpi by default)")
         ])
     }
 
     private var documents: some View {
         section("Documents", rows: [
             ("docx, odt, rtf, html, epub, md, markdown, txt, rst, org, ipynb", "any of those, or a PDF"),
-            ("pdf with text", "txt, md, docx, odt, rtf, html, epub, tex, rst, org, ipynb, a picture"),
-            ("pdf that is a scan", "the same — read with Apple Vision"),
+            ("pdf with text", "txt, md, docx, odt, rtf, html, epub, tex, rst, org, ipynb, a picture (choose pages and resolution)"),
+            ("pdf that is a scan", "the same — read with Apple Vision for text; pictures choose pages and resolution"),
             ("doc (old Word)", "docx, odt, rtf, html, epub, txt, md, rst, org, ipynb, PDF"),
             ("a photo", "docx, odt, rtf, html, epub, tex, rst, org, ipynb, PDF"),
-            ("text or a document", "a picture (one page)"),
+            ("text or a document", "any picture format — choose pages (first, every, or specific) and resolution (300 dpi by default)"),
             ("tex (LaTeX)", "a .tex file can be written, never read — Pandoc cannot read LaTeX")
         ])
     }

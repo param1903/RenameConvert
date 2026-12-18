@@ -12,9 +12,125 @@ struct ConversionPlanner {
         let reason: String?
     }
 
+    /// A PDF (the source itself, or a document already typeset into a temporary PDF) ready
+    /// to have chosen pages rendered at a chosen resolution.
+    struct PageSource {
+        let pdf: URL
+        let pageCount: Int
+        let pageWidth: Double
+        let pageHeight: Double
+        let setupRun: EngineRun
+        let cleanup: [URL]
+    }
+
+    enum PageSourceResult {
+        case ready(PageSource)
+        case failed(EngineRun)
+    }
+
     let resolver: BinaryResolver
 
-    func makePlan(source: URL, parsed: ParsedFilename, output: URL, detected: String?) -> Plan {
+    /// Know the page count and page size for a PDF or document becoming a picture —
+    /// typesetting a document into a temporary PDF when it is not one already. The router
+    /// calls this before asking "Which pages?" / resolution, and the conversion reuses the
+    /// same prepared PDF so a document is typeset only once.
+    func preparePages(source: URL, target: String, detected: String?) throws -> PageSourceResult? {
+        guard ImageEngine.supported.contains(target) else { return nil }
+        if detected == "pdf" {
+            guard let info = PDFEngine.pageInfo(source) else {
+                var run = EngineRun()
+                run.exitCode = 1
+                run.message = "This PDF could not be read."
+                run.stderr = run.message ?? ""
+                return .failed(run)
+            }
+            return .ready(PageSource(pdf: source, pageCount: info.count, pageWidth: info.width,
+                                     pageHeight: info.height, setupRun: EngineRun(), cleanup: []))
+        }
+        if detected == "text" || detected == "zip" || detected == "ipynb" {
+            guard let pandoc = resolver.path(for: .pandoc) else {
+                return .failed(missingRun("Pandoc is not installed. Run: brew install pandoc"))
+            }
+            guard resolver.path(for: .magick) != nil else {
+                return .failed(missingRun("ImageMagick is not installed. Run: brew install imagemagick"))
+            }
+            let rich = RichTextPDFEngine.canRender(source: source, detected: detected)
+            let pdf = FileManager.default.temporaryDirectory
+                .appendingPathComponent("rc-page-\(UUID().uuidString).pdf")
+            let run = try PDFEngine.typesetDocument(source: source, pdf: pdf, pandoc: pandoc, useRich: rich)
+            guard run.succeeded, let info = PDFEngine.pageInfo(pdf) else {
+                try? FileManager.default.removeItem(at: pdf)
+                if !run.succeeded { return .failed(run) }
+                return .failed(failedRun("The document could not be laid out as a PDF."))
+            }
+            return .ready(PageSource(pdf: pdf, pageCount: info.count, pageWidth: info.width,
+                                     pageHeight: info.height, setupRun: run, cleanup: [pdf]))
+        }
+        if detected == "doc" {
+            guard resolver.path(for: .magick) != nil else {
+                return .failed(missingRun("ImageMagick is not installed. Run: brew install imagemagick"))
+            }
+            let pdf = FileManager.default.temporaryDirectory
+                .appendingPathComponent("rc-legacy-\(UUID().uuidString).pdf")
+            let run = try LegacyDocEngine.typesetPDF(source: source, pdf: pdf)
+            guard run.succeeded, let info = PDFEngine.pageInfo(pdf) else {
+                try? FileManager.default.removeItem(at: pdf)
+                if !run.succeeded { return .failed(run) }
+                return .failed(failedRun("The Word document could not be laid out as a PDF."))
+            }
+            return .ready(PageSource(pdf: pdf, pageCount: info.count, pageWidth: info.width,
+                                     pageHeight: info.height, setupRun: run, cleanup: [pdf]))
+        }
+        return nil
+    }
+
+    private func missingRun(_ message: String) -> EngineRun {
+        failedRun(message)
+    }
+
+    private func failedRun(_ message: String) -> EngineRun {
+        var run = EngineRun()
+        run.exitCode = 1
+        run.message = message
+        run.stderr = message
+        return run
+    }
+
+    /// Typeset (when needed) and render the chosen pages at `dpi`.
+    private func picturePlan(engineLabel: String, source: URL, target: String, output: URL,
+                             detected: String?, magick: String, modifiers: [String],
+                             pages: [Int], dpi: Int, ready: PageSource?) -> Plan {
+        Plan(engine: engineLabel, run: {
+            var run: EngineRun
+            var pageSource: PageSource
+            var cleanup: [URL] = []
+            if let ready {
+                run = ready.setupRun
+                pageSource = ready
+            } else {
+                guard let result = (try? self.preparePages(source: source, target: target, detected: detected)) ?? nil else {
+                    return self.failedRun("This file could not be prepared for conversion.")
+                }
+                switch result {
+                case .failed(let failure):
+                    return failure
+                case .ready(let prepared):
+                    run = prepared.setupRun
+                    pageSource = prepared
+                    cleanup = prepared.cleanup
+                }
+            }
+            defer { cleanup.forEach { try? FileManager.default.removeItem(at: $0) } }
+            let rendered = try PDFEngine.pagesToImages(source: pageSource.pdf, target: target,
+                                                       pages: pages, output: output, magick: magick,
+                                                       modifiers: modifiers, dpi: dpi)
+            run.merge(rendered)
+            return run
+        }, reason: nil)
+    }
+
+    func makePlan(source: URL, parsed: ParsedFilename, output: URL, detected: String?,
+                  pages: [Int]? = nil, dpi: Int? = nil, prepared: PageSource? = nil) -> Plan {
         let target = parsed.targetExtension
         let isMedia = detected.map(MediaEngine.readable.contains) == true
         // A recording (or a video's soundtrack) becoming text is a transcription, not the
@@ -72,17 +188,20 @@ struct ConversionPlanner {
         let isVideo = detected.map { MediaEngine.videoTargets.contains($0) || MediaEngine.readableVideo.contains($0) } == true
         let isDocument = detected == "text" || detected == "zip" || detected == "ipynb"
 
-        // Text and documents become a picture: typeset to PDF, insist on one page, render it.
+        let chosenPages = (pages?.isEmpty == false) ? pages! : [1]
+        let chosenDPI = dpi ?? PageSelection.defaultDPI
+
+        // Text and documents become pictures: typeset to PDF, then render the chosen pages
+        // (default: page 1) at the chosen resolution (default: 300 dpi).
         if ImageEngine.supported.contains(target), isDocument {
-            guard let pandoc = resolver.path(for: .pandoc) else { return missing(.pandoc)! }
+            guard resolver.path(for: .pandoc) != nil else { return missing(.pandoc)! }
             guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
             let rich = RichTextPDFEngine.canRender(source: source, detected: detected)
             let label = rich ? "\(RichTextPDFEngine.displayName) + \(ImageEngine.displayName)"
                              : "Pandoc + ImageMagick"
-            return Plan(engine: label, run: {
-                try PDFEngine.pageImage(source: source, target: target, output: output,
-                                        pandoc: pandoc, magick: magick, useRich: rich)
-            }, reason: nil)
+            return picturePlan(engineLabel: label, source: source, target: target, output: output,
+                               detected: detected, magick: magick, modifiers: parsed.modifiers,
+                               pages: chosenPages, dpi: chosenDPI, ready: prepared)
         }
 
         // Drawings go through librsvg, because ImageMagick's own SVG coder drops text.
@@ -99,13 +218,25 @@ struct ConversionPlanner {
         }
 
         // Legacy Word as a picture: textutil turns it into RTF, the macOS text engine prints
-        // that as a PDF, and ImageMagick renders the page. This has to come before the general
-        // picture branch, which would hand the .doc straight to ImageMagick.
+        // that as a PDF, and ImageMagick renders the chosen pages. This has to come before
+        // the general picture branch, which would hand the .doc straight to ImageMagick.
         if detected == "doc", ImageEngine.supported.contains(target) {
             guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
-            return Plan(engine: "\(LegacyDocEngine.displayName) + \(RichTextPDFEngine.displayName) + \(ImageEngine.displayName)", run: {
-                try LegacyDocEngine.pageImage(source: source, target: target, output: output, magick: magick)
-            }, reason: nil)
+            let label = "\(LegacyDocEngine.displayName) + \(RichTextPDFEngine.displayName) + \(ImageEngine.displayName)"
+            return picturePlan(engineLabel: label, source: source, target: target, output: output,
+                               detected: detected, magick: magick, modifiers: parsed.modifiers,
+                               pages: chosenPages, dpi: chosenDPI, ready: prepared)
+        }
+
+        // PDF pages as pictures: chosen pages at the chosen resolution (plain renames and
+        // headless calls default to the first page at 300 dpi; the dialog was shown before
+        // this plan when a person was there to answer it).
+        if ImageEngine.supported.contains(target), detected == "pdf" {
+            guard let magick = resolver.path(for: .magick) else { return missing(.magick)! }
+            return picturePlan(engineLabel: ImageEngine.displayName, source: source, target: target,
+                               output: output, detected: detected, magick: magick,
+                               modifiers: parsed.modifiers, pages: chosenPages, dpi: chosenDPI,
+                               ready: prepared)
         }
 
         // Pictures: images become images (or a one-page PDF); a video gives up its first frame.

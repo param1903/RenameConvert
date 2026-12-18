@@ -44,9 +44,9 @@ struct LegacyDocEngine {
         return run
     }
 
-    /// A legacy Word file as a picture: `textutil` turns it into RTF, the macOS text engine
-    /// prints that as a PDF, and ImageMagick renders the page.
-    static func pageImage(source: URL, target: String, output: URL, magick: String) throws -> EngineRun {
+    /// A legacy Word file typeset as a PDF: `textutil` turns it into RTF, the macOS text
+    /// engine prints that PDF, and ImageMagick renders the chosen pages afterwards.
+    static func typesetPDF(source: URL, pdf: URL) throws -> EngineRun {
         var run = EngineRun()
         let rtf = FileManager.default.temporaryDirectory
             .appendingPathComponent("rc-doc-\(UUID().uuidString).rtf")
@@ -63,11 +63,14 @@ struct LegacyDocEngine {
             return run
         }
 
-        let rendered = try PDFEngine.pageImage(source: rtf, target: target, output: output,
-                                               pandoc: "", magick: magick, useRich: true)
-        run.commands += rendered.commands
-        run.exitCode = rendered.exitCode
-        run.stderr += rendered.stderr
+        let printed = try RichTextPDFEngine.convert(source: rtf, output: pdf)
+        run.commands += printed.commands
+        if !printed.stderr.isEmpty { run.stderr += printed.stderr }
+        if !printed.succeeded {
+            run.exitCode = printed.exitCode
+            run.timedOut = printed.timedOut
+            run.cancelled = printed.cancelled
+        }
         return run
     }
 

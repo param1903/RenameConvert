@@ -6,6 +6,41 @@ All notable changes to RenameConvert. The format follows
 
 ## [Unreleased]
 
+## [0.12.23] — 2026-12-18
+
+### Added
+
+- **Choose the resolution, with an approximate file size, before converting to a picture.**
+  The pages window now offers 72 / 150 / 200 / **300 (default)** / 600 dpi, with each chip
+  showing the real pixel size for that page and the preview line giving the approximate
+  final size (measured on a text A4 page; photo-heavy pages can be larger). 300 dpi is the
+  readable default — 72 dpi, the old PDF default, was fuzzy.
+- **Documents become pictures page by page too.** docx, odt, rtf, html, epub, md, txt,
+  rst, org, ipynb and legacy doc files now get the same pages + resolution window (the
+  document is typeset first, so its real page count is shown). Previously anything over
+  one page was refused.
+- **The window only appears for picture targets.** PDF → text, document → PDF and
+  picture → picture conversions convert as before and never ask.
+- **The keep-original tick follows the existing rules.** With `+keep` in the name or the
+  Settings “Keep original files” option on, the tick is already set and locked, with the
+  reason shown; otherwise it defaults to off (Trash + Undo as before).
+
+## [0.12.22] — 2026-12-18
+
+### Added
+
+- **Choose the pages when a PDF becomes a picture.** Renaming a multi-page PDF to a picture
+  format (`report.pdf` → `report.jpg`), or picking a picture format for one in
+  **Convert…**, now asks which pages you want: the first page, every page, or specific
+  pages typed as `8–15, 20` — for every picture format (JPG, PNG, WebP, HEIC, TIFF, GIF,
+  BMP, AVIF, ICO). One page makes the single picture file as before; several pages land in
+  a folder named after the file holding `page-08.jpg` and so on, and Undo removes the
+  folder and restores the PDF. The same window can keep the original PDF beside the
+  pictures; unticked, the usual move-to-Trash behaviour applies. A plain rename of a
+  one-page PDF never asks, and converting a PDF to text or documents still carries every
+  page with no question asked. Documents (docx and friends) becoming a picture still stop
+  at one page, as they did.
+
 ## [0.12.21] — 2026-12-13
 
 ### Fixed

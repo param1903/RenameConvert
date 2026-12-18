@@ -22,13 +22,13 @@ final class AuditModel: ObservableObject {
 
     func convert(_ item: FolderAudit.Mismatch, using state: AppState) {
         items.removeAll { $0.id == item.id }
-        Task { @MainActor in state.convertPicked(item.url, reveal: false) }
+        Task { @MainActor in state.convertPicked(item.url, reveal: false, promptPages: true) }
     }
 
     func convertAll(using state: AppState) {
         let pending = items
         items = []
-        Task { @MainActor in pending.forEach { state.convertPicked($0.url, reveal: false) } }
+        Task { @MainActor in pending.forEach { state.convertPicked($0.url, reveal: false, promptPages: true) } }
     }
 }
 

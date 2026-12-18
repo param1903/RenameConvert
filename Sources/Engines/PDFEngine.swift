@@ -67,51 +67,92 @@ struct PDFEngine {
         return texts.joined(separator: "\n\n")
     }
 
-    /// A text or document file as a single picture: typeset to PDF, insist it fits one page,
-    /// then let ImageMagick render that page.
-    static func pageImage(source: URL, target: String, output: URL, pandoc: String, magick: String,
-                          useRich: Bool) throws -> EngineRun {
-        var run = EngineRun()
-        let pdf = FileManager.default.temporaryDirectory.appendingPathComponent("rc-page-\(UUID().uuidString).pdf")
-        defer { try? FileManager.default.removeItem(at: pdf) }
+    /// First page's point size and the total page count, for the dialog's pixel preview.
+    static func pageInfo(_ url: URL) -> (count: Int, width: Double, height: Double)? {
+        guard let document = PDFDocument(url: url), document.pageCount > 0 else { return nil }
+        let box = document.page(at: 0)?.bounds(for: .mediaBox)
+            ?? CGRect(x: 0, y: 0, width: 595.2, height: 841.8)
+        return (document.pageCount, Double(box.width), Double(box.height))
+    }
 
+    /// Typeset a simple document (macOS text engine) or a complex one (Pandoc) into `pdf`.
+    /// Rendering happens afterwards, per chosen page, through `pagesToImages`.
+    static func typesetDocument(source: URL, pdf: URL, pandoc: String, useRich: Bool) throws -> EngineRun {
+        var run = EngineRun()
         if useRich {
-            // Same fonts and layout as the document, then just render the page.
             let rich = try RichTextPDFEngine.convert(source: source, output: pdf)
             run.commands += rich.commands
             if !rich.stderr.isEmpty { run.stderr += rich.stderr }
-            if !rich.succeeded { run.exitCode = rich.exitCode; run.timedOut = rich.timedOut }
-        } else {
-            guard let engine = DocumentEngine.pdfEngine() else {
-                run.exitCode = 1
-                run.stderr = "Turning text into a picture needs a typesetting engine. Install one with: brew install tectonic"
-                return run
+            if !rich.succeeded {
+                run.exitCode = rich.exitCode
+                run.timedOut = rich.timedOut
+                run.cancelled = rich.cancelled
             }
-            var arguments: [String] = []
-            if let reader = DocumentEngine.readerFormat(source) { arguments += ["-f", reader] }
-            arguments += ["--pdf-engine", engine, source.path, "-o", pdf.path]
-            let layout = CommandInvocation(executable: pandoc, arguments: arguments)
-            run.commands.append(layout.shellCommand)
-            run.absorb(try CommandRunner.run(layout))
-        }
-        guard run.exitCode == 0 else { return run }
-
-        let pages = PDFDocument(url: pdf)?.pageCount ?? 1
-        guard pages <= 1 else {
-            run.exitCode = 1
-            run.stderr = "This text needs \(pages) pages, and a picture holds one. Save it as .pdf instead, or shorten it."
             return run
         }
-
-        var renderArgs = ["-density", "150", "\(pdf.path)[0]", "-background", "white", "-flatten"]
-        if target == "ico" {
-            // ImageMagick's ICO writer refuses anything larger than 256 px.
-            renderArgs += ["-resize", "256x256>"]
+        guard let engine = DocumentEngine.pdfEngine() else {
+            run.exitCode = 1
+            run.message = "Turning a document into a picture needs a typesetting engine. Install one with: brew install tectonic"
+            run.stderr = run.message ?? ""
+            return run
         }
-        renderArgs.append("\(ImageEngine.formatToken(for: target)):\(output.path)")
-        let render = CommandInvocation(executable: magick, arguments: renderArgs)
-        run.commands.append(render.shellCommand)
-        run.absorb(try CommandRunner.run(render))
+        var arguments: [String] = []
+        if let reader = DocumentEngine.readerFormat(source) { arguments += ["-f", reader] }
+        arguments += ["--pdf-engine", engine, source.path, "-o", pdf.path]
+        let layout = CommandInvocation(executable: pandoc, arguments: arguments)
+        run.commands.append(layout.shellCommand)
+        run.absorb(try CommandRunner.run(layout))
+        return run
+    }
+
+    /// Chosen pages of a PDF (or a document already typeset to PDF) as pictures. One page
+    /// writes the output file; several pages write a folder at `output` holding one picture
+    /// per chosen page, named with the real page number (`page-08.jpg`). `dpi` is the
+    /// resolution ImageMagick renders at (300 by default — 72 was fuzzy).
+    static func pagesToImages(source: URL, target: String, pages: [Int], output: URL, magick: String,
+                              modifiers: [String], dpi: Int = PageSelection.defaultDPI) throws -> EngineRun {
+        var run = EngineRun()
+        let folderMode = pages.count > 1
+        if folderMode {
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+        }
+        let total = pageInfo(source)?.count ?? pages.max() ?? 0
+        for page in pages {
+            if CancellationToken.currentForThread?.isCancelled == true {
+                run.cancelled = true
+                run.exitCode = -1
+                return run
+            }
+            let destination = folderMode
+                ? output.appendingPathComponent(PageSelection.pageName(page, pageCount: total, ext: target))
+                : output
+            var arguments = ["-density", String(dpi), "\(source.path)[\(page - 1)]",
+                             "-auto-orient", "-background", "white", "-flatten"]
+            if let quality = ImageEngine.quality(target: target, modifiers: modifiers) {
+                arguments += ["-quality", String(quality)]
+            }
+            if target == "ico" { arguments += ["-resize", "256x256>"] }
+            arguments.append("\(ImageEngine.formatToken(for: target)):\(destination.path)")
+            let render = CommandInvocation(executable: magick, arguments: arguments)
+            run.commands.append(render.shellCommand)
+            run.absorb(try CommandRunner.run(render))
+            guard run.succeeded else { return run }
+            if modifiers.contains("privacy") {
+                do {
+                    try MetadataScrubber.scrub(destination)
+                } catch {
+                    run.exitCode = 1
+                    run.stderr += error.localizedDescription + "\n"
+                    run.message = error.localizedDescription
+                    return run
+                }
+            }
+        }
+        if pages.count > 1 {
+            run.note = "\(pages.count) pages · \(dpi) dpi"
+        } else if let only = pages.first {
+            run.note = (only != 1 ? "page \(only) · " : "") + "\(dpi) dpi"
+        }
         return run
     }
 

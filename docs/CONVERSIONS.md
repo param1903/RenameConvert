@@ -98,7 +98,14 @@ renamed `.doc` (`report.txt`, say) is still read as a Word file, not as plain te
 ## 3. PDF → text and documents
 
 A PDF with a text layer becomes **txt, md, markdown, docx, odt, rtf, html, epub, tex, rst, org,
-ipynb**, and any picture format (first page, ImageMagick).
+ipynb**, and any picture format (ImageMagick) — for a PDF or document the Convert chooser
+and a plain rename ask first: which pages (first page, every page, or specific pages such
+as `8–15, 20`) and which resolution (72, 150, 200, 300 default, or 600 dpi), showing the
+pixel size and an approximate final size. Several pages land in a folder named after the
+file; one page is the single picture. When `+keep` or the Settings keep option is already
+on, the window's keep-original tick is set and locked; otherwise it defaults to off and
+the original goes to the Trash as before. The window is only shown when the target is a
+picture — PDF → text, document → PDF and picture → picture conversions never ask.
 
 A **scanned** PDF (pictures of text, no text layer) is read page by page with **Apple Vision**, and
 the text it finds goes through the same document path — so a scan becomes `.txt`, `.docx`, `.pdf`

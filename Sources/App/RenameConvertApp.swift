@@ -63,7 +63,7 @@ enum CLI {
         case "--formats":
             return formatsList(rest.first)
         case "--to":
-            return PickedCommand.runTo(ext: rest.first, path: rest.dropFirst().first)
+            return PickedCommand.runTo(args: rest)
         case "--picked":
             return PickedCommand.run(rest.first)
         case "--space":

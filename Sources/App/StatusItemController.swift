@@ -265,11 +265,15 @@ final class FinderServiceProvider: NSObject {
             options = options.filter { common.contains($0.ext) }
         }
         guard !options.isEmpty else { return false }
-        sharedChooser.choose(fileName: files[0].lastPathComponent, fileCount: files.count, options: options) { option in
+        sharedChooser.choose(fileName: files[0].lastPathComponent, fileCount: files.count,
+                             options: options) { option in
             guard let option else { return }
             for url in files {
                 let mods = FormatChooser.modifiers(for: url, ext: option.ext) ?? option.modifiers
-                AppState.shared.convertPicked(url, modifiers: mods, targetExtension: option.ext)
+                // For a PDF or document becoming a picture, the router opens the pages +
+                // resolution window (after typesetting a document, so the page count is real).
+                AppState.shared.convertPicked(url, modifiers: mods, targetExtension: option.ext,
+                                              promptPages: true)
             }
         }
         return true

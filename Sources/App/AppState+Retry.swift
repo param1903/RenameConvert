@@ -12,6 +12,6 @@ extension AppState {
             ))
             return
         }
-        enqueue(url, manual: true)
+        enqueue(url, manual: true, promptPages: true)
     }
 }
